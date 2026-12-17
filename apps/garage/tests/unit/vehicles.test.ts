@@ -8,7 +8,7 @@ const base = { registrationNo: "rj14cb7781", make: "Maruti Suzuki", model: "Swif
 describe("vehicleSchema", () => {
   it("formats the registration and turns blanks into undefined", () => {
     const v = vehicleSchema.parse({ ...base, variant: "", variantId: "", year: "", odometerKm: "", notes: "  " });
-    expect(v.registrationNo).toBe("RJ-14-CB-7781");
+    expect(v.registrationNo).toBe("RJ14-CB-7781");
     expect(v.variant).toBeUndefined();
     expect(v.variantId).toBeUndefined();
     expect(v.year).toBeUndefined();

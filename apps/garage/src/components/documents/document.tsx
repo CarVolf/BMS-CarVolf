@@ -164,10 +164,10 @@ export function DocumentHeader({
   const size = big.length > 14 ? 18 : 22;
   return (
     <header className="flex flex-col gap-2.5">
-      <div className="flex items-center gap-5">
+      <div className="flex items-start gap-5">
         {issuer.logoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- uploaded garage icon from storage, printed as is
-          <img src={issuer.logoUrl} alt={issuer.name} className="shrink-0 object-contain" style={{ width: 160, maxHeight: 72 }} />
+          <img src={issuer.logoUrl} alt={issuer.name} className="shrink-0 object-contain object-left-top" style={{ width: 160, maxHeight: 72 }} />
         ) : (
           <Logo variant="dark" className="w-[160px] shrink-0" />
         )}

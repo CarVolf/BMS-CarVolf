@@ -1,3 +1,4 @@
+import { seesCustomerList } from "@bms-carvolf/core/features/customers/visibility";
 import { CUSTOMER_SORT, listCustomers } from "@bms-carvolf/core/features/customers/queries";
 import { CUSTOMER_TYPE_LABELS } from "@bms-carvolf/core/features/customers/schemas";
 import { paiseToCsv } from "@bms-carvolf/core/lib/csv";
@@ -11,6 +12,8 @@ import { exportCsv, exportedCount, exportListParams, isoDateIST, param } from "@
 export function GET(request: Request) {
   return exportCsv({
     module: "customers",
+    // Like the list itself: Super Admins only (garage roles reach customers through vehicles).
+    allow: seesCustomerList,
     request,
     filename: (ctx) => `customers-${ctx.garage.code}`,
     build: async (ctx, sp) => {

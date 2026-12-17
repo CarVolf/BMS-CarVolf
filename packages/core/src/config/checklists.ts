@@ -211,3 +211,6 @@ export const REOPEN_REASONS = {
   job_card_correction: "Job card needs correcting",
   other: "Other",
 } as const;
+
+/** Labour and other charges offered first wherever one is added (Job Card, Estimate, Invoice); any other text can be typed. */
+export const CHARGE_PRESETS = ["Labour Charge", "General Check-Up", "Other Charge"] as const;

@@ -9,6 +9,7 @@ import { Input } from "@bms-carvolf/ui/input";
 import { Label } from "@bms-carvolf/ui/label";
 import { Switch } from "@bms-carvolf/ui/switch";
 import { SelectInput } from "@/components/forms/fields";
+import { ChargeDescription } from "./charge-description";
 import { CatalogPicker, type CatalogGroup } from "@/components/forms/catalog-picker";
 import { formatRateBp, TAX_RATE_OPTIONS } from "@bms-carvolf/core/features/settings/settings-schemas";
 import { formatDuration, formatINR, formatPricePaise } from "@bms-carvolf/utils/format";
@@ -448,7 +449,20 @@ export function LineCards({
                 </div>
                 <div className="col-span-2 row-start-2 flex flex-col gap-1 2xl:col-span-1 2xl:row-start-auto">
                   <CellLabel>Description</CellLabel>
-                  <Input aria-label={`Charge description, line ${i + 1}`} aria-invalid={e?.description ? true : undefined} {...register(`charges.${i}.description`)} placeholder="e.g. Diagnosis, Towing" />
+                  <Controller
+                    control={control}
+                    name={`charges.${i}.description`}
+                    render={({ field }) => (
+                      <ChargeDescription
+                        aria-label={`Charge description, line ${i + 1}`}
+                        aria-invalid={e?.description ? true : undefined}
+                        value={field.value ?? ""}
+                        onChange={field.onChange}
+                        onBlur={field.onBlur}
+                        placeholder="Labour Charge or your own"
+                      />
+                    )}
+                  />
                   <Err message={e?.description?.message} />
                 </div>
                 <div className="flex flex-col gap-1">

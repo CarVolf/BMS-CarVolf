@@ -8,6 +8,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { createPoForShortages, removeLine } from "@bms-carvolf/core/features/job-sheets/actions";
 import { useSheetAction } from "./sheet-actions";
 import { NEW_TAB } from "@bms-carvolf/core/lib/new-tab";
+import { SECTION_BUTTON } from "./quick-actions";
 
 /** Row action: remove an un-fitted line (its reservation goes back to stock). */
 export function RemoveLineButton({ woId, lineId, description }: { woId: string; lineId: string; description: string }) {
@@ -36,14 +37,14 @@ export function RemoveLineButton({ woId, lineId, description }: { woId: string; 
   );
 }
 
-/** Raise a draft PO for the pending shortfalls. */
+/** Raise a draft PO for the pending shortfalls. Same size as Add Service / Part / Labour beside it. */
 export function CreatePoButton({ woId, pendingCount }: { woId: string; pendingCount: number }) {
   const [open, setOpen] = useState(false);
   const [created, setCreated] = useState<{ id: string; number: string } | null>(null);
   const { pending, run } = useSheetAction();
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
+      <Button size="sm" variant="outline" className={SECTION_BUTTON} onClick={() => setOpen(true)}>
         <ClipboardList />
         Create PO
       </Button>

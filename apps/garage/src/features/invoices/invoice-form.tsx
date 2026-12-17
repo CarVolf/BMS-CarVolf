@@ -17,6 +17,7 @@ import { Textarea } from "@bms-carvolf/ui/textarea";
 import { FormField } from "@/components/forms/form-field";
 import { useUnsavedChanges } from "@/components/forms/use-unsaved-changes";
 import { ComboboxInput, DatePickerInput, SelectInput } from "@/components/forms/fields";
+import { ChargeDescription } from "@/features/estimates/charge-description";
 import { formatRateBp, TAX_RATE_OPTIONS } from "@bms-carvolf/core/features/settings/settings-schemas";
 import { paiseToInput } from "@bms-carvolf/core/features/estimates/schemas";
 import { parseRupees } from "@bms-carvolf/core/features/payments/schemas";
@@ -333,7 +334,24 @@ export function InvoiceForm({
                               />
                             )}
                           />
-                          <Input aria-label={`Description, line ${i + 1}`} aria-invalid={e?.description ? true : undefined} {...register(`lines.${i}.description`)} placeholder="e.g. Wheel alignment" />
+                          {l.kind === "labour" || l.kind === "other" ? (
+                            <Controller
+                              control={control}
+                              name={`lines.${i}.description`}
+                              render={({ field }) => (
+                                <ChargeDescription
+                                  aria-label={`Description, line ${i + 1}`}
+                                  aria-invalid={e?.description ? true : undefined}
+                                  value={field.value ?? ""}
+                                  onChange={field.onChange}
+                                  onBlur={field.onBlur}
+                                  placeholder="Labour Charge or your own"
+                                />
+                              )}
+                            />
+                          ) : (
+                            <Input aria-label={`Description, line ${i + 1}`} aria-invalid={e?.description ? true : undefined} {...register(`lines.${i}.description`)} placeholder="e.g. Wheel alignment" />
+                          )}
                         </div>
                       )}
                       <Err message={e?.partId?.message ?? e?.garageServiceId?.message ?? e?.description?.message} />

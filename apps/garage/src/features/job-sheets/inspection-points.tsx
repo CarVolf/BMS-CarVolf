@@ -38,7 +38,7 @@ export function InspectionCardActions({ woId, number, url, qrSvg, canAdd }: { wo
   const [qr, setQr] = useState(false);
   const [add, setAdd] = useState(false);
   return (
-    <div className="flex gap-1">
+    <div className="flex items-center gap-2">
       <Button size="icon-sm" variant="outline" aria-label="Update inspection on mobile" title="Update inspection on mobile" onClick={() => setQr(true)}>
         <QrCode />
       </Button>

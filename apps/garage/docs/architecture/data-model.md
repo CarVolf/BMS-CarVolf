@@ -93,7 +93,7 @@ job.stage:  checked_in → inspection | estimate → in_service → quality_chec
 | Step | Writes |
 | --- | --- |
 | Check-in | `job` (number from `document_sequence` kind `job`), `job_event` |
-| Create Job Card | `job` and `work_order` (source `manual`) in one transaction; visit straight to `in_service` (garages without Check-In) |
+| Create Job Card | `job` and `work_order` (source `manual`) in one transaction; visit straight to `in_service` (garages without Check-In). Vehicle first, then the customer, then how they relate: Same Owner (`job.customer_id` = owner); New Owner (same transaction closes the open `vehicle_ownership` row, opens one for the buyer, moves `vehicle.customer_id`; `job.customer_id` = buyer; earlier jobs and invoices keep theirs); Brought By (owner unchanged and billed; `job.brought_by_*` records the person, linked to a `customer` when they have a profile). The vehicle row is locked and the save refused if the owner changed since it was picked |
 | Inspection | `inspection`, `inspection_item` (+ photos in `attachment`) |
 | Complete inspection | `work_order` (source `inspection`), one `work_order_task` per item with an action, a `work_order_line` per "Replace" with a part |
 | Estimate | `estimate` + `estimate_line`; editing a sent/approved estimate inserts a new version (`version` + 1, `is_current` moves) |

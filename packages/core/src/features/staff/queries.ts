@@ -13,6 +13,7 @@ import { offsetOf, type ListParams } from "../../lib/list-params";
 import type { Permissions } from "@bms-carvolf/config/role-templates";
 import type { AdminCandidate } from "./rules";
 import type { LoginState } from "./schemas";
+import { RECENT_ACTIVITY_LIMIT } from "../../lib/activity";
 
 export const STAFF_SORT = ["name", "code", "role", "status"] as const;
 
@@ -176,7 +177,7 @@ export async function getStaff(id: string) {
       .from(activityLog)
       .where(and(eq(activityLog.garageId, g), eq(activityLog.entityType, "staff"), eq(activityLog.entityId, id)))
       .orderBy(desc(activityLog.createdAt))
-      .limit(20),
+      .limit(RECENT_ACTIVITY_LIMIT),
   ]);
 
   return { ...row, rolePermissions: sanitizePermissions(row.rolePermissions), branches, manager: manager ?? null, activity };

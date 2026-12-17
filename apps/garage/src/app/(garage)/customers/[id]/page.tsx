@@ -21,6 +21,7 @@ import { can } from "@bms-carvolf/authorization/access";
 import { formatDate, formatINR, formatRelativeDate } from "@bms-carvolf/utils/format";
 import { formatMobile } from "@bms-carvolf/core/lib/validation";
 import { requireModule } from "@bms-carvolf/core/server/auth/session";
+import { seesCustomerList } from "@bms-carvolf/core/features/customers/visibility";
 
 export const metadata: Metadata = { title: "Customer" };
 
@@ -49,7 +50,7 @@ export default async function CustomerProfilePage({ params, searchParams }: Page
 
   return (
     <>
-      <PageHeader back="/vehicles"
+      <PageHeader back={seesCustomerList(ctx) ? "/customers" : "/vehicles"}
         title={c.name}
         description={[c.code, CUSTOMER_TYPE_LABELS[c.type], c.companyName, `prefers ${CHANNEL_LABELS[c.preferredChannel]}`, data.cityName].filter(Boolean).join(" · ")}
       />

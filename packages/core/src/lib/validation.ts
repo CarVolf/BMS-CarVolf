@@ -113,7 +113,7 @@ export const optionalEmail = z
   .transform((v) => (v ? v : undefined))
   .pipe(z.email("Enter a valid email address.").optional());
 
-/** Standard (RJ14CB7781) and Bharat series (22BH1234AA) registrations, normalised. */
+/** Standard (RJ14UF9666) and Bharat series (26BH9666VV) registrations, normalised. */
 const REG_STANDARD = /^[A-Z]{2}[0-9]{1,2}[A-Z]{0,3}[0-9]{1,4}$/;
 const REG_BHARAT = /^[0-9]{2}BH[0-9]{4}[A-Z]{1,2}$/;
 
@@ -125,15 +125,20 @@ export function isValidRegistration(value: string): boolean {
 export const registrationNumber = z
   .string()
   .trim()
-  .refine(isValidRegistration, "Enter a registration like RJ-14-CB-7781 or 22-BH-1234-AA.")
+  .refine(isValidRegistration, "Enter a registration like RJ14-UF-9666 or 26BH-9666-VV.")
   .transform((v) => formatRegistration(v));
 
-/** Canonical display form: "rj14cb7781" → "RJ-14-CB-7781", "22bh1234aa" → "22-BH-1234-AA". */
+/**
+ * Canonical display form: state and RTO code together, then series, then number
+ * ("rj14uf9666" → "RJ14-UF-9666", "mh12 1234" → "MH12-1234"); Bharat series as year and BH,
+ * then number, then letters ("26bh9666vv" → "26BH-9666-VV"). Lookups and uniqueness use
+ * registrationKey (letters and digits only), so the hyphens never matter there.
+ */
 export function formatRegistration(value: string): string {
   const key = registrationKey(value);
-  const bh = key.match(/^([0-9]{2})(BH)([0-9]{4})([A-Z]{1,2})$/);
+  const bh = key.match(/^([0-9]{2}BH)([0-9]{4})([A-Z]{1,2})$/);
   if (bh) return bh.slice(1).join("-");
-  const std = key.match(/^([A-Z]{2})([0-9]{1,2})([A-Z]{0,3})([0-9]{1,4})$/);
+  const std = key.match(/^([A-Z]{2}[0-9]{1,2})([A-Z]{0,3})([0-9]{1,4})$/);
   if (std) return std.slice(1).filter(Boolean).join("-");
   return key;
 }

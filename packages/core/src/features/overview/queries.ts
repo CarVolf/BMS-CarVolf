@@ -5,6 +5,7 @@ import { activityLog, invoice, job, jobEvent, jobRating, payment, qcCheck, staff
 import type { DbOrTx } from "../../server/db/types";
 import { lastMonths } from "../payments/periods";
 import type { EngineerRow } from "./periods";
+import { RECENT_ACTIVITY_LIMIT } from "../../lib/activity";
 
 /*
  * Overview reads. Every function takes the garage and the branches to cover from a caller that
@@ -146,8 +147,8 @@ export async function pendingQueue(s: Scope, today: string, q: DbOrTx = db): Pro
 export type ActivityRow = { id: string; actor: string | null; summary: string; createdAt: Date };
 
 /**
- * The garage's last ten activity-log entries. The log has no branch column, so this is
- * garage-wide; the page shows it only to people who can see every branch.
+ * The garage's latest activity-log entries (RECENT_ACTIVITY_LIMIT of them). The log has no branch
+ * column, so this is garage-wide; the page shows it only to people who can see every branch.
  */
 export async function recentActivity(garageId: string, q: DbOrTx = db): Promise<ActivityRow[]> {
   const rows = await q
@@ -155,7 +156,7 @@ export async function recentActivity(garageId: string, q: DbOrTx = db): Promise<
     .from(activityLog)
     .where(eq(activityLog.garageId, garageId))
     .orderBy(desc(activityLog.createdAt), desc(activityLog.id))
-    .limit(10);
+    .limit(RECENT_ACTIVITY_LIMIT);
   return rows.map((r) => ({ id: r.id, actor: r.actor, summary: r.summary ?? `${r.action} ${r.entityType.replace(/_/g, " ")}`, createdAt: r.createdAt }));
 }
 

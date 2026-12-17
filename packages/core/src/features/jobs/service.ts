@@ -108,6 +108,14 @@ export type CheckInInput = {
   advisorStaffId?: string | null;
   /** Explicitly start a second visit while one is open (the UI warns first). */
   allowSecondOpenJob?: boolean;
+  /** Someone other than the owner brought the vehicle. Never changes the owner or the billed customer. */
+  broughtBy?: {
+    customerId: string | null;
+    name: string;
+    phone: string | null;
+    relation: NonNullable<(typeof job.broughtByRelation.enumValues)[number]>;
+    authorized: boolean | null;
+  } | null;
 };
 
 /**
@@ -135,6 +143,13 @@ export async function checkInVehicle(tx: Tx, ctx: ServiceActor, input: CheckInIn
   if (input.advisorStaffId) {
     const [s] = await tx.select({ id: staff.id }).from(staff).where(and(eq(staff.id, input.advisorStaffId), eq(staff.garageId, g)));
     if (!s) throw new JobError("Service advisor not found.");
+  }
+  if (input.broughtBy?.customerId) {
+    const [p] = await tx
+      .select({ id: customer.id })
+      .from(customer)
+      .where(and(eq(customer.id, input.broughtBy.customerId), eq(customer.garageId, g), sql`${customer.deletedAt} is null`));
+    if (!p) throw new JobError("The person who brought the vehicle is no longer a customer. Choose them again.");
   }
   if (!Number.isInteger(input.odometerIn) || input.odometerIn < 0) throw new JobError("Enter the odometer reading in km.");
   const complaint = input.complaint.trim() || null;
@@ -166,6 +181,11 @@ export async function checkInVehicle(tx: Tx, ctx: ServiceActor, input: CheckInIn
       complaint,
       odometerIn: input.odometerIn,
       advisorStaffId: input.advisorStaffId ?? null,
+      broughtByCustomerId: input.broughtBy?.customerId ?? null,
+      broughtByName: input.broughtBy?.name ?? null,
+      broughtByPhone: input.broughtBy?.phone ?? null,
+      broughtByRelation: input.broughtBy?.relation ?? null,
+      broughtByAuthorized: input.broughtBy?.authorized ?? null,
       reopenedFromJobId: rwr?.jobId ?? null,
       createdBy: ctx.user.id,
     })
@@ -185,8 +205,10 @@ export async function checkInVehicle(tx: Tx, ctx: ServiceActor, input: CheckInIn
   await addJobEvent(tx, ctx, jobId, "checked_in", rwr ? `Checked in again after RWR on ${rwr.jobNumber}` : "Checked in", {
     odometer: input.odometerIn,
     source: input.source,
+    ...(input.broughtBy ? { broughtBy: { name: input.broughtBy.name, relation: input.broughtBy.relation } } : {}),
   });
-  await logActivity(tx, ctx, { action: "create", entityType: "job", entityId: jobId, summary: `Checked in ${v.registration} for ${c.name} as ${jobNumber}` });
+  const by = input.broughtBy ? `, brought by ${input.broughtBy.name}` : "";
+  await logActivity(tx, ctx, { action: "create", entityType: "job", entityId: jobId, summary: `Checked in ${v.registration} for ${c.name}${by} as ${jobNumber}` });
   await notify(tx, ctx, {
     event: "vehicle_checked_in",
     module: "check_in",

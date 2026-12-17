@@ -5,6 +5,7 @@ import { Hammer, Package, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { FormField } from "@/components/forms/form-field";
 import { ComboboxInput, SelectInput } from "@/components/forms/fields";
+import { ChargeDescription } from "@/features/estimates/charge-description";
 import { CatalogPicker, type CatalogGroup } from "@/components/forms/catalog-picker";
 import { Button } from "@bms-carvolf/ui/button";
 import { Checkbox } from "@bms-carvolf/ui/checkbox";
@@ -50,13 +51,16 @@ const safeMilli = (v: string) => {
   }
 };
 
+/** Job card section header buttons (Add Service, Add Part, Add Labour, Create PO): one fixed size. */
+export const SECTION_BUTTON = "w-32 shrink-0 justify-center";
+
 /** Add Service / Add Part / Add Labour, in the header of each job card section. */
 export function AddLineButton({ kind, woId, services, parts }: { kind: Mode; woId: string; services: CatalogueService[]; parts: CataloguePart[] }) {
   const [open, setOpen] = useState(false);
   const Icon = kind === "service" ? Wrench : kind === "part" ? Package : Hammer;
   return (
     <>
-      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+      <Button size="sm" variant="outline" className={SECTION_BUTTON} onClick={() => setOpen(true)}>
         <Icon />
         {TITLES[kind]}
       </Button>
@@ -156,41 +160,41 @@ function AddLineForm({ mode, woId, services, parts, onDone }: { mode: Mode; woId
         </SheetDescription>
       </SheetHeader>
       <form id="add-line-form" method="post" noValidate onSubmit={submit} className="flex flex-1 flex-col gap-5 overflow-y-auto">
-        {mode === "service" && (
-          <FormField label="Service" required error={err("garageServiceId")}>
-            {(p) => <ComboboxInput {...p} value={itemId} onChange={pick} options={serviceOptions} autoOpen placeholder="Search the service catalogue" emptyText="No service with that name." />}
-          </FormField>
-        )}
-        {mode === "part" && (
-          <FormField label="Part" required error={err("partId")}>
-            {(p) => (
-              <CatalogPicker
-                {...p}
-                value={itemId}
-                display={selectedPart?.name ?? description}
-                groups={partGroups}
-                autoOpen
-                onChange={(id) => {
-                  setDescription("");
-                  pick(id);
-                }}
-                onCreate={(text) => {
-                  setItemId("");
-                  setDescription(text.charAt(0).toUpperCase() + text.slice(1));
-                }}
-                placeholder="Select or type a part"
-                searchPlaceholder="Search part no., name or brand"
-              />
-            )}
-          </FormField>
-        )}
-        {mode === "part" && !itemId && description && <p className="-mt-3 text-xs text-muted-foreground">Outside part: billed, not taken from stock</p>}
-        {mode === "labour" && (
-          <FormField label="Description" required error={err("description")}>
-            {(p) => <Input {...p} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Suspension bush replacement" />}
-          </FormField>
-        )}
+        {/* Two columns: the item (service, part or description) beside its first number, then the rest in pairs. */}
         <div className="grid grid-cols-2 gap-4">
+          {mode === "service" && (
+            <FormField label="Service" required error={err("garageServiceId")}>
+              {(p) => <ComboboxInput {...p} value={itemId} onChange={pick} options={serviceOptions} autoOpen placeholder="Search services" emptyText="No service with that name." />}
+            </FormField>
+          )}
+          {mode === "part" && (
+            <FormField label="Part" required error={err("partId")} help={!itemId && description ? "Outside part: billed, not taken from stock" : undefined}>
+              {(p) => (
+                <CatalogPicker
+                  {...p}
+                  value={itemId}
+                  display={selectedPart?.name ?? description}
+                  groups={partGroups}
+                  autoOpen
+                  onChange={(id) => {
+                    setDescription("");
+                    pick(id);
+                  }}
+                  onCreate={(text) => {
+                    setItemId("");
+                    setDescription(text.charAt(0).toUpperCase() + text.slice(1));
+                  }}
+                  placeholder="Select or type a part"
+                  searchPlaceholder="Search part no., name or brand"
+                />
+              )}
+            </FormField>
+          )}
+          {mode === "labour" && (
+            <FormField label="Description" required error={err("description")} help="Pick one, or type your own">
+              {(p) => <ChargeDescription {...p} value={description} onChange={setDescription} placeholder="Select or type" />}
+            </FormField>
+          )}
           {mode !== "labour" && (
             <FormField label="Quantity" required error={err("quantity")} help={selectedPart ? `Unit: ${selectedPart.unit}` : undefined}>
               {(p) => <Input {...p} value={quantity} onChange={(e) => setQuantity(e.target.value)} inputMode="decimal" className="tabular-nums" />}

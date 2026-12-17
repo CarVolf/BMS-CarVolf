@@ -50,3 +50,11 @@ describe("purchase orders", () => {
     expect(activeNavKey(nav, "/inventory/parts")).toBe("inventory");
   });
 });
+
+describe("Vehicles & Customers entry", () => {
+  const records = (keys: string[]) => buildNav(only(...keys)).flatMap((s) => s.items).find((i) => i.key === "records");
+  it("reads Vehicles when only vehicles are visible (garage roles), the full name with customers too", () => {
+    expect(records(["vehicles"])?.label).toBe("Vehicles");
+    expect(records(["vehicles", "customers"])?.label).toBe("Vehicles & Customers");
+  });
+});

@@ -196,7 +196,7 @@ function VehicleFormBody({ master, vehicleId, defaults, owner, onSaved, footer, 
       )}
 
       <Section sectioned={sectioned} title="Vehicle">
-        <FormField label="Registration Number" required error={errors.registrationNo?.message} help="Formatted automatically, e.g. RJ-14-CB-7781.">
+        <FormField label="Registration Number" required error={errors.registrationNo?.message} help="Formatted automatically, e.g. RJ14-UF-9666 or 26BH-9666-VV.">
           {(p) => (
             <Input
               {...p}
@@ -208,7 +208,7 @@ function VehicleFormBody({ master, vehicleId, defaults, owner, onSaved, footer, 
               })}
               className="font-mono uppercase sm:max-w-xs"
               autoComplete="off"
-              placeholder="RJ-14-CB-7781"
+              placeholder="RJ14-UF-9666"
             />
           )}
         </FormField>

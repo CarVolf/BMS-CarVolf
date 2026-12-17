@@ -207,7 +207,20 @@ function CheckInForm({
 
 // ---------- Vehicle: find by registration or mobile, or add a customer and vehicle ----------
 
-export function VehiclePicker({ value, onChange, can, error }: { value: CheckInVehicleOption | null; onChange: (v: CheckInVehicleOption | null) => void; can: Can; error?: string }) {
+export function VehiclePicker({
+  value,
+  onChange,
+  can,
+  error,
+  vehicleFirst = false,
+}: {
+  value: CheckInVehicleOption | null;
+  onChange: (v: CheckInVehicleOption | null) => void;
+  can: Can;
+  error?: string;
+  /** Create Job Card: "Register New Vehicle" (vehicle, then owner) and the owner labelled as such. */
+  vehicleFirst?: boolean;
+}) {
   const [adding, setAdding] = useState(false);
 
   if (value) {
@@ -218,6 +231,7 @@ export function VehiclePicker({ value, onChange, can, error }: { value: CheckInV
             <span className="font-mono">{value.registrationNo}</span> · {value.make} {value.model}
           </p>
           <p className="text-xs text-muted-foreground">
+            {vehicleFirst && "Current owner: "}
             {value.customerName} · <span className="tabular-nums">{formatMobile(value.customerPhone)}</span>
           </p>
         </div>
@@ -230,7 +244,7 @@ export function VehiclePicker({ value, onChange, can, error }: { value: CheckInV
   }
   return (
     <>
-      <VehicleSearch onPick={onChange} onNew={can.createVehicle ? () => setAdding(true) : undefined} error={error} />
+      <VehicleSearch onPick={onChange} onNew={can.createVehicle ? () => setAdding(true) : undefined} newLabel={vehicleFirst ? "Register New Vehicle" : "Add Customer & Vehicle"} error={error} />
       {/* A new arrival is added with the same Add Customer & Vehicle form used everywhere. */}
       <Presence open={adding}>
         {(o) => (
@@ -238,6 +252,7 @@ export function VehiclePicker({ value, onChange, can, error }: { value: CheckInV
             open={o}
             onOpenChange={setAdding}
             canCreateCustomer={can.createCustomer}
+            vehicleFirst={vehicleFirst}
             onSaved={(r) =>
               onChange({
                 id: r.vehicleId,
@@ -259,7 +274,20 @@ export function VehiclePicker({ value, onChange, can, error }: { value: CheckInV
   );
 }
 
-function VehicleSearch({ onPick, onNew, error }: { onPick: (v: CheckInVehicleOption) => void; onNew?: () => void; error?: string }) {
+export function VehicleSearch({
+  onPick,
+  onNew,
+  newLabel = "Add Customer & Vehicle",
+  emptyText,
+  error,
+}: {
+  onPick: (v: CheckInVehicleOption) => void;
+  onNew?: () => void;
+  newLabel?: string;
+  /** Shown when nothing matches; defaults to pointing at the add button. */
+  emptyText?: string;
+  error?: string;
+}) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<CheckInVehicleOption[] | null>(null);
   const [pending, startTransition] = useTransition();
@@ -284,7 +312,7 @@ function VehicleSearch({ onPick, onNew, error }: { onPick: (v: CheckInVehicleOpt
 
   return (
     <div className="flex flex-col gap-2">
-      <FormField label="Find Vehicle" required error={error} help="Registration number, owner's mobile or owner's name.">
+      <FormField label="Find Vehicle" required error={error} help="Registration number, VIN, owner's mobile or owner's name. A mobile lists every vehicle that customer owns.">
         {(p) => (
           <div className="flex gap-2">
             <div className="relative flex-1">
@@ -307,7 +335,7 @@ function VehicleSearch({ onPick, onNew, error }: { onPick: (v: CheckInVehicleOpt
             {onNew && (
               <Button type="button" variant="outline" onClick={onNew}>
                 <CarFront />
-                Add Customer &amp; Vehicle
+                {newLabel}
               </Button>
             )}
           </div>
@@ -317,7 +345,7 @@ function VehicleSearch({ onPick, onNew, error }: { onPick: (v: CheckInVehicleOpt
         <div id="check-in-vehicle-results" className="rounded-md border border-border" aria-live="polite">
           {results.length === 0 ? (
             <p className="px-3 py-2.5 text-sm text-muted-foreground">
-              {pending ? "Searching…" : onNew ? "No vehicle matches. Use Add Customer & Vehicle." : "No vehicle matches."}
+              {pending ? "Searching…" : (emptyText ?? (onNew ? `No vehicle matches. Use ${newLabel}.` : "No vehicle matches."))}
             </p>
           ) : (
             <ul role="listbox" className="max-h-72 overflow-y-auto">

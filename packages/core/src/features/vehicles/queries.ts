@@ -9,6 +9,7 @@ import { offsetOf, type ListParams } from "../../lib/list-params";
 import { DUE_SOON_DAYS } from "./reminders";
 import { isQrToken } from "./qr-token";
 import { displayStatus, type OwnerOption, type VehicleDisplayStatus } from "./schemas";
+import { RECENT_ACTIVITY_LIMIT } from "../../lib/activity";
 
 export const VEHICLE_SORT = ["registration", "year", "service", "created"] as const;
 export const OPEN_STAGES = ["checked_in", "inspection", "estimate", "in_service", "quality_check", "ready_for_delivery"] as const;
@@ -189,7 +190,7 @@ export async function getVehicle(id: string) {
       .from(activityLog)
       .where(and(eq(activityLog.garageId, g), eq(activityLog.entityType, "vehicle"), eq(activityLog.entityId, id)))
       .orderBy(desc(activityLog.createdAt))
-      .limit(20),
+      .limit(RECENT_ACTIVITY_LIMIT),
     db
       .select({ id: vehicleOwnership.id, customerId: customer.id, name: customer.name, fromAt: vehicleOwnership.fromAt, toAt: vehicleOwnership.toAt })
       .from(vehicleOwnership)

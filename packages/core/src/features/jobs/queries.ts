@@ -45,6 +45,8 @@ export type JobSummary = {
     year: number | null;
   };
   advisor: { id: string; name: string } | null;
+  /** Someone other than the owner brought the vehicle in; never the billed customer. */
+  broughtBy: { customerId: string | null; name: string; phone: string | null; relation: string | null; authorized: boolean | null } | null;
 };
 
 export async function getJobSummary(garageId: string, jobId: string): Promise<JobSummary | null> {
@@ -85,6 +87,11 @@ export async function getJobSummary(garageId: string, jobId: string): Promise<Jo
       year: vehicle.year,
       advisorId: staff.id,
       advisorName: staff.name,
+      broughtByCustomerId: job.broughtByCustomerId,
+      broughtByName: job.broughtByName,
+      broughtByPhone: job.broughtByPhone,
+      broughtByRelation: job.broughtByRelation,
+      broughtByAuthorized: job.broughtByAuthorized,
     })
     .from(job)
     .innerJoin(customer, eq(customer.id, job.customerId))
@@ -128,6 +135,9 @@ export async function getJobSummary(garageId: string, jobId: string): Promise<Jo
       year: row.year,
     },
     advisor: row.advisorId ? { id: row.advisorId, name: row.advisorName! } : null,
+    broughtBy: row.broughtByName
+      ? { customerId: row.broughtByCustomerId, name: row.broughtByName, phone: row.broughtByPhone, relation: row.broughtByRelation, authorized: row.broughtByAuthorized }
+      : null,
   };
 }
 

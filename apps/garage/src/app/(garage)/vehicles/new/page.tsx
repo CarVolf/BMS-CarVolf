@@ -7,9 +7,9 @@ import { getOwnerOption } from "@bms-carvolf/core/features/vehicles/queries";
 import { can } from "@bms-carvolf/authorization/access";
 import { requireModule } from "@bms-carvolf/core/server/auth/session";
 
-export const metadata: Metadata = { title: "Add Customer & Vehicle" };
+export const metadata: Metadata = { title: "Add Vehicle" };
 
-/** The one way to add a customer: always with their vehicle. ?customer=<id> adds a vehicle to that customer. */
+/** The one way to add a customer: always with their vehicle, vehicle first. ?customer=<id> adds a vehicle to that customer. */
 export default async function NewCustomerVehiclePage({ searchParams }: PageProps<"/vehicles/new">) {
   const ctx = await requireModule("vehicles", "create");
   const sp = await searchParams;
@@ -19,8 +19,8 @@ export default async function NewCustomerVehiclePage({ searchParams }: PageProps
   return (
     <>
       <PageHeader back="/vehicles"
-        title={owner ? `Add Vehicle for ${owner.name}` : "Add Customer & Vehicle"}
-        description={owner ? "The vehicle is added to this customer." : "Search the customer first to avoid a duplicate."}
+        title={owner ? `Add Vehicle for ${owner.name}` : "Add Vehicle"}
+        description={owner ? "The vehicle is added to this customer." : "Enter the vehicle, then its owner. Search the owner first to avoid a duplicate customer."}
       />
       <CustomerVehiclePage master={master} locations={locations} initialCustomer={owner} canCreateCustomer={can(ctx.access, "customers", "create")} />
     </>

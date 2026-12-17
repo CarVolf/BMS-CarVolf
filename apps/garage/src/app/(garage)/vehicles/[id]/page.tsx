@@ -23,6 +23,7 @@ import { can } from "@bms-carvolf/authorization/access";
 import { formatDate, formatKm, formatRelativeDate } from "@bms-carvolf/utils/format";
 import { formatMobile } from "@bms-carvolf/core/lib/validation";
 import { requireModule } from "@bms-carvolf/core/server/auth/session";
+import { NEW_TAB } from "@bms-carvolf/core/lib/new-tab";
 
 export const metadata: Metadata = { title: "Vehicle" };
 
@@ -59,7 +60,14 @@ export default async function VehicleProfilePage({ params, searchParams }: PageP
           <>
             <StatusBadge tone={tag.color}>{tag.label}</StatusBadge>
             <span>
-              {vehicleTitle(v)} · Owner: {data.owner.name}
+              {vehicleTitle(v)} · Owner:{" "}
+              {canViewCustomers ? (
+                <Link href={`/customers/${data.owner.id}`} {...NEW_TAB} className="font-medium text-foreground hover:underline">
+                  {data.owner.name}
+                </Link>
+              ) : (
+                data.owner.name
+              )}
             </span>
           </>
         }
@@ -84,7 +92,7 @@ export default async function VehicleProfilePage({ params, searchParams }: PageP
               can={{
                 edit: can(ctx.access, "vehicles", "edit"),
                 archive: can(ctx.access, "vehicles", "delete"),
-                createJob: can(ctx.access, "check_in", "create"),
+                createJob: can(ctx.access, "job_sheets", "create"),
                 createCustomer: can(ctx.access, "customers", "create"),
               }}
               defaults={{

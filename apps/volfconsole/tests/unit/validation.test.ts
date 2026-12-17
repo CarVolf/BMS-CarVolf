@@ -62,9 +62,12 @@ describe("registration numbers", () => {
   });
 
   it("formats canonically", () => {
-    expect(formatRegistration("rj14cb7781")).toBe("RJ-14-CB-7781");
-    expect(formatRegistration("22bh1234aa")).toBe("22-BH-1234-AA");
-    expect(formatRegistration("MH12 1234")).toBe("MH-12-1234");
+    expect(formatRegistration("rj14uf9666")).toBe("RJ14-UF-9666");
+    expect(formatRegistration("RJ-14-UF-9666")).toBe("RJ14-UF-9666");
+    expect(formatRegistration("26bh9666vv")).toBe("26BH-9666-VV");
+    expect(formatRegistration("26-BH-9666-V")).toBe("26BH-9666-V");
+    expect(formatRegistration("MH12 1234")).toBe("MH12-1234");
+    expect(formatRegistration("DL1CAB1234")).toBe("DL1-CAB-1234");
   });
 });
 

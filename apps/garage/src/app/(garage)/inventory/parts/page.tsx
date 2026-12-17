@@ -51,7 +51,7 @@ export default async function PartsPage({ searchParams }: PageProps<"/inventory/
 actions={rights.create || rights.edit || rights.export ? <PartsHeaderActions {...shared} /> : undefined} tabs={INVENTORY_TABS} label="Inventory sections" />
       <TabsRow
         filters={
-          <TableToolbar inline searchFirst placeholder="Name, part number or brand">
+          <TableToolbar inline placeholder="Name, part number or brand">
             <UrlSelectFilter param="category" label="Category" options={filterOptions.categories.map((c) => ({ value: c, label: c }))} />
             <UrlSelectFilter param="stock" label="Stock" options={STOCK_FILTERS.filter((s) => trackQuantity || s !== "low_stock").map((s) => ({ value: s, label: stockStatus[s].label }))} />
           </TableToolbar>

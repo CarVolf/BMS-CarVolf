@@ -304,13 +304,13 @@ All other staff rules: document 03, sections 11 and 19.
 | ID | Rule | Status |
 | --- | --- | --- |
 | BR-033 | A registration number is unique within a garage | Verified (database index) |
-| BR-034 | Registration is normalised to `RJ-14-CB-7781` or BH series `22-BH-1234-AA` | Verified |
+| BR-034 | Registration is normalised to `RJ14-UF-9666` or BH series `26BH-9666-VV` (since 17 Dec 2026; before, `RJ-14-UF-9666` and `26-BH-9666-VV`) | Verified |
 | BR-035 | A vehicle has exactly one current owner | Verified |
 | BR-036 | VIN is 11–17 characters without I, O or Q; year 1950 to next year; odometer 0–2,000,000 km | Verified |
 | BR-037 | Each check-in updates the vehicle's odometer reading | Verified |
 | BR-038 | Odometer at check-in can't be lower than the vehicle's last reading without a reason | **Proposed [Confirm]** |
 
-**Validations:** "Enter a registration like RJ-14-CB-7781 or 22-BH-1234-AA." · "Enter the 17-character VIN (chassis number)." · "Choose the owner, or add a new customer."
+**Validations:** "Enter a registration like RJ14-UF-9666 or 26BH-9666-VV." · "Enter the 17-character VIN (chassis number)." · "Choose the owner, or add a new customer."
 
 ### WF-07 Customer and Vehicle Management
 
@@ -407,7 +407,7 @@ The "service order" is the visit (job) and its Job ID. It is opened by Check-In,
 | BR-051 | The branch must be active and in the garage; the advisor must be active staff | Verified |
 | BR-052 | Job IDs are the garage code + `_` + a running number that never repeats | Verified |
 
-**Validations:** "RJ-14-CB-7781 already has an open job, CVG001_0142." · "Enter the odometer reading in km." · "Enter the customer's complaint."
+**Validations:** "RJ14-CB-7781 already has an open job, CVG001_0142." · "Enter the odometer reading in km." · "Enter the customer's complaint."
 
 ### WF-10 Job Card Management
 

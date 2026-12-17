@@ -29,6 +29,12 @@ import { createCustomerWithVehicle } from "@bms-carvolf/core/features/customers/
 import { customerVehicleSchema, type CustomerVehicleInput, type CustomerVehicleResult } from "@bms-carvolf/core/features/customers/customer-vehicle-schema";
 
 const CUSTOM = "__custom__";
+
+/** A complete Indian mobile as 10 digits (drops +91, 0 and spaces), or "" while still typing. */
+function tenDigits(value: string): string {
+  const d = value.replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, "");
+  return /^[6-9]\d{9}$/.test(d) ? d : "";
+}
 const OTHER = { value: CUSTOM, label: "Other (not listed)" };
 const GENDER_OPTIONS = GENDERS.map((g) => ({ value: g, label: GENDER_LABELS[g] }));
 const CHANNEL_OPTIONS = CHANNELS.map((c) => ({ value: c, label: CHANNEL_LABELS[c] }));
@@ -69,6 +75,8 @@ export type CustomerVehicleFormProps = {
   onDirtyChange?: (dirty: boolean) => void;
   /** Sheet: sections without cards. */
   compact?: boolean;
+  /** Vehicle section first, customer section titled as the owner (Create Job Card → Register New Vehicle). */
+  vehicleFirst?: boolean;
   id?: string;
 };
 
@@ -104,7 +112,7 @@ function Section({ title, description, action, compact, children }: { title: str
  * Customers, Check-In, Job Card, Invoice). The customer name searches existing customers
  * first; picking one adds only the vehicle to them.
  */
-export function CustomerVehicleForm({ master, locations, initialCustomer = null, canCreateCustomer, onSaved, footer, onDirtyChange, compact, id = "customer-vehicle-form" }: CustomerVehicleFormProps) {
+export function CustomerVehicleForm({ master, locations, initialCustomer = null, canCreateCustomer, onSaved, footer, onDirtyChange, compact, vehicleFirst = false, id = "customer-vehicle-form" }: CustomerVehicleFormProps) {
   const [pending, startTransition] = useTransition();
   const form = useForm<CustomerVehicleInput>({
     resolver: zodResolver(customerVehicleSchema, undefined, { raw: true }) as never,
@@ -126,6 +134,18 @@ export function CustomerVehicleForm({ master, locations, initialCustomer = null,
   const type = useWatch({ control, name: "customer.type" });
   const whatsappSame = useWatch({ control, name: "customer.whatsappSame" });
   const phone = useWatch({ control, name: "customer.phone" });
+  // A known mobile: offer the customer who has it, so the vehicle is linked to them instead of a copy.
+  const mobile = tenDigits(phone ?? "");
+  const [phoneMatches, setPhoneMatches] = useState<{ mobile: string; list: OwnerOption[] } | null>(null);
+  useEffect(() => {
+    if (!mobile) return;
+    const t = setTimeout(async () => {
+      const r = await searchOwners(mobile);
+      if (r.ok) setPhoneMatches({ mobile, list: r.data.filter((o) => o.phone === `+91${mobile}`).slice(0, 3) });
+    }, 300);
+    return () => clearTimeout(t);
+  }, [mobile]);
+  const sameMobile = !picked && mobile && phoneMatches?.mobile === mobile ? phoneMatches.list : [];
   const stateId = useWatch({ control, name: "customer.stateId" });
   const stateOptions = useMemo(() => locations.states.map((s) => ({ value: s.id, label: s.name })), [locations.states]);
   const cityOptions = useMemo(() => locations.cities.filter((c) => c.stateId === stateId).map((c) => ({ value: c.id, label: c.name })), [locations.cities, stateId]);
@@ -248,9 +268,9 @@ export function CustomerVehicleForm({ master, locations, initialCustomer = null,
   }, [registration]);
   const duplicateReg = existing && registrationKey(existing.registrationNo) === registrationKey(registration) ? existing : null;
 
-  function submit(values: CustomerVehicleInput, allowDuplicatePhone = false) {
+  function submit(values: CustomerVehicleInput, allowDuplicatePhone = false, existingId?: string) {
     startTransition(async () => {
-      const r = await createCustomerWithVehicle({ ...values, existingCustomerId: picked?.id ?? "", allowDuplicatePhone });
+      const r = await createCustomerWithVehicle({ ...values, existingCustomerId: existingId ?? picked?.id ?? "", allowDuplicatePhone });
       if (!r.ok) {
         for (const [field, messages] of Object.entries(r.fieldErrors ?? {})) setError(field as never, { message: messages[0] });
         toast.error(r.message);
@@ -288,13 +308,11 @@ export function CustomerVehicleForm({ master, locations, initialCustomer = null,
   );
   const grid = compact ? "grid gap-4 sm:grid-cols-2" : "grid gap-4 sm:grid-cols-2 xl:grid-cols-4";
 
-  return (
-    <>
-      <form id={id} method="post" noValidate onSubmit={handleSubmit((v) => submit(v))} className="flex flex-col gap-4">
+  const customerSection = (
         <Section
           compact={compact}
-          title="Customer Details"
-          description={picked ? "The vehicle is added to this customer." : "Search for an existing customer by name, or enter a new one."}
+          title={vehicleFirst ? "Owner Details" : "Customer Details"}
+          description={picked ? "The vehicle is added to this customer." : vehicleFirst ? "Who owns the vehicle. Search an existing customer by name, or enter a new one." : "Search for an existing customer by name, or enter a new one."}
           action={picked ? undefined : typeToggle}
         >
           {picked ? (
@@ -368,6 +386,23 @@ export function CustomerVehicleForm({ master, locations, initialCustomer = null,
                     </InputGroup>
                   )}
                 </FormField>
+                {sameMobile.length > 0 && (
+                  <div role="status" className="flex flex-col gap-2 rounded-md border border-warning/30 bg-warning-subtle p-3 text-sm text-warning-text sm:col-span-2">
+                    <p>
+                      {sameMobile.length === 1 ? "This mobile number belongs to a customer." : "These customers share this mobile number."} Add the vehicle to the right person, or carry on for someone new.
+                    </p>
+                    {sameMobile.map((o) => (
+                      <div key={o.id} className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-foreground">
+                          {o.name} <span className="font-mono text-xs text-muted-foreground">{o.code}</span>
+                        </span>
+                        <Button type="button" size="sm" variant="outline" onClick={() => pickCustomer(o)}>
+                          Add Vehicle to {o.name}
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <FormField label="WhatsApp Number" error={ce.whatsapp?.message} help={whatsappSame ? "Same as the phone number. Untick to enter another." : undefined}>
                   {(p) => (
                     <InputGroup>
@@ -468,7 +503,9 @@ export function CustomerVehicleForm({ master, locations, initialCustomer = null,
             </>
           )}
         </Section>
+  );
 
+  const vehicleSection = (
         <Section compact={compact} title="Vehicle Information" description="Scan or enter the VIN, pick the model, or fill the details in yourself.">
           <div className={compact ? "grid gap-4" : "grid gap-4 sm:grid-cols-2"}>
             <FormField label="VIN" error={ve.vin?.message} help={vinNote ?? "Fills the brand and year when it can."}>
@@ -518,7 +555,7 @@ export function CustomerVehicleForm({ master, locations, initialCustomer = null,
                     })}
                     className="font-mono uppercase placeholder:normal-case placeholder:font-sans"
                     autoComplete="off"
-                    placeholder="e.g. RJ14AB1234"
+                    placeholder="e.g. RJ14-UF-9666"
                   />
                 )}
               </FormField>
@@ -585,27 +622,58 @@ export function CustomerVehicleForm({ master, locations, initialCustomer = null,
             </FormField>
           </div>
         </Section>
+  );
+
+  return (
+    <>
+      <form id={id} method="post" noValidate onSubmit={handleSubmit((v) => submit(v))} className="flex flex-col gap-4">
+        {vehicleFirst ? (
+          <>
+            {vehicleSection}
+            {customerSection}
+          </>
+        ) : (
+          <>
+            {customerSection}
+            {vehicleSection}
+          </>
+        )}
         {footer(pending)}
       </form>
 
       <Dialog open={duplicates !== null} onOpenChange={(o) => !o && setDuplicates(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>This mobile number is already in use</DialogTitle>
+            <DialogTitle>This mobile number belongs to a customer</DialogTitle>
             <DialogDescription>
-              {duplicates?.map((d) => `${d.name} (${d.code})`).join(", ")} {duplicates && duplicates.length === 1 ? "has" : "have"} the same number. Add a new customer anyway, for example a family member sharing the phone?
+              Add the vehicle to {duplicates && duplicates.length === 1 ? "them" : "the right person"}, so it is listed under their profile. Add a new customer only if someone else shares this number.
             </DialogDescription>
           </DialogHeader>
+          <div className="flex flex-col gap-2">
+            {duplicates?.map((d) => (
+              <Button
+                key={d.id}
+                disabled={pending}
+                onClick={() => {
+                  setDuplicates(null);
+                  void handleSubmit((v) => submit(v, false, d.id))();
+                }}
+              >
+                Add to {d.name} ({d.code})
+              </Button>
+            ))}
+          </div>
           <DialogFooter>
             <DialogClose asChild><Button variant="ghost">Go Back</Button></DialogClose>
             <Button
+              variant="outline"
               disabled={pending}
               onClick={() => {
                 setDuplicates(null);
                 void handleSubmit((v) => submit(v, true))();
               }}
             >
-              Add Anyway
+              Add as New Customer
             </Button>
           </DialogFooter>
         </DialogContent>

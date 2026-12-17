@@ -1,4 +1,5 @@
 import { PointsText } from "@/components/forms/points-input";
+import { BROUGHT_BY_LABELS, type BroughtByRelation } from "@bms-carvolf/core/features/job-sheets/create-schema";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -209,6 +210,13 @@ export default async function JobSheetPage({ params }: PageProps<"/job-sheets/[i
             <StatusBadge tone={tag.color}>{tag.label}</StatusBadge>
             <span>
               {job.vehicle.make} {job.vehicle.model} · {job.vehicle.registrationNo} · {job.customer.name}
+              {job.broughtBy && (
+                <>
+                  {" "}
+                  · Brought by {job.broughtBy.name}
+                  {job.broughtBy.relation ? ` (${BROUGHT_BY_LABELS[job.broughtBy.relation as BroughtByRelation] ?? job.broughtBy.relation})` : ""}
+                </>
+              )}
             </span>
           </>
         }

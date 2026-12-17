@@ -32,7 +32,7 @@ export default function DesignSystemPage() {
     ["bg-input", "border-strong"],
   ];
   const jobs = [
-    { id: "CVG001_0142", customer: "Priya Mehta", vehicle: "Hyundai Creta SX", reg: "RJ-14-CB-7781", km: 42310, amount: 11623, status: workOrderStatus.in_progress },
+    { id: "CVG001_0142", customer: "Priya Mehta", vehicle: "Hyundai Creta SX", reg: "RJ14-CB-7781", km: 42310, amount: 11623, status: workOrderStatus.in_progress },
     { id: "CVG001_0141", customer: "Karan Singh", vehicle: "Tata Nexon EV", reg: "RJ-14-EV-2210", km: 18240, amount: 5192, status: workOrderStatus.awaiting_parts },
     { id: "CVG001_0139", customer: "Meera Rao", vehicle: "Maruti Baleno", reg: "RJ-14-AB-3310", km: 61002, amount: 0, status: workOrderStatus.rwr },
     { id: "CVG001_0138", customer: "Rohit Sharma", vehicle: "Maruti Swift ZXI", reg: "RJ-14-CA-1234", km: 42388, amount: 8950, status: workOrderStatus.awaiting_qc },
@@ -101,7 +101,7 @@ export default function DesignSystemPage() {
       <section className="mb-10 grid gap-4 md:grid-cols-2">
         <div className="flex flex-col gap-2">
           <Label htmlFor="ds-reg">Registration Number</Label>
-          <Input id="ds-reg" placeholder="RJ-14-CB-7781" />
+          <Input id="ds-reg" placeholder="RJ14-CB-7781" />
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="ds-search">Search</Label>

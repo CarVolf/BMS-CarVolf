@@ -108,7 +108,7 @@ export async function checkInStats(garageId: string, branchId: string) {
   return { awaiting: awaiting!.n, estimatesSent: sent!.n, today: today!.n, rwrToday: rwr!.n };
 }
 
-/** Up to 10 live vehicles matching a registration, owner mobile, owner name or make/model, with any open job. */
+/** Up to 10 live vehicles matching a registration, VIN, owner mobile, owner name or make/model, with any open job. */
 export async function searchVehicles(garageId: string, q: string): Promise<CheckInVehicleOption[]> {
   const term = q.trim().slice(0, 100);
   if (term.length < 2) return [];
@@ -136,6 +136,8 @@ export async function searchVehicles(garageId: string, q: string): Promise<Check
         isNull(customer.deletedAt),
         or(
           key.length >= 2 ? ilike(vehicle.registrationKey, `%${key}%`) : undefined,
+          // VIN / chassis number: stored upper case; any run of 5+ characters of it.
+          key.length >= 5 ? ilike(vehicle.vin, `%${key}%`) : undefined,
           digits.length >= 4 ? ilike(customer.phone, `%${digits}%`) : undefined,
           ilike(customer.name, `%${term}%`),
           ilike(sql`${vehicle.make} || ' ' || ${vehicle.model}`, `%${term}%`),

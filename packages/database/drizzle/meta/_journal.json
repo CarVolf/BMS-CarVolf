@@ -330,6 +330,13 @@
       "when": 1797418317010,
       "tag": "0046_retired_default_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1797482757417,
+      "tag": "0047_job_brought_by",
+      "breakpoints": true
     }
   ]
 }

@@ -11,6 +11,7 @@ import { registrationKey } from "../../lib/numbering";
 import { isValidRegistration } from "../../lib/validation";
 import { findVehicleByRegistration, isUuid, OPEN_STAGES, searchOwnerOptions } from "./queries";
 import { newQrToken } from "./qr-token";
+import { OwnershipError, transferOwnership } from "./ownership";
 import { vehicleOptionErrors } from "../master/vehicle-option-check";
 import {
   changeOwnerSchema,
@@ -192,40 +193,14 @@ export async function changeVehicleOwner(id: string, input: { customerId: string
   if (!isUuid(id)) return { ok: false, message: "This vehicle no longer exists." };
   const parsed = changeOwnerSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: "Choose the new owner.", fieldErrors: fieldErrorsFrom(parsed.error) };
-  const g = ctx.garage.id;
 
-  const [current] = await db
-    .select({ customerId: vehicle.customerId, registrationNo: vehicle.registrationNo, ownerName: customer.name })
-    .from(vehicle)
-    .innerJoin(customer, eq(vehicle.customerId, customer.id))
-    .where(liveInGarage(vehicle, g, eq(vehicle.id, id)));
-  if (!current) return { ok: false, message: "This vehicle no longer exists." };
-  if (current.customerId === parsed.data.customerId) return { ok: false, message: `${current.ownerName} already owns this vehicle.` };
-
-  const [owner] = await db
-    .select({ id: customer.id, name: customer.name })
-    .from(customer)
-    .where(liveInGarage(customer, g, eq(customer.id, parsed.data.customerId)));
-  if (!owner) return { ok: false, message: "That customer is no longer available." };
-
-  await db.transaction(async (tx) => {
-    const now = new Date();
-    await tx
-      .update(vehicleOwnership)
-      .set({ toAt: now })
-      .where(and(eq(vehicleOwnership.garageId, g), eq(vehicleOwnership.vehicleId, id), isNull(vehicleOwnership.toAt)));
-    await tx.insert(vehicleOwnership).values({ garageId: g, vehicleId: id, customerId: owner.id, fromAt: now, changedBy: ctx.user.id });
-    await tx.update(vehicle).set({ customerId: owner.id }).where(and(eq(vehicle.id, id), eq(vehicle.garageId, g)));
-    await logActivity(tx, ctx, {
-      action: "update",
-      entityType: "vehicle",
-      entityId: id,
-      summary: `Owner changed from ${current.ownerName} to ${owner.name}`,
-      before: { customerId: current.customerId },
-      after: { customerId: owner.id },
-    });
-  });
-  return { ok: true, data: undefined, message: `${current.registrationNo} now belongs to ${owner.name}.` };
+  try {
+    const r = await db.transaction((tx) => transferOwnership(tx, ctx, { vehicleId: id, customerId: parsed.data.customerId }));
+    return { ok: true, data: undefined, message: `${r.registrationNo} now belongs to ${r.toName}.` };
+  } catch (err) {
+    if (err instanceof OwnershipError) return { ok: false, message: err.message };
+    throw err;
+  }
 }
 
 export async function setVehicleStatus(id: string, status: "active" | "inactive"): Promise<ActionResult> {

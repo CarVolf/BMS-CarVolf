@@ -18,7 +18,7 @@ import { NEW_TAB } from "@bms-carvolf/core/lib/new-tab";
 /** The list page's primary action: a customer always comes in with their vehicle. */
 export function AddVehicleButton() {
   return (
-    <Button asChild><Link href="/vehicles/new"><Plus />Add Customer & Vehicle</Link></Button>
+    <Button asChild><Link href="/vehicles/new"><Plus />Add Vehicle</Link></Button>
   );
 }
 
@@ -94,7 +94,7 @@ export function VehicleProfileActions({
         </Button>
       )}
       {can.createJob && (
-        <Button asChild><Link href={`/check-in?vehicle=${vehicleId}`}><ClipboardPlus />Create Job Card</Link></Button>
+        <Button asChild><Link href={`/job-sheets/new?vehicle=${vehicleId}`}><ClipboardPlus />Create Job Card</Link></Button>
       )}
 
       <Presence open={editOpen}>{(o) => <EditVehicleSheet open={o} onOpenChange={setEditOpen} master={master} vehicleId={vehicleId} defaults={defaults} />}</Presence>

@@ -28,6 +28,8 @@ export type NavEntry = {
    * links and lights up for anyone who can open it.
    */
   tabs?: readonly (ModuleKey | NavScreen)[];
+  /** Label when only the first module is visible (Vehicles & Customers → Vehicles for garage roles). */
+  soloLabel?: string;
 };
 
 /** A section screen guarded by `module`, at its own URL. */
@@ -37,7 +39,7 @@ const screensOf = (e: NavEntry): NavScreen[] => (e.tabs ?? []).filter((t): t is 
 
 export const NAV_ENTRIES = [
   { key: "dashboard", label: "Dashboard", group: "operation", modules: ["dashboard"] },
-  { key: "records", label: "Vehicles & Customers", group: "operation", modules: ["vehicles", "customers"] },
+  { key: "records", label: "Vehicles & Customers", soloLabel: "Vehicles", group: "operation", modules: ["vehicles", "customers"] },
 
   // Check-In, Inspections and QC show only when the garage turns them on (Settings → Workflow).
   {
@@ -99,7 +101,7 @@ export function buildNav(visible: readonly ModuleDef[]): NavSection[] {
       if (mods.length === 0 && screens.length === 0) continue;
       items.push({
         key: e.key,
-        label: e.label,
+        label: e.soloLabel && screens.length === 0 && mods.length === 1 && mods[0]!.key === e.modules[0] ? e.soloLabel : e.label,
         // A section opens on its first tab (Payments & Invoices → Invoices), like PageTabs shows it.
         href: e.href ?? sectionTabs(e.key as NavEntryKey, visible)[0]?.href ?? mods[0]?.href ?? screens[0]!.href,
         icon: e.icon ?? ((mods[0]?.key ?? screens[0]!.module) as ModuleKey),

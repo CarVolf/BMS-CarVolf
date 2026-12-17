@@ -75,6 +75,8 @@ export const qcResult = pgEnum("qc_result", ["pass", "fail"]);
 export const deliveryStatus = pgEnum("delivery_status", ["ready", "gate_pass_issued", "delivered"]);
 export const idProofType = pgEnum("id_proof_type", ["driving_licence", "aadhaar", "pan", "voter_id", "passport", "company_id", "other"]);
 export const receiverRelation = pgEnum("receiver_relation", ["owner", "family", "driver", "company_representative", "other"]);
+/** Who brought the vehicle in for the owner (Create Job Card → Brought By). */
+export const broughtByRelation = pgEnum("brought_by_relation", ["family", "sibling", "friend", "driver", "employee", "other"]);
 export const gateVerifyMethod = pgEnum("gate_verify_method", ["scan", "otp"]);
 export const rwrStage = pgEnum("rwr_stage", ["check_in", "inspection", "estimate", "service_order", "delivery"]);
 export const rwrReason = pgEnum("rwr_reason", [

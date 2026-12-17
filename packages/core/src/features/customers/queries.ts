@@ -6,6 +6,7 @@ import { liveInGarage } from "@bms-carvolf/database/scope";
 import { requireModule, type GarageContext } from "../../server/auth/session";
 import { registrationKey } from "../../lib/numbering";
 import { offsetOf, type ListParams } from "../../lib/list-params";
+import { RECENT_ACTIVITY_LIMIT } from "../../lib/activity";
 
 export const CUSTOMER_SORT = ["name", "code", "created", "visit"] as const;
 const OPEN_STAGES = ["checked_in", "inspection", "estimate", "in_service", "quality_check", "ready_for_delivery"] as const;
@@ -229,7 +230,7 @@ export async function getCustomer(id: string) {
       .from(activityLog)
       .where(and(eq(activityLog.garageId, g), eq(activityLog.entityType, "customer"), eq(activityLog.entityId, id)))
       .orderBy(desc(activityLog.createdAt))
-      .limit(20),
+      .limit(RECENT_ACTIVITY_LIMIT),
   ]);
 
   return { ...row, vehicles, jobs, totalSpent: Number(spend?.total ?? 0), activity };

@@ -41,9 +41,17 @@ type ExportOptions<C> = {
   build: (ctx: C, searchParams: URLSearchParams) => Promise<ExportBuild> | ExportBuild;
 };
 
-/** Garage list export guarded by `module`.export. */
-export function exportCsv(opts: ExportOptions<GarageContext> & { module: ModuleKey }): Promise<Response> {
-  return run(opts, () => assertCan(opts.module, "export"), (ctx, audit) => logActivity(db, ctx, { action: "export", ...audit }));
+/** Garage list export guarded by `module`.export, and `allow` when given (403 when it says no). */
+export function exportCsv(opts: ExportOptions<GarageContext> & { module: ModuleKey; allow?: (ctx: GarageContext) => boolean }): Promise<Response> {
+  return run(
+    opts,
+    async () => {
+      const ctx = await assertCan(opts.module, "export");
+      if (opts.allow && !opts.allow(ctx)) throw new ForbiddenError();
+      return ctx;
+    },
+    (ctx, audit) => logActivity(db, ctx, { action: "export", ...audit }),
+  );
 }
 
 /** Platform console export guarded by the console area. */
