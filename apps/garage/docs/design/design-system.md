@@ -40,7 +40,6 @@ Upstream licence notes for the Radix-based files are in `packages/ui/src/LICENSE
 | --- | --- |
 | `public/brand/carvolf-logo.svg` | Dark lettering: login, documents, light backgrounds (`<Logo variant="dark">`) |
 | `public/brand/carvolf-logo-white.svg` | White lettering: the sidebar (`<Logo variant="light">`) |
-| `public/brand/powered-by.svg` | "Powered by CarVolf" seal for garage-branded screens and documents |
 | `public/brand/thank-you-lettering.svg` | Thank-you line on invoices and receipts |
 | `public/brand/login-banner.jpg` | Sign-in screen artwork |
 | `src/app/icon.png`, `apple-icon.png` | App icon |

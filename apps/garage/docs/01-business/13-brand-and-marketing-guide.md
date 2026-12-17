@@ -30,7 +30,7 @@ CarVolf speaks to two audiences. Keep them apart in every campaign: one post, on
 | --- | --- | --- | --- |
 | CarVolf (software: CarVolf Garage, CarVolf BOS) | Garage owners, service managers, multi-branch operators | A garage operating system: one Job ID from check-in to gate pass, GST invoicing, parts stock, staff and branches | LinkedIn, Facebook and Instagram ads to garage owners, YouTube demos, WhatsApp to prospects, trade events |
 | CarVolf Garage (service brand) | Car owners | Car service and repair at a CarVolf garage | Instagram, Facebook, YouTube Shorts, WhatsApp status, local Google ads |
-| Powered by CarVolf | Car owners of partner garages | Trust seal on a partner garage's invoices and documents | Documents and the partner's own posts, via `powered-by.svg` |
+| Powered by CarVolf | Car owners of partner garages | Trust seal on a partner garage's invoices and documents | Documents and the partner's own posts (no seal artwork yet) |
 
 **[Confirm]** whether CarVolf Garage runs its own workshops or the consumer line is only for partner garages. Until then, consumer posts must not name a location, price or offer.
 
@@ -123,7 +123,6 @@ The CarVolf mark is a wolf's head over a car silhouette, the wordmark "CarVolf" 
 | `public/brand/carvolf-logo.svg` | Dark lettering, for light backgrounds. Master file |
 | `public/brand/carvolf-logo-white.svg` | White lettering, for dark backgrounds and photos with a dark, calm area |
 | `public/brand/carvolf-logo-email.png` | Raster copy for tools that won't take SVG (Canva, some ad managers) |
-| `public/brand/powered-by.svg` | "Powered by CarVolf" seal for partner garages |
 | `public/brand/thank-you-lettering.svg` | Thank-you lettering for invoices and receipts |
 | `src/app/icon.png`, `apple-icon.png` | App icon (512 × 512) for the app, browser tab and home screen |
 
@@ -132,8 +131,7 @@ The CarVolf mark is a wolf's head over a car silhouette, the wordmark "CarVolf" 
 ../../public/brand/carvolf-logo.svg | grey | Primary logo on Studio Grey #F6F8F9
 ../../public/brand/carvolf-logo-white.svg | dark | White lettering on Matte Black #202020
 ../../public/brand/carvolf-logo-white.svg | black | White lettering on Night #131416
-../../public/brand/carvolf-logo-email.png | light | Raster copy (PNG, 1056 × 358) for tools that won't take SVG
-../../public/brand/powered-by.svg | light | Powered by CarVolf seal for partner garages
+../../public/brand/carvolf-logo-email.png | light | Raster copy (PNG, 1084 × 240) for tools that won't take SVG
 ../../public/brand/thank-you-lettering.svg | light | Thank-you lettering for invoices and receipts
 ../../src/app/icon.png | grey | App icon
 ```
