@@ -13,6 +13,8 @@ export const GET = apiRoute(async (request) => {
   await assertCan("vehicles", "view");
   const url = new URL(request.url);
   const query = Object.fromEntries(url.searchParams);
-  const { q: _ignored, ...rest } = query;
-  return ok(await vehiclesPage(parseListParams(rest, VEHICLE_SORT), vehicleFilters(query)));
+  // A `q` in the URL is ignored: search only goes through POST /api/v1/vehicles/search.
+  const listParams = { ...query };
+  delete listParams.q;
+  return ok(await vehiclesPage(parseListParams(listParams, VEHICLE_SORT), vehicleFilters(query)));
 });
