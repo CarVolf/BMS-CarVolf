@@ -110,7 +110,7 @@ export async function applyModuleState(
 }
 
 /**
- * Stock quantity tracking for one garage (the Parts Catalogue's Track Inventory switch, set by CarVolf). Locks
+ * Stock quantity tracking for one garage (Track Inventory, set by a CarVolf Super Admin). Locks
  * the garage row like the module switches, re-syncs open job cards through the garage's own
  * service and writes the garage's activity trail. The garage app reads this setting fresh, so
  * the change applies on staff's next request.

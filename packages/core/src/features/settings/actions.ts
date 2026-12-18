@@ -12,17 +12,14 @@ import {
   alertSettingsSchema,
   documentSettingsSchema,
   formatRateBp,
-  inventorySettingsSchema,
   taxRateSchema,
   workflowSettingsSchema,
   type AlertSettings,
   type DocumentSettingsInput,
-  type InventorySettings,
   type TaxRateInput,
   type WorkflowSettings,
 } from "./settings-schemas";
 import { isUuid, GONE_RESULT } from "../../lib/validation";
-import { applyStockTracking, stockTrackingSummary } from "./stock-tracking";
 
 function forbidden(err: unknown): ActionResult<never> {
   if (err instanceof ForbiddenError) return { ok: false, message: err.message };
@@ -173,34 +170,3 @@ export async function saveWorkflowSettings(input: WorkflowSettings): Promise<Act
   return { ok: true, data: undefined, message: "Service workflow saved." };
 }
 
-/**
- * Inventory tab: whether staff see stock quantities or only In Stock / Out of Stock. The garage's
- * admin (settings right) and CarVolf Super Admin in support mode can change it.
- */
-export async function saveInventorySettings(input: InventorySettings): Promise<ActionResult> {
-  let ctx;
-  try {
-    ctx = await assertCan("settings", "settings");
-  } catch (err) {
-    return forbidden(err);
-  }
-  const parsed = inventorySettingsSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, message: CHECK_FIELDS, fieldErrors: fieldErrorsFrom(parsed.error) };
-  const v = parsed.data;
-  const actor = { garageId: ctx.garage.id, userId: ctx.user.id };
-  const resynced = await db.transaction(async (tx) => {
-    const r = await applyStockTracking(tx, actor, v.trackQuantity);
-    if (!r.changed) return 0;
-    await logActivity(tx, ctx, {
-      action: "update",
-      entityType: "garage_setting",
-      entityId: SETTING_KEYS.inventory,
-      summary: stockTrackingSummary(v.trackQuantity, r.cards),
-      ...diff(r.before, v),
-    });
-    return r.cards;
-  });
-  updateGarageTags(ctx.garage.id, "settings");
-  const base = v.trackQuantity ? "Stock quantities are tracked from now on." : "Stock is no longer counted. Mark parts In Stock or Out of Stock in Inventory.";
-  return { ok: true, data: undefined, message: resynced ? `${base} Parts on ${resynced} open job card${resynced === 1 ? "" : "s"} were re-checked.` : base };
-}

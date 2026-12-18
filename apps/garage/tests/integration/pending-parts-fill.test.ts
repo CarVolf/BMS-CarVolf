@@ -72,7 +72,7 @@ describe.skipIf(!url)("pending parts fill from any stock (integration)", () => {
     await db.insert(schema.user).values({ id: userId, name: "Store Keeper", email: `${userId}@example.test` });
     const [g] = await db.insert(schema.garage).values({ code: `PPF${stamp}`, name: "Pending Parts Garage" }).returning();
     garageId = g!.id;
-    // These tests count stock (the Parts Catalogue's Track Inventory switch on; garages default to off).
+    // These tests count stock (Track Inventory on; garages default to off).
     await db.insert(schema.garageSetting).values({ garageId, key: "inventory", value: { trackQuantity: true } });
     const [b] = await db.insert(schema.branch).values({ garageId, code: "M1", name: "Main" }).returning();
     branchId = b!.id;

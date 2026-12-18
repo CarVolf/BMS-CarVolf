@@ -31,10 +31,13 @@ export async function applyModuleStateAction(input: ApplyInput): Promise<ActionR
   }
 }
 
-/** Turn stock quantity tracking on or off for one garage; open job cards are re-synced with it. */
+/**
+ * Turn stock quantity tracking on or off for one garage; open job cards are re-synced with it.
+ * Super Admin only: the garage itself can't change it (RBAC matrix → Track Inventory).
+ */
 export async function setStockTrackingAction(input: StockTrackingInput): Promise<ActionResult<{ cards: number }>> {
   try {
-    const ctx = await assertPlatform("features");
+    const ctx = await assertPlatform("features", { superAdmin: true });
     const parsed = stockTrackingSchema.safeParse(input);
     if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Check the reason.", fieldErrors: fieldErrorsFrom(parsed.error) };
     const v = parsed.data;

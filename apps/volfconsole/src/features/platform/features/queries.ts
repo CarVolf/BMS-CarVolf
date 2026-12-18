@@ -15,7 +15,7 @@ export type GarageFeatures = {
   plan: { id: string; name: string } | null;
   rows: FeatureRow[];
   enabled: ModuleKey[];
-  /** The Parts Catalogue's Track Inventory switch: whether the garage counts stock. */
+  /** Track Inventory (set by a Super Admin): whether the garage counts stock. */
   trackQuantity: boolean;
 };
 

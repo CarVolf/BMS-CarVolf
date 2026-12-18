@@ -7,7 +7,6 @@ import { UrlSelectFilter } from "@/components/data-table/url-select-filter";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card } from "@bms-carvolf/ui/card";
 import { stockStatus } from "@bms-carvolf/core/config/status";
-import { StockTrackingSwitch } from "@/features/inventory/parts/stock-tracking-switch";
 import { PartsHeaderActions, PartsTable } from "@/features/inventory/parts/parts-catalogue";
 import { adjustableParts, listParts, PART_SORT, partFilterOptions, partFormOptions, STOCK_FILTERS, type PartFilters } from "@bms-carvolf/core/features/inventory/parts/queries";
 import { can } from "@bms-carvolf/authorization/access";
@@ -33,7 +32,6 @@ export default async function PartsPage({ searchParams }: PageProps<"/inventory/
     export: can(ctx.access, "inventory", "export"),
     delete: can(ctx.access, "inventory", "delete"),
   };
-  const canTrack = can(ctx.access, "settings", "settings");
   const [{ rows, total, trackQuantity }, filterOptions, formOptions, parts] = await Promise.all([
     listParts(params, filters),
     partFilterOptions(),
@@ -51,7 +49,7 @@ export default async function PartsPage({ searchParams }: PageProps<"/inventory/
       />
       <PageTabs
 actions={rights.create || rights.edit || rights.export ? <PartsHeaderActions {...shared} /> : undefined} tabs={INVENTORY_TABS} label="Inventory sections" />
-      {/* Track Inventory sits on the left of the row, the search and filters on the right. */}
+      {/* Track Inventory is set per garage by a CarVolf Super Admin (console → Garage Features → Inventory). */}
       <TabsRow
         filters={
           <TableToolbar inline placeholder="Name, part number or brand">
@@ -59,9 +57,7 @@ actions={rights.create || rights.edit || rights.export ? <PartsHeaderActions {..
             <UrlSelectFilter param="stock" label="Stock" options={STOCK_FILTERS.filter((s) => trackQuantity || s !== "low_stock").map((s) => ({ value: s, label: stockStatus[s].label }))} />
           </TableToolbar>
         }
-      >
-        {canTrack ? <StockTrackingSwitch trackQuantity={trackQuantity} /> : null}
-      </TabsRow>
+      />
       <Card className="gap-0 py-0">
         <PartsTable rows={rows} total={total} filtered={filtered} {...shared} />
         <Pagination total={total} page={params.page} size={params.size} />

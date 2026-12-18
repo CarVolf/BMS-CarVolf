@@ -17,18 +17,19 @@ vi.mock("@/server/auth/session", () => {
   }
   return {
     ForbiddenError,
-    assertPlatform: async (area?: string) => {
+    assertPlatform: async (area?: string, opts: { superAdmin?: boolean } = {}) => {
       const ctx = auth.ctx;
       if (!ctx?.platform) throw new ForbiddenError();
       if (area && !ctx.platform.areas.includes(area)) throw new ForbiddenError();
+      if (opts.superAdmin && ctx.platform.role !== "super_admin") throw new ForbiddenError("Only a Super Admin can do that.");
       return ctx;
     },
   };
 });
 
 /*
- * Garage Features → Inventory → Track Inventory. The open-job-card re-sync it shares with the
- * garage's own Track Inventory switch is covered in apps/garage/tests/integration/stock-untracked.test.ts.
+ * Garage Features → Inventory → Track Inventory, the only place it is changed (Super Admin only).
+ * The open-job-card re-sync is covered in apps/garage/tests/integration/stock-untracked.test.ts.
  */
 describe.skipIf(!url)("Track Inventory from Garage Features (integration)", () => {
   const pool = new Pool({ connectionString: url, max: 1 });
@@ -42,6 +43,7 @@ describe.skipIf(!url)("Track Inventory from Garage Features (integration)", () =
   let featureQueries: typeof import("@/features/platform/features/queries");
 
   const asSuper = () => (auth.ctx = { user: { id: superId, name: "Neha CarVolf", email: `${superId}@example.test` }, platform: { role: "super_admin", areas: ["features", "garages"] } });
+  const asAdminWithFeatures = () => (auth.ctx = { user: { id: adminId, name: "Arjun CarVolf", email: `${adminId}@example.test` }, platform: { role: "admin", areas: ["features", "garages"] } });
   const asAdminWithoutFeatures = () => (auth.ctx = { user: { id: adminId, name: "Arjun CarVolf", email: `${adminId}@example.test` }, platform: { role: "admin", areas: ["garages"] } });
   const setting = async () =>
     (await db.select({ value: schema.garageSetting.value }).from(schema.garageSetting).where(and(eq(schema.garageSetting.garageId, garageId), eq(schema.garageSetting.key, "inventory"))))[0]?.value;
@@ -94,9 +96,13 @@ describe.skipIf(!url)("Track Inventory from Garage Features (integration)", () =
     ]);
   });
 
-  it("refuses console users without Garage Features, and garages that don't exist", async () => {
+  it("refuses anyone but a Super Admin, and garages that don't exist", async () => {
     asAdminWithoutFeatures();
     expect(await features.setStockTrackingAction({ garageId, trackQuantity: true, reason: "Trying it" })).toMatchObject({ ok: false });
+    expect(await setting()).toEqual({ trackQuantity: false });
+
+    asAdminWithFeatures();
+    expect(await features.setStockTrackingAction({ garageId, trackQuantity: true, reason: "Trying it" })).toMatchObject({ ok: false, message: "Only a Super Admin can do that." });
     expect(await setting()).toEqual({ trackQuantity: false });
 
     asSuper();

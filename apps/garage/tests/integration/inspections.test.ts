@@ -44,7 +44,7 @@ describe.skipIf(!url)("check-in → inspection → job card (integration)", () =
     await db.insert(schema.user).values({ id: userId, name: "Inspector", email: `${userId}@example.test` });
     const [g] = await db.insert(schema.garage).values({ code: `INT${stamp}`, name: "Inspection Test Garage" }).returning();
     garageId = g!.id;
-    // These tests count stock (the Parts Catalogue's Track Inventory switch on; garages default to off).
+    // These tests count stock (Track Inventory on; garages default to off).
     await db.insert(schema.garageSetting).values({ garageId, key: "inventory", value: { trackQuantity: true } });
     const [b] = await db.insert(schema.branch).values({ garageId, code: "T1", name: "Test Branch" }).returning();
     branchId = b!.id;

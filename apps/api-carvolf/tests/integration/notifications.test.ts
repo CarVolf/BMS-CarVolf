@@ -143,7 +143,7 @@ describe.skipIf(!url)("notifications (integration)", () => {
     await db.insert(schema.planModule).values(PLAN_MODULES.map((moduleKey) => ({ planId, moduleKey })));
     const [g] = await db.insert(schema.garage).values({ code: `NTF${stamp}`, name: "Notify Test Garage" }).returning();
     garageId = g!.id;
-    // Low-stock alerts need counted stock (the Parts Catalogue's Track Inventory switch on; garages default to off).
+    // Low-stock alerts need counted stock (Track Inventory on; garages default to off).
     await db.insert(schema.garageSetting).values({ garageId, key: "inventory", value: { trackQuantity: true } });
     const now = new Date();
     await db.insert(schema.garageSubscription).values({ garageId, planId, status: "active", currentPeriodStart: now, currentPeriodEnd: new Date(now.getTime() + 30 * 864e5) });

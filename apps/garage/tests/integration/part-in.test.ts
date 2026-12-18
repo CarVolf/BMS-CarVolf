@@ -49,7 +49,7 @@ describe.skipIf(!url)("part in (integration)", () => {
     const [g] = await db.insert(schema.garage).values({ code: `PIN${stamp}`, name: "Part In Garage" }).returning();
     const [o] = await db.insert(schema.garage).values({ code: `PIO${stamp}`, name: "Other Garage" }).returning();
     garageId = g!.id;
-    // These tests count stock (the Parts Catalogue's Track Inventory switch on; garages default to off).
+    // These tests count stock (Track Inventory on; garages default to off).
     await db.insert(schema.garageSetting).values({ garageId, key: "inventory", value: { trackQuantity: true } });
     otherGarageId = o!.id;
     const [b] = await db.insert(schema.branch).values({ garageId, code: "M1", name: "Main" }).returning();
