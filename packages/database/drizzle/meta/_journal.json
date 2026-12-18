@@ -337,6 +337,13 @@
       "when": 1797482757417,
       "tag": "0047_job_brought_by",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1797568107610,
+      "tag": "0048_inventory_master_parts_catalog",
+      "breakpoints": true
     }
   ]
 }

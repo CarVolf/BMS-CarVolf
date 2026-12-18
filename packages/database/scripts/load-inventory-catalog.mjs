@@ -6,7 +6,7 @@
  *   node ../../packages/database/scripts/load-inventory-catalog.mjs [catalog.json]
  *
  * - Refuses any host but localhost / 127.0.0.1 / ::1. Production data goes in through a reviewed
- *   migration (see starter-inventory-sql.mjs), never this script.
+ *   migration (this catalogue: drizzle/0048, from inventory-catalog-sql.mjs), never this script.
  * - Safe to run twice: a part number already in the master is left as it is (Super Admin edits
  *   win) and fits are only added.
  * - Every non-universal item must resolve to at least one make/model and every listed fit must
