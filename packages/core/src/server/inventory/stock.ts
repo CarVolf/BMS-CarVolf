@@ -17,7 +17,7 @@ import { getInventorySettings } from "../../features/settings/settings-store";
  * so on_hand (and available) can go negative until goods are received. Additions are always
  * allowed, so a receipt pays the deficit back.
  *
- * Garages that don't track quantities (the Parts Catalogue's Track Inventory switch, trackQuantity off, the default):
+ * Garages that don't track quantities (Track Inventory, set per garage by a CarVolf Super Admin, trackQuantity off, the default):
  * nothing is reserved, issued or counted and no ledger row is written. Reservations report the
  * whole quantity as held, so job card lines are never short and never block; receiving goods
  * marks the part In Stock (part.is_available). The setting is read fresh inside the caller's

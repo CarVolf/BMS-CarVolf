@@ -31,7 +31,7 @@ describe.skipIf(!url)("garage backup and restore (integration)", () => {
     const [g] = await db.insert(schema.garage).values({ code, name: `${prefix} Motors` }).returning();
     garages.push(g!.id);
     const garageId = g!.id;
-    // These tests count stock (the Parts Catalogue's Track Inventory switch on; garages default to off).
+    // These tests count stock (Track Inventory on; garages default to off).
     await db.insert(schema.garageSetting).values({ garageId, key: "inventory", value: { trackQuantity: true } });
     const [br] = await db.insert(schema.branch).values({ garageId, code: "B1", name: "Main Branch" }).returning();
     const [c] = await db.insert(schema.customer).values({ garageId, code: "CU-0001", name: "Ravi Sharma", phone: "+919829012345", createdBy: goneUserId }).returning();

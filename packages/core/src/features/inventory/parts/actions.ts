@@ -458,7 +458,7 @@ export async function loadPartForEdit(id: string): Promise<ActionResult<PartInpu
 const availabilitySchema = z.object({ ids: z.array(z.string().uuid()).min(1).max(BULK_DELETE_LIMIT), available: z.boolean() });
 
 /**
- * In Stock / Out of Stock by hand, for garages that don't count stock (the Parts Catalogue's Track Inventory switch,
+ * In Stock / Out of Stock by hand, for garages that don't count stock (Track Inventory, set per garage by a CarVolf Super Admin,
  * Track Inventory off). Garages that count stock get this from their quantities.
  */
 export async function setPartAvailability(input: { ids: string[]; available: boolean }): Promise<ActionResult<{ changed: number }>> {

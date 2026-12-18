@@ -4,8 +4,8 @@ import { resyncOpenJobCards } from "../job-sheets/stock-mode";
 import { getInventorySettings, SETTING_KEYS, writeSetting } from "./settings-store";
 
 /**
- * Switch one garage's stock quantity tracking inside the caller's transaction: the garage's own
- * the Parts Catalogue's Track Inventory switch and CarVolf's Garage Features both come here. Open job cards are re-synced
+ * Switch one garage's stock quantity tracking inside the caller's transaction. Only a CarVolf
+ * Super Admin changes it, from the console's Garage Features → Inventory. Open job cards are re-synced
  * in the new mode's terms (features/job-sheets/stock-mode.ts). The caller writes the activity log
  * entry; nothing is written when the garage is already in that mode.
  */

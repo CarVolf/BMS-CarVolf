@@ -18,6 +18,7 @@ import { formatDate, formatNumber } from "@bms-carvolf/utils/format";
 import { cn } from "@bms-carvolf/ui/utils";
 import { applyModuleStateAction, setStockTrackingAction } from "./actions";
 import { featureMenu } from "./menu-tree";
+import { useIsSuperAdmin } from "../console-role";
 
 export type FeatureScope = { kind: "all"; garages: number } | { kind: "garage"; id: string; name: string; code: string; planName: string | null };
 
@@ -69,6 +70,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${formatNumber(n)}
  * (it lands in each garage's activity log); Reset to Plan puts a garage back on its plan.
  */
 export function FeaturesPanel({ scope, items, trackQuantity }: { scope: FeatureScope; items: FeatureItem[]; trackQuantity?: boolean }) {
+  const superAdmin = useIsSuperAdmin();
   const [change, setChange] = useState<Change | null>(null);
   const [active, setActive] = useState<string | null>(null);
   const all = scope.kind === "all";
@@ -179,10 +181,10 @@ export function FeaturesPanel({ scope, items, trackQuantity }: { scope: FeatureS
           </p>
           <p className="text-sm text-muted-foreground">
             Count stock, reserve parts for job cards and show quantities. When off, staff mark parts In Stock or Out of Stock.
-            {all ? " · Set for each garage: pick one to change it" : ` · ${trackQuantity ? "On" : "Off"} · The garage can also change it in Inventory → Parts Catalogue`}
+            {all ? " · Set for each garage: pick one to change it" : ` · ${trackQuantity ? "On" : "Off"}${superAdmin ? "" : " · Only a Super Admin can change it"}`}
           </p>
         </div>
-        {!all && trackQuantity !== undefined && (
+        {!all && trackQuantity !== undefined && superAdmin && (
           <Switch checked={trackQuantity} onCheckedChange={toggleStock} aria-label={`Track Inventory: ${trackQuantity ? "on" : "off"}`} />
         )}
       </li>
