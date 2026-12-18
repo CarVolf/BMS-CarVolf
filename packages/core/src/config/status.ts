@@ -93,16 +93,6 @@ export const stockStatus = {
   out_of_stock: { label: "Out of Stock", color: "error" },
 } as const satisfies Record<string, { label: string; color: TagColor }>;
 
-/** Settings → Sync With CarVolf: how each shared list stands for this garage. */
-export const carVolfSyncStatus = {
-  up_to_date: { label: "Up to Date", color: "success" },
-  new: { label: "New from CarVolf", color: "info" },
-  automatic: { label: "Automatic", color: "neutral" },
-  live: { label: "Always Current", color: "neutral" },
-  own: { label: "Your Own", color: "neutral" },
-} as const satisfies Record<string, { label: string; color: TagColor }>;
-export type CarVolfSyncStatus = keyof typeof carVolfSyncStatus;
-
 export const purchaseOrderStatus = {
   draft: { label: "Draft", color: "neutral" },
   pending: { label: "Pending", color: "info" },

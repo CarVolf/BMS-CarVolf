@@ -174,7 +174,7 @@ export async function deleteRole(id: string): Promise<ActionResult> {
   const current = await loadRole(g, id);
   if (!current) return { ok: false, message: "This role no longer exists." };
   // Default (system) roles: only a Garage Admin may delete them, and never Garage Admin itself.
-  // A deleted default can be added back from Settings → Sync With CarVolf.
+  // A deleted default can't be added back.
   if (current.key === ADMIN_ROLE_KEY) return { ok: false, message: "Garage Admin can't be deleted. Every garage keeps it." };
   if (current.isSystem && ctx.staff?.roleKey !== ADMIN_ROLE_KEY) return { ok: false, message: "Only a Garage Admin can delete a default role." };
 

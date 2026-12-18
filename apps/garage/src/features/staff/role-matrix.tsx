@@ -228,7 +228,7 @@ export function RoleMatrix({ role, enabledModules, assignedCount, isAdminRole, c
             <DialogDescription>
               {keptConfirm === "delete"
                 ? role.isSystem
-                  ? "No staff have it. You can add it back with its CarVolf rights from Settings → Sync With CarVolf."
+                  ? "No staff have it. A deleted default role can't be added back."
                   : "The role is removed for good. No staff have it."
                 : `Permissions go back to the CarVolf defaults. ${assignedCount} staff with this role get the change on their next page load.`}
             </DialogDescription>
@@ -244,7 +244,7 @@ export function RoleMatrix({ role, enabledModules, assignedCount, isAdminRole, c
                     () => deleteRole(role.id),
                     () => {
                       unsaved.markSaved();
-                      router.push("/settings?tab=sync&section=roles");
+                      router.push("/settings?tab=roles");
                     },
                   )
                 }
