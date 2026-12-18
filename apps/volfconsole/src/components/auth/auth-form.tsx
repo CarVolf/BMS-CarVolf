@@ -9,6 +9,10 @@ import { Label } from "@bms-carvolf/ui/label";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@bms-carvolf/ui/input-otp";
 import { authClient, signIn } from "@/lib/auth-client";
 
+/** The server's "Too many … Try again in 3 minutes." when it gave one, otherwise `fallback`. */
+function tooManyMessage(message: string | undefined, fallback: string): string {
+  return message?.startsWith("Too many") && /Try again in \d/.test(message) ? message : fallback;
+}
 
 export function AuthForm({
   defaults,
@@ -46,10 +50,8 @@ export function AuthForm({
 
     setPending(false);
     if (error) {
-      // 429 comes from the sign-in rate limit (src/server/auth/auth.ts): 5 tries a minute per IP.
-      // A 429 is either the per-IP limit (a minute) or the per-account limit, whose message says how long.
-      const tooMany = error.message?.startsWith("Too many sign-in attempts") ? error.message : "Too many sign-in attempts. Try again in a minute.";
-      setError(error.status === 429 ? tooMany : (error.message ?? "Couldn't sign in. Check the email and password."));
+      // 429: the per-IP or per-account sign-in limit (src/server/auth/auth.ts). Its message says how long to wait.
+      setError(error.status === 429 ? tooManyMessage(error.message, "Too many sign-in attempts. Try again in a minute.") : (error.message ?? "Couldn't sign in. Check the email and password."));
       return;
     }
     // Clear typed credentials: Next keeps visited pages alive in the background, and on a
@@ -76,8 +78,15 @@ export function AuthForm({
         setError("That sign-in took too long. Enter your password again.");
         return;
       }
+      if (error.code === "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE") {
+        // Five wrong codes end this sign-in; the password starts a new one.
+        setStep("password");
+        setError("Too many wrong codes for this sign-in. Enter your password again.");
+        return;
+      }
+      // 429: the account's code check is locked, or this network sent too many codes. The message says how long.
       const locked = error.status === 429 || /lock/i.test(error.message ?? "");
-      setError(locked ? "Too many wrong codes. Wait 15 minutes, then try again." : useBackup ? "That backup code didn't work. Each one works once." : "That code didn't match. Codes change every 30 seconds; enter the one showing now.");
+      setError(locked ? tooManyMessage(error.message, "Too many wrong codes. Try again in 15 minutes.") : useBackup ? "That backup code didn't work. Each one works once." : "That code didn't match. Codes change every 30 seconds; enter the one showing now.");
       return;
     }
     finish();

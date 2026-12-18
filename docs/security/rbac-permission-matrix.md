@@ -283,6 +283,30 @@ key, so the garage app could not check a console code anyway).
   `security_event`. Admin Users shows whether each active admin has two-step sign-in on. Tested in
   `security-revocation.test.ts` and checked in the browser.
 
+### Login limits on both apps (2026-12-18)
+
+Every limit is stored in the `rate_limit` table, so it holds across Vercel's serverless instances.
+Browser sign-ins reach Better Auth in CarVolf-API through the web apps' `/api/*` rewrite (the
+console's own `/api/auth` route locally); the same `auth.ts` runs in both places.
+
+| Step | Per IP | Per account |
+|---|---|---|
+| Password (`/sign-in/email`) | 5 a minute (Better Auth `customRules`) | 10 in 15 minutes, every attempt counted, right password included (`signInAccount`, before hook); logged as `sign_in_throttled` |
+| Two-step code (`/two-factor/verify-totp`, `/two-factor/verify-backup-code`) | 10 in 10 minutes (`signInCodeIp`; added 2026-12-18, replacing the plugin's 3 per 10 seconds) | 5 wrong codes in a row lock the code check for 15 minutes (plugin `accountLockout`); 5 tries per challenge |
+
+- Every refusal is a 429 with a `Retry-After` header and a message that says how long to wait
+  ("Too many sign-in attempts. Try again in 40 seconds."). Better Auth's own per-IP refusals are
+  reworded by `explainAuthRateLimit` in the auth route; the code lock is refused by the before hook
+  with the time left (`refuseWhileCodeLocked`), since the plugin's message has none. The console
+  app's API reports that time too (`mfa_locked`).
+- The sign-in form shows the server's message on both steps; five wrong codes on one challenge send
+  the person back to the password.
+- Tests: `security-login-limit.test.ts` in `apps/garage` and `apps/volfconsole`, and
+  `apps/api-carvolf/tests/integration/login-limit.test.ts` through the real auth route on both surfaces.
+- **Open:** whether CarVolf-API sees the browser's IP or Vercel's proxy address through the rewrite
+  is not yet verified (`docs/deployment/api-carvolf-on-vercel.md`). If it is the proxy's, the per-IP
+  limits are shared by every browser on that app; the per-account limits do not depend on it.
+
 ### G2: audited support grants for "Open Garage" (done, 2026-12-02)
 
 Support mode is now a row in `support_grant` (migration 0028), not a garage id in a cookie.

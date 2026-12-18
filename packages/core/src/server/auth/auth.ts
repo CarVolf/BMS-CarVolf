@@ -70,7 +70,9 @@ function createAuth(surface: Surface) {
     },
     /*
      * Stored in the rate_limit table so limits hold across serverless instances and restarts.
-     * Keys are "<client ip>|<path>". Paths not listed get 100 requests a minute per IP.
+     * Keys are "<client ip>|<path>". Paths not listed get 100 requests a minute per IP. A refusal
+     * reaches the browser through explainAuthRateLimit (src/server/rate-limit.ts), which puts the
+     * wait in the message. Per-account limits are in the before hook below.
      */
     rateLimit: {
       enabled: true,
@@ -80,6 +82,10 @@ function createAuth(surface: Surface) {
       max: 100,
       customRules: {
         "/sign-in/email": { window: 60, max: 5 },
+        // The code step of two-step sign-in. Replaces the plugin's own 3 per 10 seconds, which allows
+        // over 1,000 guesses an hour from one address; enrolment and the other /two-factor/ paths keep it.
+        "/two-factor/verify-totp": { window: RATE_LIMITS.signInCodeIp.windowSec, max: RATE_LIMITS.signInCodeIp.max },
+        "/two-factor/verify-backup-code": { window: RATE_LIMITS.signInCodeIp.windowSec, max: RATE_LIMITS.signInCodeIp.max },
         "/sign-up/email": { window: 60, max: 3 },
         "/change-password": { window: 60, max: 5 },
         "/change-email": { window: 60, max: 3 },
@@ -137,6 +143,10 @@ function createAuth(surface: Surface) {
           const current = await getSessionFromCtx(ctx).catch(() => null);
           if (current && (await consoleOwnsMfa(current.user.id))) throw new APIError("FORBIDDEN", { message: MFA_IN_CONSOLE });
         }
+        if (MFA_VERIFY_PATHS.has(ctx.path ?? "")) {
+          await refuseWhileCodeLocked(ctx);
+          return;
+        }
         if (ctx.path !== "/sign-in/email") return;
         /*
          * Per-account sign-in limit (the rate limits above are per IP). The key is a hash of the
@@ -149,7 +159,7 @@ function createAuth(surface: Surface) {
         const result = await limit(`sign-in:account:${key}`, RATE_LIMITS.signInAccount);
         if (!result.allowed) {
           await recordSecurityEventSafely({ event: "sign_in_throttled", ...(await accountFor(email)), headers: hookHeaders(ctx) });
-          throw new APIError("TOO_MANY_REQUESTS", { message: tooManyMessage(result.retryAfter, "sign-in attempts for this account") });
+          throw new APIError("TOO_MANY_REQUESTS", { code: "RATE_LIMITED", message: tooManyMessage(result.retryAfter, "sign-in attempts for this account") }, { "retry-after": String(result.retryAfter) });
         }
       }),
       after: createAuthMiddleware(async (ctx) => {
@@ -260,6 +270,21 @@ async function codeRequired(ctx: HookCtx): Promise<boolean> {
   const plugin = ctx.context.getPlugin?.("two-factor") as { shouldRequireTwoFactor?: (c: HookCtx) => Promise<boolean> } | null | undefined;
   if (typeof plugin?.shouldRequireTwoFactor !== "function") return true;
   return plugin.shouldRequireTwoFactor(ctx).catch(() => true);
+}
+
+/**
+ * The two-factor plugin locks an account's code check for 15 minutes after 5 wrong codes in a row
+ * (accountLockout below), but says only "try again later". While that lock holds, refuse here with
+ * the time left. Mid sign-in the account is the pending challenge's; while enrolling, the session's.
+ */
+async function refuseWhileCodeLocked(ctx: HookCtx): Promise<void> {
+  const current = await getSessionFromCtx(ctx).catch(() => null);
+  const userId = current?.user.id ?? (await pendingMfaUser(ctx));
+  if (!userId) return;
+  const [row] = await db.select({ lockedUntil: schema.twoFactor.lockedUntil }).from(schema.twoFactor).where(eq(schema.twoFactor.userId, userId)).limit(1);
+  const left = row?.lockedUntil ? Math.ceil((row.lockedUntil.getTime() - Date.now()) / 1000) : 0;
+  if (left <= 0) return;
+  throw new APIError("TOO_MANY_REQUESTS", { code: "MFA_LOCKED", message: tooManyMessage(left, "wrong codes") }, { "retry-after": String(left) });
 }
 
 /** Endpoints that complete two-step sign-in with a code. */
