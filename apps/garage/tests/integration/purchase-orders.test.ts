@@ -32,7 +32,7 @@ describe.skipIf(!url)("purchase orders (integration)", () => {
     await db.insert(schema.user).values({ id: userId, name: "Store Keeper", email: `${userId}@example.test` });
     const [g] = await db.insert(schema.garage).values({ code: `POT${stamp}`, name: "PO Test Garage" }).returning({ id: schema.garage.id, code: schema.garage.code });
     garageId = g!.id;
-    // These tests count stock (the Track Inventory switch (Settings → Sync With CarVolf) on; garages default to off).
+    // These tests count stock (the Parts Catalogue's Track Inventory switch on; garages default to off).
     await db.insert(schema.garageSetting).values({ garageId, key: "inventory", value: { trackQuantity: true } });
     const [b] = await db.insert(schema.branch).values({ garageId, code: "T1", name: "Test Branch" }).returning({ id: schema.branch.id });
     branchId = b!.id;

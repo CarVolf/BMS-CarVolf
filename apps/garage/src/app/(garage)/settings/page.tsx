@@ -99,7 +99,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
       {tab === "sync" && sync && (
         <CarVolfSyncPanel
           data={sync}
-          can={{ importParts: can(ctx.access, "inventory", "create"), addRoles: canManageRoles, addTaxRates: canConfigure, manageRoles: canManageRoles, trackInventory: canConfigure }}
+          can={{ importParts: can(ctx.access, "inventory", "create"), addRoles: canManageRoles, addTaxRates: canConfigure, manageRoles: canManageRoles }}
         />
       )}
 

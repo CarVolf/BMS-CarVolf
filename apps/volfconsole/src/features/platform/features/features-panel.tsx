@@ -155,7 +155,7 @@ export function FeaturesPanel({ scope, items, trackQuantity }: { scope: FeatureS
     });
   }
 
-  /** Settings → Sync With CarVolf → Track Inventory, set by CarVolf for one garage. */
+  /** Inventory → Parts Catalogue → Track Inventory, set by CarVolf for one garage. */
   function toggleStock(next: boolean) {
     setChange({
       keys: [],
@@ -179,7 +179,7 @@ export function FeaturesPanel({ scope, items, trackQuantity }: { scope: FeatureS
           </p>
           <p className="text-sm text-muted-foreground">
             Count stock, reserve parts for job cards and show quantities. When off, staff mark parts In Stock or Out of Stock.
-            {all ? " · Set for each garage: pick one to change it" : ` · ${trackQuantity ? "On" : "Off"} · The garage can also change it in Settings → Sync With CarVolf`}
+            {all ? " · Set for each garage: pick one to change it" : ` · ${trackQuantity ? "On" : "Off"} · The garage can also change it in Inventory → Parts Catalogue`}
           </p>
         </div>
         {!all && trackQuantity !== undefined && (

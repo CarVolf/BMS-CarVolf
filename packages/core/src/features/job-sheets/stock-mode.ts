@@ -7,7 +7,7 @@ import { toMilli } from "../../lib/quantity";
 import { OPEN_WO_STATUSES, refreshWorkOrder } from "./service";
 
 /*
- * the Track Inventory switch (Settings → Sync With CarVolf) turns stock quantity tracking on or off. Open job cards hold part
+ * the Parts Catalogue's Track Inventory switch turns stock quantity tracking on or off. Open job cards hold part
  * lines in one mode's terms, so the switch re-syncs them in the same transaction:
  *
  * - Turning tracking OFF: call BEFORE the setting is written (stock still tracked). Every real
