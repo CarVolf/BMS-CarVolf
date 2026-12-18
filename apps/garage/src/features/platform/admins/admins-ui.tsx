@@ -267,7 +267,7 @@ function EditAccessDialog({ row, open, onClose, options }: { row: AdminRow; open
             {(p) => <Input {...p} {...register("name")} autoComplete="off" />}
           </FormField>
           <ContactFields register={register as never} errors={formState.errors} />
-          <PersonalFields form={form} departments={options.departments} />
+          <PersonalFields form={form} showDepartment={false} />
           <AccessFields control={control} error={formState.errors.areas?.message} options={options} />
         </form>
         <DialogFooter>

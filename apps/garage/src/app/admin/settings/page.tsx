@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { PageTabs } from "@/components/layout/page-tabs";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@bms-carvolf/ui/tabs";
 import type { PlatformArea } from "@bms-carvolf/config/modules";
-import { saveAdminDepartments, saveAlertDefaults, savePaymentMethods } from "@bms-carvolf/core/features/platform/console-settings/actions";
+import { saveAlertDefaults, savePaymentMethods } from "@bms-carvolf/core/features/platform/console-settings/actions";
 import { allConsoleSettings } from "@bms-carvolf/core/features/platform/console-settings/store";
 import { DocumentTermsCard, NameListCard, RolesCard, TaxDefaultsCard } from "@/features/platform/console-settings/ui";
 import { AlertsForm } from "@/features/settings/alerts-form";
@@ -37,11 +37,10 @@ export default async function ConsoleSettingsPage() {
 
   return (
     <>
-      <PageHeader title="Console Settings" description="Your console team's departments and roles, and the defaults garages use. Super Admins only." />
+      <PageHeader title="Console Settings" description="Your console team's roles, and the defaults garages use. Super Admins only." />
       <PageTabs tabs={[{ href: "/admin/settings", label: "Console Settings" }]} label="Console Settings" />
-      <Tabs defaultValue="departments">
+      <Tabs defaultValue="roles">
         <TabsList>
-          <TabsTrigger value="departments">Departments</TabsTrigger>
           <TabsTrigger value="roles">Roles</TabsTrigger>
           <TabsTrigger value="documents">Document Terms</TabsTrigger>
           <TabsTrigger value="tax">Tax Rates</TabsTrigger>
@@ -49,17 +48,6 @@ export default async function ConsoleSettingsPage() {
           <TabsTrigger value="alerts">Alerts</TabsTrigger>
           <TabsTrigger value="emails">Emails</TabsTrigger>
         </TabsList>
-        <TabsContent value="departments" className="mt-4">
-          <NameListCard
-            title="Departments"
-            description="For CarVolf's console team: offered on Admin Users and My Profile. Admins keep their department if you remove it here."
-            items={settings.adminDepartments}
-            noun="department"
-            max={30}
-            placeholder="Operations"
-            save={saveAdminDepartments}
-          />
-        </TabsContent>
         <TabsContent value="roles" className="mt-4">
           <RolesCard rows={roles.map((r) => ({ ...r, areas: r.areas as PlatformArea[] }))} />
         </TabsContent>

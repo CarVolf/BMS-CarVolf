@@ -229,8 +229,8 @@ export function formatRateBp(bp: number): string {
   return `${bp / 100}%`;
 }
 
-// ---------- Departments (Console Settings → Departments, for CarVolf's admins) ----------
-// Garages no longer keep departments: roles carry that (Settings → Roles).
+// ---------- Name lists (Console Settings → Payment Methods) ----------
+// Neither garages nor console admins keep a department list now: roles carry that.
 
 export const DEFAULT_DEPARTMENTS = ["Mechanical", "Electrical", "Body Shop", "Paint", "Detailing", "Front Office", "Accounts"];
 

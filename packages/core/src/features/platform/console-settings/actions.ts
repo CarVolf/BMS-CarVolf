@@ -39,14 +39,6 @@ async function save(ctx: PlatformContext, key: string, value: unknown, summary: 
   return { ok: true, data: undefined, message: `${summary.replace(/^Updated /, "").replace(/^./, (c) => c.toUpperCase())} saved.` };
 }
 
-export async function saveAdminDepartments(input: NameListInput): Promise<ActionResult> {
-  const ctx = await superAdmin();
-  if (refused(ctx)) return ctx;
-  const parsed = nameListSchema("department", 30).safeParse(input);
-  if (!parsed.success) return { ok: false, message: CHECK, fieldErrors: fieldErrorsFrom(parsed.error) };
-  return save(ctx, CONSOLE_KEYS.adminDepartments, parsed.data.items, "Updated admin departments");
-}
-
 export async function savePaymentMethods(input: NameListInput): Promise<ActionResult> {
   const ctx = await superAdmin();
   if (refused(ctx)) return ctx;

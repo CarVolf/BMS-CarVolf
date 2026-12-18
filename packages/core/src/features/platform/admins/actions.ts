@@ -5,7 +5,6 @@ import { and, eq, isNull } from "drizzle-orm";
 import { db } from "../../../server/db";
 import { platformAdmin, platformRole, staff, supportGrant, twoFactor, user, verification } from "@bms-carvolf/database/schema";
 import type { PlatformArea } from "@bms-carvolf/config/modules";
-import { adminDepartments } from "../console-settings/store";
 import { emailInvite, linkNote } from "../../../server/email/accounts";
 import type { Tx } from "../../../server/db/types";
 import { auth } from "../../../server/auth/auth";
@@ -166,7 +165,6 @@ export async function updateAdmin(id: string, input: UpdateAdminInput): Promise<
     recoveryEmail: v.recoveryEmail ?? null,
     dateOfBirth: v.dateOfBirth ?? null,
     gender: v.gender ?? null,
-    department: v.department ?? null,
     bio: v.bio ?? null,
   });
 }
@@ -196,7 +194,6 @@ type AdminDetails = {
   recoveryEmail: string | null;
   dateOfBirth: string | null;
   gender: string | null;
-  department: string | null;
   bio: string | null;
 };
 
@@ -211,7 +208,7 @@ async function writeAdmin(ctx: PlatformContext, id: string, access: AdminAccess,
     const [target] = await tx.select().from(platformAdmin).where(eq(platformAdmin.id, id)).for("update");
     if (!target) return "This admin no longer exists.";
     const [login] = await tx
-      .select({ name: user.name, email: user.email, phone: user.phone, recoveryEmail: user.recoveryEmail, dateOfBirth: user.dateOfBirth, gender: user.gender, department: user.department, bio: user.bio })
+      .select({ name: user.name, email: user.email, phone: user.phone, recoveryEmail: user.recoveryEmail, dateOfBirth: user.dateOfBirth, gender: user.gender, bio: user.bio })
       .from(user)
       .where(eq(user.id, target.userId));
     if (!login) return "This admin no longer exists.";
@@ -221,10 +218,6 @@ async function writeAdmin(ctx: PlatformContext, id: string, access: AdminAccess,
     const accessChanged = target.role !== v.role || !sameAreas || (target.platformRoleId ?? null) !== v.platformRoleId;
     const next = details ? { ...details, name: details.name ?? login.name } : null;
     const changedKeys = next ? (Object.keys(next) as (keyof typeof next)[]).filter((k) => (next[k] ?? null) !== (login[k] ?? null)) : [];
-    // Departments come from Console Settings → Departments (a department no longer listed can stay).
-    if (next?.department && next.department !== login.department && !(await adminDepartments(tx)).includes(next.department)) {
-      return { field: "department", message: "Choose a department from the list." };
-    }
     if (accessChanged) {
       const blocked = adminChangeBlocked(ctx.user.id, target, { role: v.role }, supers);
       if (blocked) return blocked;

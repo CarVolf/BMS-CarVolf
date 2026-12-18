@@ -1,5 +1,4 @@
 import "server-only";
-import { adminDepartments } from "../console-settings/store";
 import { and, asc, count, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { db } from "../../../server/db";
 import { platformAdmin, platformRole, user } from "@bms-carvolf/database/schema";
@@ -96,12 +95,9 @@ export async function listAdmins(params: ListParams, filters: { role?: string; s
   return { rows: rows.map((r) => ({ ...r, areas: r.areas as PlatformArea[] })), total: totalRow!.n };
 }
 
-/** Console roles and departments the Admin Users form offers (Console Settings). */
+/** Console roles the Admin Users form offers (Console Settings → Roles). */
 export async function adminFormOptions() {
-  const [roles, departments] = await Promise.all([
-    db.select({ id: platformRole.id, name: platformRole.name, areas: platformRole.areas }).from(platformRole).orderBy(asc(platformRole.name)),
-    adminDepartments(),
-  ]);
-  return { roles: roles.map((r) => ({ ...r, areas: r.areas as PlatformArea[] })), departments };
+  const roles = await db.select({ id: platformRole.id, name: platformRole.name, areas: platformRole.areas }).from(platformRole).orderBy(asc(platformRole.name));
+  return { roles: roles.map((r) => ({ ...r, areas: r.areas as PlatformArea[] })) };
 }
 export type AdminFormOptions = Awaited<ReturnType<typeof adminFormOptions>>;

@@ -4,7 +4,7 @@ import { db } from "../../../server/db";
 import { platformSetting } from "@bms-carvolf/database/schema";
 import type { DbOrTx } from "../../../server/db/types";
 import { parseAlertSettings, parseDocumentSettings, type AlertSettings, type DocumentSettings } from "../../settings/settings-schemas";
-import { CONSOLE_KEYS, DEFAULT_ADMIN_DEPARTMENTS, DEFAULT_PAYMENT_METHODS, parseNameList, parseTaxDefaults, type TaxDefault } from "./schemas";
+import { CONSOLE_KEYS, DEFAULT_PAYMENT_METHODS, parseNameList, parseTaxDefaults, type TaxDefault } from "./schemas";
 
 /** Reads for Console Settings. Safe to call from garage code (defaults when nothing is saved). */
 export async function readConsoleSetting(key: string, conn: DbOrTx = db): Promise<unknown> {
@@ -19,7 +19,6 @@ export async function writeConsoleSetting(tx: DbOrTx, key: string, value: unknow
     .onConflictDoUpdate({ target: platformSetting.key, set: { value, updatedBy: userId, updatedAt: new Date() } });
 }
 
-export const adminDepartments = async (conn?: DbOrTx) => parseNameList(await readConsoleSetting(CONSOLE_KEYS.adminDepartments, conn), DEFAULT_ADMIN_DEPARTMENTS);
 export const paymentMethods = async (conn?: DbOrTx) => parseNameList(await readConsoleSetting(CONSOLE_KEYS.paymentMethods, conn), DEFAULT_PAYMENT_METHODS);
 export const taxDefaults = async (conn?: DbOrTx): Promise<TaxDefault[]> => parseTaxDefaults(await readConsoleSetting(CONSOLE_KEYS.taxDefaults, conn));
 /** Platform document terms: what garages without their own saved terms use. */
@@ -35,7 +34,6 @@ export async function allConsoleSettings() {
     .where(inArray(platformSetting.key, Object.values(CONSOLE_KEYS)));
   const v = (k: string) => rows.find((r) => r.key === k)?.value;
   return {
-    adminDepartments: parseNameList(v(CONSOLE_KEYS.adminDepartments), DEFAULT_ADMIN_DEPARTMENTS),
     paymentMethods: parseNameList(v(CONSOLE_KEYS.paymentMethods), DEFAULT_PAYMENT_METHODS),
     taxDefaults: parseTaxDefaults(v(CONSOLE_KEYS.taxDefaults)),
     documentDefaults: parseDocumentSettings(v(CONSOLE_KEYS.documentDefaults)),

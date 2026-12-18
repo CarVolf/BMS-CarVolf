@@ -66,7 +66,7 @@ describe.skipIf(!url)("console settings (integration)", () => {
 
   it("is for Super Admins only", async () => {
     signIn("admin");
-    expect((await settings.saveAdminDepartments({ items: "Support" })).ok).toBe(false);
+    expect((await settings.savePaymentMethods({ items: "UPI" })).ok).toBe(false);
     expect((await settings.saveConsoleRole(null, { name: `ZZ Role ${stamp}`, areas: ["garages"] })).ok).toBe(false);
   });
 
