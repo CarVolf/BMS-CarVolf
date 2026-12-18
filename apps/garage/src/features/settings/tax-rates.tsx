@@ -109,7 +109,7 @@ export function TaxRatesTable({ rows, canEdit }: { rows: TaxRateRow[]; canEdit: 
   );
 }
 
-/** Settings → Sync With CarVolf → Tax Rates: opens the new tax rate dialog, in the tabs row. */
+/** Settings → Tax: opens the new tax rate dialog, in the tabs row. */
 export function AddTaxRateButton() {
   const [open, setOpen] = useState(false);
   return (
