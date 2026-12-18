@@ -33,7 +33,7 @@ export const isReportKey = (v: string | undefined): v is ReportKey => (REPORT_KE
 
 export const reportDef = (key: ReportKey): ReportDef => REPORTS.find((r) => r.key === key)!;
 
-/** The garage's setup that hides a report: Stock Valuation needs counted stock (Track Inventory in Settings → Sync With CarVolf). */
+/** The garage's setup that hides a report: Stock Valuation needs counted stock (Track Inventory on the Parts Catalogue). */
 export type ReportSetup = { trackQuantity: boolean };
 const ALL_ON: ReportSetup = { trackQuantity: true };
 

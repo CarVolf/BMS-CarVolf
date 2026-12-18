@@ -24,7 +24,7 @@ import type { DbOrTx } from "../../server/db/types";
 import { paymentMethods, taxDefaults } from "../platform/console-settings/store";
 import type { TaxDefault } from "../platform/console-settings/schemas";
 import { normalizePermissions, removedRights } from "../staff/rules";
-import { getInventorySettings, SETTING_KEYS } from "./settings-store";
+import { SETTING_KEYS } from "./settings-store";
 
 /*
  * Settings → Sync With CarVolf: everything CarVolf shares with a garage and how it gets there.
@@ -82,7 +82,6 @@ export async function carVolfSync(garageId: string, conn: DbOrTx = db) {
     rates,
     defaults,
     ownSettings,
-    inventory,
   ] = await Promise.all([
     conn.select({ n: count() }).from(inventoryMaster).where(eq(inventoryMaster.isActive, true)),
     conn.select({ n: count() }).from(part).where(and(eq(part.garageId, garageId), isNull(part.deletedAt), isNotNull(part.inventoryMasterId))),
@@ -108,7 +107,6 @@ export async function carVolfSync(garageId: string, conn: DbOrTx = db) {
       .select({ key: garageSetting.key })
       .from(garageSetting)
       .where(and(eq(garageSetting.garageId, garageId), inArray(garageSetting.key, [SETTING_KEYS.documents, SETTING_KEYS.alerts]))),
-    getInventorySettings(garageId, conn),
   ]);
 
   const byKey = new Map(roles.map((r) => [r.key, r]));
@@ -125,7 +123,6 @@ export async function carVolfSync(garageId: string, conn: DbOrTx = db) {
 
   return {
     parts: { offered: n(partsOffered), inCatalogue: n(partsLinked), toImport: n(partsNew) },
-    trackInventory: inventory.trackQuantity,
     services: { offered: n(servicesOffered), active: n(servicesActive) },
     vehicles: { makes: n(makes), models: n(models), variants: n(variants) },
     partLists: { categories: n(categories), brands: n(brands) },

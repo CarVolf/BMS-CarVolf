@@ -11,7 +11,7 @@ import { stockView } from "@bms-carvolf/core/features/inventory/parts/stock-help
  * The web's Parts Catalogue with stock at the chosen branch, by name, plus the categories in use
  * for the filter. The search is part names and numbers only. No purchase prices.
  *
- * trackQuantity false (the Track Inventory switch (Settings → Sync With CarVolf), the default): the garage doesn't count stock.
+ * trackQuantity false (the Parts Catalogue's Track Inventory switch, the default): the garage doesn't count stock.
  * onHand and available are then "0" and reorderLevel null (kept for older app builds); show
  * `status` / `inStock` only, never a quantity. low_stock then matches nothing.
  */

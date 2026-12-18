@@ -15,7 +15,7 @@ export type GarageFeatures = {
   plan: { id: string; name: string } | null;
   rows: FeatureRow[];
   enabled: ModuleKey[];
-  /** The Track Inventory switch (Settings → Sync With CarVolf): whether the garage counts stock. */
+  /** The Parts Catalogue's Track Inventory switch: whether the garage counts stock. */
   trackQuantity: boolean;
 };
 

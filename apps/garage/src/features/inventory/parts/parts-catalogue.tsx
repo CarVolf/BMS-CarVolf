@@ -28,7 +28,7 @@ import { PresenceFor } from "@bms-carvolf/ui/presence-for";
 import { ClearFiltersButton } from "@/components/data-table/clear-filters";
 
 type Rights = { create: boolean; edit: boolean; export: boolean; delete: boolean };
-/** trackQuantity off (Track Inventory in Settings → Sync With CarVolf): no quantities, no Adjust Stock; parts are marked In Stock / Out of Stock by hand. */
+/** trackQuantity off (Track Inventory on the Parts Catalogue): no quantities, no Adjust Stock; parts are marked In Stock / Out of Stock by hand. */
 type Shared = { options: PartFormOptions; parts: AdjustablePart[]; branchName: string; can: Rights; trackQuantity: boolean };
 
 const col = columnHelper<PartRow>();

@@ -4,7 +4,7 @@ import { useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Boxes, Car, FileText, MapPin, Package, Percent, ShieldCheck, Tags, Wrench, type LucideIcon } from "lucide-react";
+import { Car, FileText, MapPin, Package, Percent, ShieldCheck, Tags, Wrench, type LucideIcon } from "lucide-react";
 import { Button } from "@bms-carvolf/ui/button";
 import { StatusBadge } from "@/components/carvolf/status-badge";
 import { carVolfSyncStatus, type CarVolfSyncStatus } from "@bms-carvolf/core/config/status";
@@ -13,7 +13,6 @@ import type { ActionResult } from "@bms-carvolf/core/lib/action";
 import { importAllInventoryItems } from "@bms-carvolf/core/features/inventory/parts/import-actions";
 import { addMissingDefaultRoles, addMissingTaxRates } from "@bms-carvolf/core/features/settings/carvolf-sync-actions";
 import type { CarVolfSync } from "@bms-carvolf/core/features/settings/carvolf-sync";
-import { TrackInventorySwitch } from "./track-inventory-switch";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${formatNumber(n)} ${n === 1 ? one : many}`;
 const names = (xs: string[]) => (xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
@@ -24,11 +23,9 @@ type Row = {
   title: string;
   how: string;
   facts: string;
-  status?: CarVolfSyncStatus;
+  status: CarVolfSyncStatus;
   note?: React.ReactNode;
   action?: { label: string; run: () => Promise<ActionResult<unknown>> };
-  /** A control that changes the setting in place (Track Inventory). */
-  control?: React.ReactNode;
   /** Where this list is edited: its section of this tab, or the Parts Catalogue. */
   manage?: { label: string; href: string };
 };
@@ -37,13 +34,7 @@ type Row = {
  * Settings → Sync With CarVolf: one row per kind of data CarVolf shares, saying how it reaches
  * this garage, what the garage has, and (where the garage copies it) a button to pull in what's new.
  */
-export function CarVolfSyncPanel({
-  data,
-  can,
-}: {
-  data: CarVolfSync;
-  can: { importParts: boolean; addRoles: boolean; addTaxRates: boolean; manageRoles: boolean; trackInventory: boolean };
-}) {
+export function CarVolfSyncPanel({ data, can }: { data: CarVolfSync; can: { importParts: boolean; addRoles: boolean; addTaxRates: boolean; manageRoles: boolean } }) {
   const p = data.parts;
   const rows: Row[] = [
     {
@@ -56,14 +47,6 @@ export function CarVolfSyncPanel({
       note: p.toImport ? `${plural(p.toImport, "part")} not in your catalogue yet.` : undefined,
       action: p.toImport && can.importParts ? { label: "Import New Parts", run: importAllInventoryItems } : undefined,
       manage: { label: "Open Parts Catalogue", href: "/inventory/parts" },
-    },
-    {
-      key: "track-inventory",
-      icon: Boxes,
-      title: "Track Inventory",
-      how: "When on, stock is counted: job cards reserve and issue parts, counter sales need stock, and quantities show in Inventory and reports. When off, staff mark each part In Stock or Out of Stock and nothing waits for stock.",
-      facts: data.trackInventory ? "On: stock is counted" : "Off: parts are marked In Stock or Out of Stock by hand",
-      control: can.trackInventory ? <TrackInventorySwitch trackQuantity={data.trackInventory} /> : undefined,
     },
     {
       key: "services",
@@ -151,7 +134,7 @@ export function CarVolfSyncPanel({
 function SyncRow({ row: r }: { row: Row }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const s = r.status ? carVolfSyncStatus[r.status] : null;
+  const s = carVolfSyncStatus[r.status];
   const Icon = r.icon;
 
   function run() {
@@ -174,15 +157,14 @@ function SyncRow({ row: r }: { row: Row }) {
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">
           {r.title}
-          {s && <StatusBadge tone={s.color}>{s.label}</StatusBadge>}
+          <StatusBadge tone={s.color}>{s.label}</StatusBadge>
         </p>
         <p className="mt-0.5 text-sm text-muted-foreground">{r.how}</p>
         <p className="mt-1.5 text-sm text-foreground tabular-nums">{r.facts}</p>
         {r.note && <div className="mt-0.5 text-sm text-muted-foreground">{r.note}</div>}
       </div>
-      {(r.action || r.manage || r.control) && (
+      {(r.action || r.manage) && (
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {r.control}
           {r.manage && (
             <Button variant="ghost" asChild>
               <Link href={r.manage.href}>{r.manage.label}</Link>

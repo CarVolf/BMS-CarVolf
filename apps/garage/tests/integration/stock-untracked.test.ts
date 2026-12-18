@@ -10,7 +10,7 @@ import { addWorkOrderLines, createWorkOrder, issueReservedParts, removeWorkOrder
 import { resyncOpenJobCards } from "@bms-carvolf/core/features/job-sheets/stock-mode";
 
 /*
- * Garages that don't count stock (the Track Inventory switch (Settings → Sync With CarVolf) off, the default):
+ * Garages that don't count stock (the Parts Catalogue's Track Inventory switch off, the default):
  * nothing is reserved, issued or counted, job cards never wait for parts, and switching the
  * setting re-syncs open job cards.
  */

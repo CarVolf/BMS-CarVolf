@@ -37,7 +37,7 @@ export async function GET(request: Request, { params }: Props) {
     filename: (ctx) => (section ? `gstr1-${section.file}-${reportSetup(sp, ctx, report).branchCode}` : `${report}-report-${reportSetup(sp, ctx, report).branchCode}`),
     build: async (ctx) => {
       // Stock Valuation needs counted stock; garages that don't count it never get quantities.
-      if (report === "stock" && !(await getInventorySettings(ctx.garage.id)).trackQuantity) throw new ForbiddenError("Stock Valuation needs Track Inventory turned on in Settings → Sync With CarVolf.");
+      if (report === "stock" && !(await getInventorySettings(ctx.garage.id)).trackQuantity) throw new ForbiddenError("Stock Valuation needs Track Inventory turned on in Inventory → Parts Catalogue.");
       const s = reportSetup(sp, ctx, report);
       const loaded = await loadReport(report, s.scope, s.range, EXPORT_ROW_LIMIT);
       if (section && loaded.key === "gst") {
