@@ -6,15 +6,14 @@ import { parseDepartments, taxRateSchema, TAX_RATE_OPTIONS } from "../../setting
  * Console Settings (Super Admin only). Stored in platform_setting under these keys; anything
  * missing reads as the defaults below, so a fresh database behaves as before.
  */
+/* The old "admin_departments" row (Console Settings → Departments, removed) may still exist; nothing reads it. */
 export const CONSOLE_KEYS = {
-  adminDepartments: "admin_departments",
   paymentMethods: "payment_methods",
   taxDefaults: "default_tax_rates",
   documentDefaults: "document_defaults",
   alertDefaults: "alert_defaults",
 } as const;
 
-export const DEFAULT_ADMIN_DEPARTMENTS = ["Operations", "Onboarding", "Support", "Sales", "Accounts"];
 export const DEFAULT_PAYMENT_METHODS = ["UPI", "Cash", "Card", "Bank Transfer", "Cheque"];
 export type TaxDefault = { category: string; hsnSac: string | null; rate: number; isDefault: boolean };
 export const DEFAULT_TAX_RATES: TaxDefault[] = [
@@ -25,7 +24,7 @@ export const DEFAULT_TAX_RATES: TaxDefault[] = [
   { category: "Tyres", hsnSac: "4011", rate: 1800, isDefault: false },
 ];
 
-/** A list edited one name per line (departments, payment methods). */
+/** A list edited one name per line (payment methods). */
 export const nameListSchema = (noun: string, max: number) =>
   z.object({
     items: z

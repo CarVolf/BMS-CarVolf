@@ -62,7 +62,7 @@ export function ProfilePhoto({ name, image }: { name: string; image: string | nu
 type Result = { ok: boolean; message?: string; fieldErrors?: Record<string, string[]> };
 
 /** Name, mobile and recovery email; the sign-in email is shown read-only because it's the ID. */
-export function PersonalDetailsForm({ defaults, email, emailHelp, mobileRequired, departments }: { defaults: ProfileInput; email: string; emailHelp: string; mobileRequired: boolean; departments?: string[] }) {
+export function PersonalDetailsForm({ defaults, email, emailHelp, mobileRequired, showDepartment = true }: { defaults: ProfileInput; email: string; emailHelp: string; mobileRequired: boolean; showDepartment?: boolean }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const form = useForm<ProfileInput>({ resolver: zodResolver(profileSchema, undefined, { raw: true }) as never, defaultValues: defaults });
@@ -100,7 +100,7 @@ export function PersonalDetailsForm({ defaults, email, emailHelp, mobileRequired
       <FormField label="Recovery Email" help="A second email to confirm it's you if you lose access. Must differ from your sign-in email." error={errors.recoveryEmail?.message}>
         {(p) => <Input {...p} {...register("recoveryEmail")} type="email" inputMode="email" autoComplete="off" placeholder="name@gmail.com" />}
       </FormField>
-      <PersonalFields form={form} departments={departments} />
+      <PersonalFields form={form} showDepartment={showDepartment} />
       <div className="flex justify-end">
         <Button type="submit" disabled={pending || !formState.isDirty}>
           {pending ? "Saving…" : "Save Changes"}
@@ -111,15 +111,14 @@ export function PersonalDetailsForm({ defaults, email, emailHelp, mobileRequired
   );
 }
 
-/** The list, plus the person's current department if it's no longer on it. */
-const departmentOptions = (list: string[], current: string | undefined) =>
-  (current && !list.includes(current) ? [current, ...list] : list).map((d) => ({ value: d, label: d }));
-
 type PersonalForm = { dateOfBirth?: string; gender?: string; department?: string; bio?: string };
 
-/** Date of birth, gender, department and about: shared by My Profile and Admin Users. */
-/** `departments`: console admins pick from Console Settings → Departments; others type freely. */
-export function PersonalFields<T extends PersonalForm>({ form, departments }: { form: ReturnType<typeof useForm<T>>; departments?: string[] }) {
+/**
+ * Date of birth, gender, department and about: shared by My Profile and Admin Users. Console admins
+ * have no department (their console role says what they do), so the console hides it; a value
+ * saved before stays as it is.
+ */
+export function PersonalFields<T extends PersonalForm>({ form, showDepartment = true }: { form: ReturnType<typeof useForm<T>>; showDepartment?: boolean }) {
   const f = form as unknown as ReturnType<typeof useForm<PersonalForm>>;
   const errors = f.formState.errors;
   return (
@@ -131,20 +130,11 @@ export function PersonalFields<T extends PersonalForm>({ form, departments }: { 
         <FormField label="Gender" error={errors.gender?.message}>
           {(p) => <FormSelect {...p} control={f.control} name="gender" options={GENDER_OPTIONS} />}
         </FormField>
-        <FormField label="Department" error={errors.department?.message}>
-          {(p) =>
-            departments ? (
-              <FormSelect
-                {...p}
-                control={f.control}
-                name="department"
-                options={[{ value: "", label: "Not set" }, ...departmentOptions(departments, f.getValues("department"))]}
-              />
-            ) : (
-              <Input {...p} {...f.register("department")} maxLength={80} placeholder="Operations" />
-            )
-          }
-        </FormField>
+        {showDepartment && (
+          <FormField label="Department" error={errors.department?.message}>
+            {(p) => <Input {...p} {...f.register("department")} maxLength={80} placeholder="Operations" />}
+          </FormField>
+        )}
       </div>
       <FormField label="About" error={errors.bio?.message} help="A line or two your team sees on your profile.">
         {(p) => <Textarea {...p} {...f.register("bio")} rows={2} maxLength={500} placeholder="Handles garage onboarding for Pune and Mumbai." />}

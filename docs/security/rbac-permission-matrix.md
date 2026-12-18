@@ -112,7 +112,7 @@ garage, set by a Super Admin.
 | Parts Master (Inventory Master sidebar entry) | ✓ | ✓ | delete brand/category; Delete All part categories, brands or Inventory Master items |
 | Admin Users | ✓ | view | invite, resend invite, update, enable/disable admins |
 | Branding | ✓ | ✓ (text) | upload/remove brand assets |
-| Console settings (departments, payment methods, tax/document/alert defaults, console roles, test email) | ✓ | ✗ | all |
+| Console settings (payment methods, tax/document/alert defaults, console roles, test email) | ✓ | ✗ | all |
 | "Open Garage" (support mode); needs the garage's one-time support code (since 9 Dec 2026) | ✓ | ✗ | all |
 
 Master imports (since 8 Dec 2026): the Import button on a master list takes a CSV or Excel file and

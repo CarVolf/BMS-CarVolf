@@ -9,7 +9,6 @@ import { formatMobile } from "@bms-carvolf/core/lib/validation";
 import { actingStaffId } from "@bms-carvolf/core/lib/support";
 import type { AppContext } from "@bms-carvolf/core/server/auth/session";
 import { myProfile } from "@bms-carvolf/core/features/account/queries";
-import { adminDepartments } from "@bms-carvolf/core/features/platform/console-settings/store";
 import { ChangePasswordForm, PersonalDetailsForm, ProfilePhoto, SignOutOthersButton } from "./profile-forms";
 import { GENDERS } from "@bms-carvolf/core/features/account/schemas";
 import { TwoFactorCard } from "./two-factor-card";
@@ -19,7 +18,7 @@ import { TwoFactorCard } from "./two-factor-card";
  * console. Personal details and password on the left; role, access and devices on the right.
  */
 export async function ProfileView({ ctx, place }: { ctx: AppContext; place: "garage" | "console" }) {
-  const [p, departments] = await Promise.all([myProfile(ctx), place === "console" ? adminDepartments() : Promise.resolve(undefined)]);
+  const p = await myProfile(ctx);
   const staffMember = Boolean(actingStaffId(ctx)) && place === "garage";
   const consoleRole = ctx.platform ? (ctx.platform.role === "super_admin" ? "CarVolf Super Admin" : "CarVolf Admin") : null;
   const role = place === "console" ? consoleRole : ctx.support ? "CarVolf Support" : (ctx.staff?.roleName ?? "Staff");
@@ -57,7 +56,7 @@ export async function ProfileView({ ctx, place }: { ctx: AppContext; place: "gar
                 email={p.email}
                 emailHelp={emailHelp}
                 mobileRequired={staffMember}
-                departments={departments}
+                showDepartment={place === "garage"}
               />
             </CardContent>
           </Card>
