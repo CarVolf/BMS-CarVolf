@@ -221,6 +221,8 @@ describe.skipIf(!url)("CSV exports (integration)", () => {
       /** Identifier in garage `tag`'s matching row, and one the filter excludes. */
       match: (tag: string) => string;
       excluded: (tag: string) => string;
+      /** The export is for CarVolf Super Admins only: garage roles get 403 even with the right. */
+      superAdminOnly?: boolean;
     };
     const cases: Case[] = [
       {
@@ -249,6 +251,8 @@ describe.skipIf(!url)("CSV exports (integration)", () => {
         header: "Code,Customer,Company,Type,Mobile,City,Vehicles,Last Visit,Lifetime Spend",
         match: (t) => `CU-${t}2,Pune Fleet ${t},,Fleet,98290 22222`,
         excluded: (t) => `CU-${t}1`,
+        // Since 17 Dec 2026 (seesCustomerList); garage roles reach customers through vehicles.
+        superAdminOnly: true,
       },
       {
         name: "vehicles",
@@ -324,6 +328,17 @@ describe.skipIf(!url)("CSV exports (integration)", () => {
       expect((await GET(req(c.query))).status).toBe(403);
 
       await as(B, [c.right]);
+      if (c.superAdminOnly) {
+        // A garage role with the export right is still refused; a Super Admin working in garage B
+        // (platform role plus the module's view right, as seesCustomerList reads them) gets the CSV.
+        expect((await GET(req(c.query))).status).toBe(403);
+        const mod = c.right.split(".")[0]!;
+        auth.ctx = {
+          ...B.ctx,
+          platform: { role: "super_admin", areas: [] },
+          access: { modules: [mod], permissions: { [mod]: ["view", "export"] } },
+        };
+      }
       const filtered = await lines(await GET(req(c.query)));
       expect(filtered[0]).toBe(c.header);
       expect(filtered).toHaveLength(2);
