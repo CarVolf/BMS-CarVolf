@@ -13072,6 +13072,7 @@
                         "servicesEnabled",
                         "services",
                         "parts",
+                        "trackQuantity",
                         "chargeKinds",
                         "gstRates"
                       ],
@@ -13144,7 +13145,8 @@
                                     "quantity",
                                     "unitPrice",
                                     "taxRate",
-                                    "available"
+                                    "available",
+                                    "inStock"
                                   ],
                                   "properties": {
                                     "partId": {
@@ -13173,6 +13175,9 @@
                                     "available": {
                                       "type": "string",
                                       "description": "Available stock at the branch (on hand minus reserved) as a decimal string; \"0\" when the garage doesn't count stock."
+                                    },
+                                    "inStock": {
+                                      "type": "boolean"
                                     }
                                   }
                                 },
@@ -13193,7 +13198,8 @@
                               "unit",
                               "unitPrice",
                               "taxRate",
-                              "available"
+                              "available",
+                              "inStock"
                             ],
                             "properties": {
                               "id": {
@@ -13224,9 +13230,16 @@
                               "available": {
                                 "type": "string",
                                 "description": "Available stock at the branch (on hand minus reserved) as a decimal string; \"0\" when the garage doesn't count stock."
+                              },
+                              "inStock": {
+                                "type": "boolean"
                               }
                             }
                           }
+                        },
+                        "trackQuantity": {
+                          "type": "boolean",
+                          "description": "false: the garage doesn't count stock; `available` is \"0\", show inStock only."
                         },
                         "chargeKinds": {
                           "type": "array",
