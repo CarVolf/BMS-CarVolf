@@ -8,9 +8,9 @@
   },
   "scripts": {
     "dev": "turbo run dev",
-    "dev:garage": "turbo run dev --filter=garage-carvolf --filter=carvolf-api",
+    "dev:garage": "turbo run dev --filter=garage-carvolf --filter=api-carvolf",
     "dev:volfconsole": "turbo run dev --filter=volfconsole-carvolf",
-    "dev:api": "turbo run dev --filter=carvolf-api",
+    "dev:api": "turbo run dev --filter=api-carvolf",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint",

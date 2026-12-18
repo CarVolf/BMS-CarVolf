@@ -122,7 +122,7 @@ The `staging` branch was named `development` until 3 Dec 2026 (renamed on GitHub
 
 ### Hosted Preview
 
-Two environments, never mixed. `main` is production. `staging` is testing: it deploys as a Vercel **Preview** of the garage project only, with its own database, so nothing there touches production. Work is committed and pushed to `staging`, tested there, then merged into `main` to release. (Before that it ran on Netlify; those sites are paused and the Netlify files were removed.)
+Two environments, never mixed. `main` is production. `staging` is testing: it deploys as a Vercel **Preview** of the garage project only, with its own database, so nothing there touches production. Work is committed and pushed to `staging`, tested there, then merged into `main` to release.
 
 | Guard | Where |
 | --- | --- |

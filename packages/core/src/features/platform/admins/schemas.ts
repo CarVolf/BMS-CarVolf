@@ -64,5 +64,12 @@ export const updateAdminSchema = z
   .transform(normaliseAreas);
 export type UpdateAdminInput = z.input<typeof updateAdminSchema>;
 
+/**
+ * Role and areas only (the Console app): the person's name and personal details are kept as they are, so the phone
+ * never needs them.
+ */
+export const updateAdminAccessSchema = z.object(accessShape).superRefine(requireAreas).transform(normaliseAreas);
+export type UpdateAdminAccessInput = z.input<typeof updateAdminAccessSchema>;
+
 /** Shown once after an invite or resend. `url` is null when they already have a password. */
 export type InviteLink = { url: string | null; message: string };

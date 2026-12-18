@@ -3,7 +3,7 @@
 # CV Garage — working notes for Claude
 
 - This app's server code (features' actions, queries, schemas and services; `server/*`; `lib/*`; `config/*`; `env.ts`) lives in `packages/core/src` with the same folder layout, imported as `@bms-carvolf/core/<path>`. UI (`.tsx`) and pages stay here; `@/` still means this app's `src`.
-- Every `/api/*` endpoint lives in `apps/carvolf-api`; this app forwards `/api/*` there (`rewrites` in `next.config.ts`, `API_ORIGIN`). Don't add route handlers under `src/app/api`: add them to `apps/carvolf-api`. `pnpm dev:garage` starts both.
+- Every `/api/*` endpoint lives in `apps/api-carvolf`; this app forwards `/api/*` there (`rewrites` in `next.config.ts`, `API_ORIGIN`). Don't add route handlers under `src/app/api`: add them to `apps/api-carvolf`. `pnpm dev:garage` starts both.
 - Read `README.md` → "Architecture" before adding a module, then the screen's spec in `docs/plan/screens.md` and the tables in `docs/architecture/data-model.md`.
 - Load the `taste` skill (`.claude/skills/taste`) before writing any UI, copy, docs or commit text, and follow `docs/design/design-system.md` (Ghost-UI components and tokens, with the CarVolf matte sidebar and 16px corners) for every screen. Run `npm run check:design` (no pill shapes, 1px strokes).
 - Modules are defined only in `packages/config/src/modules.ts`; role templates in `packages/config/src/role-templates.ts`; access rules in `packages/authorization/src/access.ts`. Never check a role key inline for feature access: pages call `requireModule(module, right)`, actions call `assertCan(module, right)`, UI uses `can()`.

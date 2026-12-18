@@ -198,4 +198,19 @@ describe.skipIf(!url)("platform admins (integration)", () => {
     const same = await actions.updateAdmin(neha!.id, { recoveryEmail: `neha@${domain}`, role: "admin", areas: ["garages"] });
     expect(same).toMatchObject({ ok: false, fieldErrors: { recoveryEmail: [expect.stringMatching(/different email/)] } });
   });
+
+  it("changes only access from the Console app, keeping name and contact details", async () => {
+    asSuper();
+    const r = await actions.inviteAdmin({ name: "Kabir Shah", email: `kabir@${domain}`, phone: "98111 22334", recoveryEmail: "kabir.home@gmail.com", role: "admin", areas: ["garages"] });
+    expect(r.ok).toBe(true);
+    const kabir = await rowFor(`kabir@${domain}`);
+    const changed = await actions.updateAdminAccess(kabir!.id, { role: "admin", areas: ["plans", "garages"] });
+    expect(changed.ok).toBe(true);
+    const after = await rowFor(`kabir@${domain}`);
+    expect(after).toMatchObject({ role: "admin", areas: ["garages", "plans"], platformRoleId: null });
+    expect(after!.user).toMatchObject({ name: "Kabir Shah", phone: "+919811122334", recoveryEmail: "kabir.home@gmail.com" });
+    // The same rules as updateAdmin: no Admin without areas, and nobody changes their own role.
+    expect((await actions.updateAdminAccess(kabir!.id, { role: "admin", areas: [] })).ok).toBe(false);
+    expect(await actions.updateAdminAccess(superRowId, { role: "admin", areas: ["garages"] })).toMatchObject({ ok: false, message: expect.stringMatching(/own role/) });
+  });
 });

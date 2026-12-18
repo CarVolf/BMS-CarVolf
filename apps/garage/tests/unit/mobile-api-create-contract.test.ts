@@ -5,7 +5,7 @@ import { estimateSchema } from "@bms-carvolf/core/features/estimates/schemas";
 import { invoiceSchema } from "@bms-carvolf/core/features/invoices/schemas";
 
 /*
- * The bodies the app sends (CarVolf-BMS App, shared/.../api/CreateModels.kt), field for field, against the web's
+ * The bodies the app sends (BMS-CarVolf App, shared/.../api/CreateModels.kt), field for field, against the web's
  * own schemas, after the routes' defaults and forced fields. A shape mismatch fails here, not on a phone.
  */
 const UUID = (n: number) => `0190a3f0-0000-7000-8000-00000000000${n}`;

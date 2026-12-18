@@ -6,7 +6,7 @@
  *      on every run;
  *   2. migrations (drizzle-kit), the seed with demo logins, and E2E fixtures
  *      (scripts/e2e-fixtures.ts: customers and vehicles for the tests);
- *   3. a snapshot of the API app (apps/carvolf-api) in apps/carvolf-api/.data/e2e/app, served by `next dev` on
+ *   3. a snapshot of the API app (apps/api-carvolf) in apps/api-carvolf/.data/e2e/app, served by `next dev` on
  *      E2E_API_PORT (default 3101): every /api/* endpoint lives there;
  *   4. a snapshot of this app in .data/e2e/app, served by `next dev` on E2E_APP_PORT
  *      (default 3100), forwarding /api/* to the API snapshot (API_ORIGIN).
@@ -36,7 +36,7 @@ const LOG = path.join(E2E_DIR, "server.log");
 const PIDS = path.join(E2E_DIR, "pids.json");
 const DB_PORT = Number(process.env.E2E_DB_PORT ?? 5434);
 const APP_PORT = Number(process.env.E2E_APP_PORT ?? 3100);
-const API_ROOT = path.resolve(ROOT, "..", "carvolf-api");
+const API_ROOT = path.resolve(ROOT, "..", "api-carvolf");
 const API_APP_DIR = path.join(API_ROOT, ".data", "e2e", "app");
 const API_PORT = Number(process.env.E2E_API_PORT ?? 3101);
 const API_LOG = path.join(E2E_DIR, "api-server.log");
@@ -100,7 +100,7 @@ function stop(code = 0) {
 process.on("SIGTERM", () => stop(0));
 process.on("SIGINT", () => stop(0));
 
-/** Copy an app's sources the dev server needs (this app or apps/carvolf-api). Keeps .next (the compile cache) between runs. */
+/** Copy an app's sources the dev server needs (this app or apps/api-carvolf). Keeps .next (the compile cache) between runs. */
 function snapshotApp(root = ROOT, dir = APP_DIR) {
   mkdirSync(dir, { recursive: true });
   for (const entry of ["src", "public"]) {
@@ -150,7 +150,7 @@ async function main() {
   await run(path.join(BIN, "tsx"), ["--conditions=react-server", "scripts/seed.ts"]);
   await run(path.join(BIN, "tsx"), ["--conditions=react-server", "scripts/e2e-fixtures.ts"]);
 
-  // The API snapshot sits under apps/carvolf-api so it resolves apps/carvolf-api's node_modules.
+  // The API snapshot sits under apps/api-carvolf so it resolves apps/api-carvolf's node_modules.
   snapshotApp(API_ROOT, API_APP_DIR);
   log(`starting the API's next dev on :${API_PORT} (log: .data/e2e/api-server.log)`);
   const api = startNext("API", API_APP_DIR, API_PORT, API_LOG);

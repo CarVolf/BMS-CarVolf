@@ -4,7 +4,7 @@ Status: released 8 Dec 2026 (sign-in, `/me`, `/overview`, garages); read routes 
 
 **Built in `apps/garage`, not `apps/volfconsole` (option B in section 2).** Production must serve the app before ADR 0001 phase 4, and production's console runs `apps/garage`. That also settles the security precondition in section 2: the API wraps the console rules production runs today, not `apps/volfconsole`'s older copies. The routes live in `apps/garage/src/app/api/console/v1` behind `consoleRoute` (`src/server/api/console-handler.ts`) and move to `apps/volfconsole` with the rest of the console in phase 4. Built so far: the sign-in steps, `/me`, `/overview`, and reads for every area: garages, approvals, plans and subscriptions, features, console users, branding, and the master lists (`POST /master/{locations,vehicles,parts}/search`, `GET /master/services`). Writes so far: approving a pending garage and setting its status (`POST /garages/{id}/approve`, `/status`), approving or rejecting change requests (`POST /approvals/{id}/approve`, `/reject`), switching features for one garage or every garage (`POST /features/garages/{id}`, `POST /features`), adding, editing and deleting states and cities (`POST`/`PUT`/`DELETE /master/locations/{states,cities}[/{id}]`), and adding, editing and deleting part categories and part brands (`POST`/`PUT`/`DELETE /master/parts/{categories,brands}[/{id}]`; a category's `defaultTaxRate` is a string of basis points, `"1800"` for 18%), each through the web's own action. Deletes are Super Admin only and never forced. Other writes come next, one area at a time. `X-App-Version` / `426 upgrade_required` and the OpenAPI document (section 10) are not built yet.
 
-CarVolf Console (`com.carvolf.volfconsole`, the Kotlin Multiplatform app in `CarVolf Code/CarVolf-Console App`) is an Android app for CarVolf Super Admins and Admins. Its client calls provisional paths (`api/v1/auth/sign-in`, `api/v1/auth/sign-out`, `api/v1/me`) on `https://volfconsole.carvolf.com`, and `http://10.0.2.2:6001` in debug builds. Port 6001 is the `apps/volfconsole` dev server. No server answers those paths today, so every area in the app shows "Not Connected Yet".
+CarVolf Console (`com.carvolf.volfconsole`, the Kotlin Multiplatform app in `CarVolf Code/Console-CarVolf App`) is an Android app for CarVolf Super Admins and Admins. Its client calls provisional paths (`api/v1/auth/sign-in`, `api/v1/auth/sign-out`, `api/v1/me`) on `https://volfconsole.carvolf.com`, and `http://10.0.2.2:6001` in debug builds. Port 6001 is the `apps/volfconsole` dev server. No server answers those paths today, so every area in the app shows "Not Connected Yet".
 
 The garage app's mobile API (`apps/garage/src/app/api/v1`, [mobile-api-v1.md](mobile-api-v1.md)) leaves the console out on purpose. This document defines a separate API for the console. The app's client paths change to match it.
 
@@ -41,7 +41,7 @@ A has one precondition that is about security, not timing. **`apps/volfconsole`'
 
 Production timing under A:
 
-- `docs/deployment/phase-6-cutover.md` is superseded (2 Dec 2026). Production already deploys from BMS-CarVolf `main`. What still blocks the API in production is **ADR 0001 phase 4**: reconcile the console code into `apps/volfconsole`, finish the support hand-over (`SUPPORT_HANDOVER_READY`), then point `volfconsole-carvolf` at `apps/volfconsole`.
+- Production already deploys from BMS-CarVolf `main`. What still blocks the API in production is **ADR 0001 phase 4**: reconcile the console code into `apps/volfconsole`, finish the support hand-over (`SUPPORT_HANDOVER_READY`), then point `volfconsole-carvolf` at `apps/volfconsole`.
 - Until then, the production console runs `apps/garage`. There, `/api/console/v1/*` is neither a console path nor a shared path, so the proxy redirects it to `/admin` (an HTML page). The app treats any non-JSON response, or a redirect, as "Not Connected Yet". It must not follow redirects on API calls.
 - Development and CI cover everything before that. Staging is not used (CLAUDE.md, 8 Dec 2026).
 
@@ -267,7 +267,10 @@ An approval whose current value changed after the request was filed is refused a
 | `POST /plans`, `PUT /plans/{id}` | `savePlanAction` | plans, SA |
 | `PUT /plans/access` | `savePlanAccessAction` (including `acknowledge` for the access-impact warning) | plans, SA |
 | `POST /plans/addons`, `PUT /plans/addons/{id}` | `saveAddonAction` | plans, SA |
+| `DELETE /plans/{id}` | `deletePlanAction` | plans, SA |
 | `DELETE /plans/addons/{id}` | `deleteAddonAction` | plans, SA |
+
+Built (17 Dec 2026): `GET /plans` (with `sortOrder`, `addonIds` and `everUsed` for the edit form), the subscriptions search, and plan and add-on create, edit and delete. Still to build: `GET` and `PUT /plans/access`; add-ons come with `GET /plans`.
 
 ### Phase 5: masters
 
@@ -297,12 +300,15 @@ Deletes follow the † row in section 4. `resetGarageOverrides` (bulk, all garag
 
 | Method and path | Source | area / SA |
 |---|---|---|
-| `POST /admins/search` | `listAdmins`, `adminStats` (shows whether each admin has two-step sign-in on) | admins |
-| `PATCH /admins/{id}` | `updateAdmin` (role, areas) | admins, SA |
+| `POST /admins/search` | `listAdmins`, `adminStats` | admins |
+| `GET /admins/options` | `adminFormOptions` (console roles only) | admins |
+| `PATCH /admins/{id}` | `updateAdminAccess` (role, areas, console role; keeps the name and personal details) | admins, SA |
 | `POST /admins/{id}/status` | `setAdminStatus` (`active` or `disabled`; disabling revokes their console sessions) | admins, SA |
 | `POST /admins/{id}/reset-two-factor` | `resetAdminMfa` (`{ reason }`; never on one's own account) | admins, SA |
 
 No invite or resend (section 5).
+
+Built (17 Dec 2026). `updateAdmin` clears any personal detail it isn't sent, so the phone uses `updateAdminAccess`, which keeps them in the same transaction. The search also returns `platformRoleId` and `isSelf` for the app's edit sheet. It still leaves out whether two-step sign-in is set up (sign-in set-up stays off the phone); a reset for someone without it is refused.
 
 ### Phase 8: branding
 

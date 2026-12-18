@@ -11,7 +11,7 @@ Vercel and Neon; nothing in production was changed.
 |---|---|
 | Repository | pnpm workspace + Turborepo. `apps/garage`, `apps/volfconsole`, `packages/{authorization,config,database,design-tokens,ui,utils}` |
 | Framework | Next.js 16.4 (App Router, Cache Components, PPR), React 19.3, TypeScript, Server Actions for every mutation, 26 route handlers (CSV exports, file download/upload, auth, cron, health, notifications) |
-| What production runs | **Both Vercel projects build `apps/garage`.** The console is the same code with `APP_SURFACE=console`. `apps/volfconsole` is not deployed yet (phase 6 cut-over, `docs/deployment/phase-6-cutover.md`) |
+| What production runs | **Both Vercel projects build `apps/garage`.** The console is the same code with `APP_SURFACE=console`. `apps/volfconsole` is not deployed yet |
 | Authentication | Better Auth 1.7 (email + password, `twoFactor` plugin on the console only), Drizzle adapter. Password hashing: Better Auth's default **scrypt** |
 | Authorization | Server-side DAL in `src/server/auth/session.ts` (`getContext`, `requireModule`, `assertCan`, `requirePlatform`, `assertPlatform`); pure rules in `packages/authorization` |
 | Database | Neon Postgres 18, Singapore. Branch `main` = production, branch `staging`. Drizzle ORM, migrations in `packages/database/drizzle` (0000–0028), applied at production build by `scripts/vercel-migrate.sh` through `DATABASE_URL_UNPOOLED` |

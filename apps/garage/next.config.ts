@@ -69,7 +69,7 @@ export function securityHeaders(opts: { dev: boolean; prod: boolean; https: bool
 const https = (process.env.BETTER_AUTH_URL ?? "").startsWith("https://");
 
 /*
- * Every /api/* endpoint lives in the API app (apps/carvolf-api). This app forwards /api/* there, so browsers
+ * Every /api/* endpoint lives in the API app (apps/api-carvolf). This app forwards /api/* there, so browsers
  * (sign-in, the notification bell, backups) and existing mobile builds keep using this origin and
  * its cookies. API_ORIGIN is the API deployment for this app's surface. Rewrites are fixed at build
  * time, so a production build without it fails rather than shipping an app whose /api/* is gone.

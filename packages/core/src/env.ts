@@ -88,6 +88,12 @@ export const envSchema = z
      */
     CONSOLE_API_ENABLED: optional.pipe(z.enum(["true", "false"], { message: 'Use "true" or "false".' }).optional()),
     /**
+     * Serves CarVolf-API's OpenAPI spec (/openapi.json) and Swagger UI (/docs). Off unless "true" in
+     * production, because the spec lists every endpoint, console admin ones included; always on in
+     * `next dev`.
+     */
+    API_DOCS_ENABLED: optional.pipe(z.enum(["true", "false"], { message: 'Use "true" or "false".' }).optional()),
+    /**
      * Garage backups (docs/architecture/garage-backup-and-caching.md). 32 random bytes, base64
      * (openssl rand -base64 32). Encrypts backup files and Google Drive tokens. Losing it makes every
      * backup unreadable: keep a copy outside Vercel. Without it, backups are switched off.
@@ -152,6 +158,11 @@ export const env: Env = lazyObject(() => parseEnv(process.env));
 /** Whether /api/console/v1 (the CarVolf Console app's API) answers, and the console accepts bearer tokens. */
 export function consoleApiEnabled(): boolean {
   return env.CONSOLE_API_ENABLED === "true";
+}
+
+/** Whether CarVolf-API serves its OpenAPI spec and Swagger UI: API_DOCS_ENABLED=true, or a development build. */
+export function apiDocsEnabled(): boolean {
+  return env.API_DOCS_ENABLED === "true" || process.env.NODE_ENV === "development";
 }
 
 /** Whether /api/v1 (the mobile app's API) answers at all. */
