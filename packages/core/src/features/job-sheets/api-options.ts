@@ -6,6 +6,7 @@ import { hasFeature } from "@bms-carvolf/authorization/access";
 import { db } from "../../server/db";
 import type { GarageContext } from "../../server/auth/session";
 import { lineCatalogue } from "../estimates/queries";
+import { getInventorySettings } from "../settings/settings-store";
 import { CHARGE_KIND_LABELS, CHARGE_KINDS } from "../estimates/schemas";
 import { fittingCatalogue } from "./fitment";
 import { GST_RATES } from "./schemas";
@@ -18,6 +19,9 @@ import { GST_RATES } from "./schemas";
  * Units: prices are paise before GST and taxRate is basis points, as everywhere in the API's
  * responses. The line bodies the app sends back use the web forms' format: rupee strings
  * ("450.50") and taxRate as a string ("1800").
+ *
+ * Stock: with Track Inventory off (the default) `available` is "0" for every part, so the app shows
+ * `inStock` only, never a number; `trackQuantity` says which.
  */
 
 /** The vehicle's master model, for fitment; null for a car typed by hand or a vehicle not in this garage. */
@@ -47,9 +51,11 @@ export async function lineOptions(ctx: GarageContext, branchId: string, modelId:
       unitPrice: s.unitPrice,
       taxRate: s.taxRate,
       // The parts the service brings onto the job card; send the ones the person keeps as the line's parts.
-      parts: s.parts.map((p) => ({ partId: p.partId, name: p.name, partNumber: p.partNumber, unit: p.unit, quantity: p.quantity, unitPrice: p.unitPrice, taxRate: p.taxRate, available: p.available })),
+      parts: s.parts.map((p) => ({ partId: p.partId, name: p.name, partNumber: p.partNumber, unit: p.unit, quantity: p.quantity, unitPrice: p.unitPrice, taxRate: p.taxRate, available: p.available, inStock: p.inStock })),
     })),
-    parts: fitting.parts.map((p) => ({ id: p.id, partNumber: p.partNumber, name: p.name, brand: p.brand, unit: p.unit, unitPrice: p.sellingPrice, taxRate: p.taxRate, available: p.available })),
+    parts: fitting.parts.map((p) => ({ id: p.id, partNumber: p.partNumber, name: p.name, brand: p.brand, unit: p.unit, unitPrice: p.sellingPrice, taxRate: p.taxRate, available: p.available, inStock: p.inStock })),
+    /** false: the garage doesn't count stock; `available` is "0", show inStock only. */
+    trackQuantity: catalogue.parts[0]?.trackQuantity ?? (await getInventorySettings(ctx.garage.id)).trackQuantity,
     chargeKinds: CHARGE_KINDS.map((key) => ({ key, label: CHARGE_KIND_LABELS[key] })),
     gstRates: [...GST_RATES],
   };
