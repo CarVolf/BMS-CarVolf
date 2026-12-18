@@ -483,6 +483,18 @@ Same rights as the web's Create Job Card, Create Estimate and Create Counter Sal
 
 Creating requests have no `Idempotency-Key` yet (design section 8): the app disables Save while a request is in flight and never retries a create on its own. Tests: `tests/unit/mobile-api-create.test.ts`.
 
+#### Vehicle endpoints (18 Dec 2026, not released)
+
+Same right as the web's Vehicles list and vehicle page; no role, right or module changes. The routes check `vehicles/view` first (403 before any query), then run the web's own `listVehicles` and `getVehicle`, which keep the `garageId` scope.
+
+| Endpoint | Check | Notes |
+|---|---|---|
+| `GET /api/v1/vehicles` | `vehicles/view` | Garage-wide, as the web list. No search in the URL: a `q` there is ignored. |
+| `POST /api/v1/vehicles/search` | `vehicles/view` | Search text (registration, make and model, owner name or mobile) in the body. |
+| `GET /api/v1/vehicles/{id}` | `vehicles/view` | Another garage's vehicle is 404. The QR token and audit columns are left out; VIN, engine number and insurance policy number are included, as on the web's vehicle page. |
+
+Tests: `tests/unit/mobile-api-vehicles.test.ts`.
+
 ### CarVolf-API: one deployment for both apps (not released; 10 Dec 2026)
 
 Every `/api/*` endpoint moved to `apps/api-carvolf`, which serves the garage and the console from one

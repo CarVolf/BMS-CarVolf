@@ -48,6 +48,9 @@
       "name": "Mobile · Payments"
     },
     {
+      "name": "Mobile · Vehicles"
+    },
+    {
       "name": "Console · Account"
     },
     {
@@ -14824,6 +14827,815 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      }
+    },
+    "/api/v1/vehicles": {
+      "get": {
+        "tags": [
+          "Mobile · Vehicles"
+        ],
+        "security": [
+          {
+            "garageBearer": []
+          }
+        ],
+        "summary": "List vehicles",
+        "description": "The web's Vehicles list, garage-wide, newest first unless sorted. No search here: owner names and mobiles go in a POST body (POST /api/v1/vehicles/search). Needs vehicles/view.",
+        "operationId": "mobileListVehicles",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "description": "in_workshop: has an open job. Anything else means all.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "in_workshop",
+                "active",
+                "inactive"
+              ]
+            }
+          },
+          {
+            "name": "fuel",
+            "in": "query",
+            "description": "Fuel master code, e.g. petrol.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Column and direction; anything else means newest first.",
+            "schema": {
+              "type": "string",
+              "pattern": "^(registration|year|service|created)\\.(asc|desc)$"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Page number (1-based). Out-of-range values fall back to 1.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "description": "Rows per page. Any other value falls back to 25.",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                10,
+                25,
+                50
+              ],
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "rows",
+                        "total",
+                        "page",
+                        "size"
+                      ],
+                      "properties": {
+                        "rows": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "id",
+                              "registrationNo",
+                              "make",
+                              "model",
+                              "variant",
+                              "year",
+                              "fuel",
+                              "fuelName",
+                              "status",
+                              "owner",
+                              "lastService"
+                            ],
+                            "properties": {
+                              "id": {
+                                "$ref": "#/components/schemas/Uuid"
+                              },
+                              "registrationNo": {
+                                "type": "string"
+                              },
+                              "make": {
+                                "type": "string"
+                              },
+                              "model": {
+                                "type": "string"
+                              },
+                              "variant": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "year": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              },
+                              "fuel": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "description": "Fuel master code."
+                              },
+                              "fuelName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "in_workshop",
+                                  "active",
+                                  "inactive"
+                                ],
+                                "description": "in_workshop while the vehicle has an open job."
+                              },
+                              "owner": {
+                                "type": "object",
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "phone"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "$ref": "#/components/schemas/Uuid"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "phone": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "lastService": {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/components/schemas/DateTime"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "When its last visit (not cancelled) checked in."
+                              }
+                            }
+                          }
+                        },
+                        "total": {
+                          "type": "integer"
+                        },
+                        "page": {
+                          "type": "integer"
+                        },
+                        "size": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "A confirmation to show, when the action has one."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      }
+    },
+    "/api/v1/vehicles/{id}": {
+      "get": {
+        "tags": [
+          "Mobile · Vehicles"
+        ],
+        "security": [
+          {
+            "garageBearer": []
+          }
+        ],
+        "summary": "Get vehicle",
+        "description": "The web's vehicle page: details, owner, document due dates and the last 50 visits. 404 when the vehicle isn't in this garage. Needs vehicles/view.",
+        "operationId": "mobileGetVehicle",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Vehicle id (UUID).",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "registrationNo",
+                        "make",
+                        "model",
+                        "variant",
+                        "year",
+                        "fuel",
+                        "fuelName",
+                        "transmission",
+                        "transmissionName",
+                        "colour",
+                        "vin",
+                        "engineNo",
+                        "odometerKm",
+                        "status",
+                        "openJobs",
+                        "lastService",
+                        "owner",
+                        "insurance",
+                        "pucExpiry",
+                        "rcExpiry",
+                        "warrantyExpiry",
+                        "nextService",
+                        "notes",
+                        "jobs"
+                      ],
+                      "properties": {
+                        "id": {
+                          "$ref": "#/components/schemas/Uuid"
+                        },
+                        "registrationNo": {
+                          "type": "string"
+                        },
+                        "make": {
+                          "type": "string"
+                        },
+                        "model": {
+                          "type": "string"
+                        },
+                        "variant": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "year": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "fuel": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "fuelName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "transmission": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "transmissionName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "colour": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "vin": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "engineNo": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "odometerKm": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "in_workshop",
+                            "active",
+                            "inactive"
+                          ],
+                          "description": "in_workshop while the vehicle has an open job."
+                        },
+                        "openJobs": {
+                          "type": "integer"
+                        },
+                        "lastService": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/components/schemas/DateTime"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "owner": {
+                          "type": "object",
+                          "required": [
+                            "id",
+                            "name",
+                            "code",
+                            "phone"
+                          ],
+                          "properties": {
+                            "id": {
+                              "$ref": "#/components/schemas/Uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "code": {
+                              "type": "string"
+                            },
+                            "phone": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "insurance": {
+                          "type": "object",
+                          "required": [
+                            "provider",
+                            "policyNo",
+                            "expiry"
+                          ],
+                          "properties": {
+                            "provider": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "policyNo": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "expiry": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date",
+                                  "description": "YYYY-MM-DD (India time)."
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        "pucExpiry": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date",
+                              "description": "YYYY-MM-DD (India time)."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "rcExpiry": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date",
+                              "description": "YYYY-MM-DD (India time)."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "warrantyExpiry": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date",
+                              "description": "YYYY-MM-DD (India time)."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "nextService": {
+                          "type": "object",
+                          "required": [
+                            "due",
+                            "km"
+                          ],
+                          "properties": {
+                            "due": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date",
+                                  "description": "YYYY-MM-DD (India time)."
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "km": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
+                        "notes": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "jobs": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "id",
+                              "jobNumber",
+                              "stage",
+                              "checkedInAt",
+                              "complaint",
+                              "odometerIn"
+                            ],
+                            "properties": {
+                              "id": {
+                                "$ref": "#/components/schemas/Uuid"
+                              },
+                              "jobNumber": {
+                                "type": "string"
+                              },
+                              "stage": {
+                                "type": "string"
+                              },
+                              "checkedInAt": {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/components/schemas/DateTime"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "complaint": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "odometerIn": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              }
+                            }
+                          },
+                          "description": "Newest first, at most 50."
+                        }
+                      }
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "A confirmation to show, when the action has one."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      }
+    },
+    "/api/v1/vehicles/search": {
+      "post": {
+        "tags": [
+          "Mobile · Vehicles"
+        ],
+        "security": [
+          {
+            "garageBearer": []
+          }
+        ],
+        "summary": "Search vehicles",
+        "description": "The Vehicles list searched as on the web: registration, make and model, owner name, or owner mobile (from 4 digits). Same answer as GET /api/v1/vehicles. Needs vehicles/view.",
+        "operationId": "mobileSearchVehicles",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "q"
+                ],
+                "properties": {
+                  "q": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "Search text; trimmed and cut to 100 characters."
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "in_workshop",
+                      "active",
+                      "inactive"
+                    ]
+                  },
+                  "fuel": {
+                    "type": "string"
+                  },
+                  "sort": {
+                    "type": "string",
+                    "description": "As GET /api/v1/vehicles."
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "size": {
+                    "type": "integer",
+                    "enum": [
+                      10,
+                      25,
+                      50
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "rows",
+                        "total",
+                        "page",
+                        "size"
+                      ],
+                      "properties": {
+                        "rows": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "id",
+                              "registrationNo",
+                              "make",
+                              "model",
+                              "variant",
+                              "year",
+                              "fuel",
+                              "fuelName",
+                              "status",
+                              "owner",
+                              "lastService"
+                            ],
+                            "properties": {
+                              "id": {
+                                "$ref": "#/components/schemas/Uuid"
+                              },
+                              "registrationNo": {
+                                "type": "string"
+                              },
+                              "make": {
+                                "type": "string"
+                              },
+                              "model": {
+                                "type": "string"
+                              },
+                              "variant": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "year": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              },
+                              "fuel": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "description": "Fuel master code."
+                              },
+                              "fuelName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "in_workshop",
+                                  "active",
+                                  "inactive"
+                                ],
+                                "description": "in_workshop while the vehicle has an open job."
+                              },
+                              "owner": {
+                                "type": "object",
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "phone"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "$ref": "#/components/schemas/Uuid"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "phone": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "lastService": {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/components/schemas/DateTime"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "When its last visit (not cancelled) checked in."
+                              }
+                            }
+                          }
+                        },
+                        "total": {
+                          "type": "integer"
+                        },
+                        "page": {
+                          "type": "integer"
+                        },
+                        "size": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "A confirmation to show, when the action has one."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
