@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
-import { Geist_Mono } from "next/font/google";
+import { GeistMono } from "geist/font/mono";
 import { Toaster } from "@bms-carvolf/ui/sonner";
 import "./globals.css";
 
@@ -18,9 +18,6 @@ const sjPro = localFont({
   fallback: ["system-ui", "-apple-system", "Segoe UI", "sans-serif"],
 });
 
-// Codes: Job IDs, part numbers, registration numbers.
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"], display: "swap" });
-
 export const metadata: Metadata = {
   title: { default: "CarVolf Garage", template: "%s · CarVolf Garage" },
   description: "Garage operating system: service, inventory and billing",
@@ -31,7 +28,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en-IN"
       data-theme="light"
-      className={`${sjPro.variable} ${geistMono.variable} h-full`}
+      className={`${sjPro.variable} ${GeistMono.variable} h-full`}
     >
       <body className="flex min-h-full flex-col">
         {children}

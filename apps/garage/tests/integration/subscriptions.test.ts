@@ -23,6 +23,7 @@ describe.skipIf(!url)("subscriptions (integration)", () => {
   let big = "";
   let garageId = "";
   let stateId = "";
+  let createdState = false;
   let subs: typeof import("@bms-carvolf/core/features/platform/subscriptions");
 
   const directory: LoginDirectory = {
@@ -65,7 +66,8 @@ describe.skipIf(!url)("subscriptions (integration)", () => {
       access: null,
     };
     const [st] = await db.select({ id: schema.state.id }).from(schema.state).limit(1);
-    stateId = st?.id ?? (await db.insert(schema.state).values({ name: `Sub State ${stamp}`, code: "ZY", gstCode: "98" }).returning())[0]!.id;
+    createdState = !st;
+    stateId = st?.id ?? (await db.insert(schema.state).values({ name: `Sub State ${stamp}`, code: "ZY", gstCode: "96" }).returning())[0]!.id;
     const [s, b] = await db
       .insert(schema.plan)
       .values([
@@ -105,6 +107,7 @@ describe.skipIf(!url)("subscriptions (integration)", () => {
 
   afterAll(async () => {
     if (garageId) await db.delete(schema.garage).where(eq(schema.garage.id, garageId));
+    if (createdState && stateId) await db.delete(schema.state).where(eq(schema.state.id, stateId));
     await db.delete(schema.plan).where(inArray(schema.plan.id, [small, big].filter(Boolean)));
     await db.delete(schema.user).where(like(schema.user.email, `%@${emailDomain}`));
     await db.delete(schema.activityLog).where(eq(schema.activityLog.actorId, adminId));

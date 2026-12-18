@@ -22,7 +22,7 @@ import { formatRateBp, TAX_RATE_OPTIONS } from "@bms-carvolf/core/features/setti
 import { paiseToInput } from "@bms-carvolf/core/features/estimates/schemas";
 import { parseRupees } from "@bms-carvolf/core/features/payments/schemas";
 import { formatINR, formatPricePaise } from "@bms-carvolf/utils/format";
-import { shortfallMilli, stockLabel, type StockOption } from "@bms-carvolf/core/features/inventory/parts/stock-helpers";
+import { stockLabel } from "@bms-carvolf/core/features/inventory/parts/stock-helpers";
 import { formatQty, toMilli, unitName } from "@bms-carvolf/core/lib/quantity";
 import { gstinChecksumValid } from "@bms-carvolf/core/lib/validation";
 import { CustomerPicker } from "./customer-picker";

@@ -130,7 +130,7 @@ describe("outstanding CSV export access", () => {
 
   it("the route handler re-checks payments.export and refuses without it", async () => {
     const { GET } = await import("@/app/(garage)/payments/export/route");
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/payments/export"));
     expect(session.calls).toEqual([["payments", "export"]]);
     expect(res.status).toBe(403);
     expect(await res.text()).not.toContain("Invoice No.");

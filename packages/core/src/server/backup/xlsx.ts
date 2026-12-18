@@ -9,7 +9,6 @@ import { strToU8, zipSync, type Zippable } from "fflate";
 export type Sheet = { name: string; columns: string[]; rows: unknown[][] };
 
 /** Characters XML 1.0 can't hold at all (control characters other than tab and line breaks). */
-// eslint-disable-next-line no-control-regex
 const INVALID_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g;
 const MAX_CELL = 32_767; // Excel's limit for one cell's text
 
