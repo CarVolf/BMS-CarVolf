@@ -226,9 +226,10 @@ The app reads the garage's attendance QR with CameraX and ML Kit and sends the c
 | `POST /customers` | `createCustomer` | `customers/create` |
 | `POST /customers/with-vehicle` | `createCustomerWithVehicle` | `customers/create` |
 | `PATCH /customers/{id}` | `updateCustomer` | `customers/edit` |
-| `POST /vehicles/search` | `listVehicles` and `findVehicleByRegistration` | `vehicles/view` |
+| `GET /vehicles?status=&fuel=&sort=&page=&size=` | `listVehicles` without search, through `vehicles/api-views.vehiclesPage` (built 18 Dec 2026) | `vehicles/view` |
+| `POST /vehicles/search` | `listVehicles` with the search text from the body, same answer as `GET /vehicles` (built 18 Dec 2026) | `vehicles/view` |
 | `POST /vehicles/check-registration` | `checkRegistration` | `vehicles/view` |
-| `GET /vehicles/{id}` | `getVehicle` | `vehicles/view` |
+| `GET /vehicles/{id}` | `getVehicle`, through `vehicles/api-views.vehicleView`: no QR token or audit columns (built 18 Dec 2026) | `vehicles/view` |
 | `POST /vehicles` | `createVehicle` | `vehicles/create` |
 | `PATCH /vehicles/{id}` | `updateVehicle` | `vehicles/edit` |
 | `GET /estimates?status=` | `listEstimates` | `estimates/view` |
@@ -345,6 +346,7 @@ The app's code moved out of this repository on 4 Dec 2026, into the private repo
 | 4 Dec 2026 | `GET /job-cards`, `GET /job-cards/{id}`, `POST /job-cards/{id}/start`, `/pause`, `/resume`, `/complete`, `PATCH /job-cards/{id}/tasks/{taskId}` | Jobs tab (My Jobs, All Open), job card screen with requested service, parts, inspection points and the workflow buttons |
 | 8 Dec 2026 | `GET /deliveries`, `POST /gate-passes/lookup`, `POST /gate-passes/verify-scan`, `POST /gate-passes/{id}/verify-otp` | Gate Pass list and the GP Scanner (camera QR scan, or pass number and OTP) |
 | 9 Dec 2026 | `POST /check-ins/vehicle-search`, `GET /options/job-card`, `POST /job-cards`, `GET /estimates/open-jobs`, `GET /options/estimate`, `POST /estimates`, `POST /invoices/customer-search`, `GET /invoices/customers/{id}`, `GET /options/invoice`, `POST /invoices` | Create Job Card (no lines), Create Estimate for an open job, Create Counter Sale; each shown only with the module's `create` right |
+| 18 Dec 2026 | `GET /vehicles`, `POST /vehicles/search`, `GET /vehicles/{id}` | Vehicles tab: the list (status filter, search) and the vehicle page |
 | 11 Dec 2026 | `POST /job-cards` with lines, `POST /job-cards/{id}/requests`, `POST /job-cards/{id}/lines`, `DELETE /job-cards/{id}/lines/{lineId}`, `POST /job-cards/{id}/inspection-points`, `DELETE /job-cards/{id}/inspection-points/{pointId}`, `GET /options/job-card-lines` | Lines on Create Job Card; add requested services, lines and inspection points (with a photo) on the job card screen. Server only: the app doesn't use them yet |
 
 The create endpoints run the web's own actions and answer `201` with the action's message. Until 11 Dec 2026 Create Job Card from the app had no lines and the route dropped any it was sent; since then the route passes them to `createServiceOrder` (below). `POST /job-cards` on a vehicle with an open job answers `200 { openJob }` and creates nothing until the app sends `allowSecondOpenJob: true`. `Idempotency-Key` (section 8) isn't built yet: the app disables Save while a create is in flight and doesn't retry it.
