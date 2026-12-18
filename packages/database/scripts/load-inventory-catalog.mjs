@@ -11,14 +11,21 @@
  *   win) and fits are only added.
  * - Every non-universal item must resolve to at least one make/model and every listed fit must
  *   exist; otherwise nothing is written. A part is never saved without its vehicle link.
+ * - With the default catalogue it also removes the 186 starter parts (data/starter-inventory.json),
+ *   as drizzle/0049 does in production. Garage parts imported from them keep their own copy.
  */
 import { readFileSync, existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const file = resolve(process.argv[2] ?? fileURLToPath(new URL("../data/carvolf-parts-catalog.json", import.meta.url)));
+const defaultFile = fileURLToPath(new URL("../data/carvolf-parts-catalog.json", import.meta.url));
+const file = resolve(process.argv[2] ?? defaultFile);
 const { items } = JSON.parse(readFileSync(file, "utf8"));
+const starterNumbers =
+  file === defaultFile
+    ? JSON.parse(readFileSync(fileURLToPath(new URL("../data/starter-inventory.json", import.meta.url)), "utf8")).items.map((i) => i.partNumber.toUpperCase())
+    : [];
 
 const envFile = resolve(process.cwd(), ".env.local");
 const url = process.env.DATABASE_URL ?? (existsSync(envFile) ? readFileSync(envFile, "utf8").match(/^DATABASE_URL=(.*)$/m)?.[1]?.trim() : undefined);
@@ -72,8 +79,11 @@ try {
       fitsAdded += r.rowCount;
     }
   }
+  const removed = starterNumbers.length
+    ? (await db.query(`delete from inventory_master where upper(part_number) = any($1::text[])`, [starterNumbers])).rowCount
+    : 0;
   await db.query("commit");
-  console.log(`Inventory Master: ${added} of ${items.length} items added, ${fitsAdded} model fits added (${host}).`);
+  console.log(`Inventory Master: ${added} of ${items.length} items added, ${fitsAdded} model fits added, ${removed} starter parts removed (${host}).`);
 } catch (e) {
   await db.query("rollback").catch(() => {});
   throw e;
