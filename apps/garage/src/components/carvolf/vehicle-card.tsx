@@ -1,4 +1,5 @@
 import * as React from "react"
+import Image from "next/image"
 import { Car } from "lucide-react"
 
 import { cn } from "@bms-carvolf/ui/utils"
@@ -29,7 +30,7 @@ function VehicleCard({ reg, model, meta, status, tone = "info", image, className
     <Card data-slot="vehicle-card" className={cn("flex-row items-start gap-4 p-4", className)} {...props}>
       <div className="grid size-18 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted text-muted-foreground">
         {image ? (
-          <img src={image} alt={model} className="size-full object-cover" />
+          <Image src={image} width={72} height={72} unoptimized alt={model} className="size-full object-cover" />
         ) : (
           <Car className="size-8" aria-hidden="true" />
         )}

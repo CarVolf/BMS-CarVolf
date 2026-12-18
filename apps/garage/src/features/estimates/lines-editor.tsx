@@ -13,7 +13,7 @@ import { ChargeDescription } from "./charge-description";
 import { CatalogPicker, type CatalogGroup } from "@/components/forms/catalog-picker";
 import { formatRateBp, TAX_RATE_OPTIONS } from "@bms-carvolf/core/features/settings/settings-schemas";
 import { formatDuration, formatINR, formatPricePaise } from "@bms-carvolf/utils/format";
-import { shortfallMilli, stockLabel, type StockOption } from "@bms-carvolf/core/features/inventory/parts/stock-helpers";
+import { stockLabel } from "@bms-carvolf/core/features/inventory/parts/stock-helpers";
 import { formatQty, fromMilli, toMilli, unitName } from "@bms-carvolf/core/lib/quantity";
 import {
   CHARGE_KIND_LABELS,

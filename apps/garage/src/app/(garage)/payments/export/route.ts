@@ -6,7 +6,7 @@ import { formatMobile } from "@bms-carvolf/core/lib/validation";
 import { exportCsv } from "@bms-carvolf/core/server/export";
 
 /** GET /payments/export: the active branch's outstanding invoices as CSV (the Outstanding tab has no filters). */
-export function GET(request?: Request) {
+export function GET(request: Request) {
   return exportCsv({
     module: "payments",
     request,

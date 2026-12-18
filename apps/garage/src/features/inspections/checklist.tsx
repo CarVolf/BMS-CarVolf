@@ -26,7 +26,7 @@ import {
 import { inspectionResult, priorityTag, type TagColor, markerColor } from "@bms-carvolf/core/config/status";
 import { RwrDialog } from "@/features/check-in/rwr-dialog";
 import { formatINR } from "@bms-carvolf/utils/format";
-import { shortfallMilli, stockLabel, type StockOption } from "@bms-carvolf/core/features/inventory/parts/stock-helpers";
+import { shortfallMilli, stockLabel } from "@bms-carvolf/core/features/inventory/parts/stock-helpers";
 import { formatQty, toMilli } from "@bms-carvolf/core/lib/quantity";
 import { cn } from "@bms-carvolf/ui/utils";
 import { finishInspection, markInspectionRwr, saveInspection } from "@bms-carvolf/core/features/inspections/actions";

@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { probeAuthSchema, type SchemaProbe } from "@bms-carvolf/database/health";
 import { db } from "@/server/db";
 import { log } from "@/server/observability/logger";
-import { version as packageVersion } from "../../../../package.json";
+import packageJson from "../../../../package.json";
 
 /**
  * GET /api/health: liveness plus a database round trip, for uptime checks and load balancers.
@@ -17,7 +17,7 @@ import { version as packageVersion } from "../../../../package.json";
 // 15 Dec 2026), which a 2 s budget reported as a 503. 5 s covers the wake-up.
 const DB_TIMEOUT_MS = 5000;
 // Deployed commit on Vercel, else the package version.
-const version = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? packageVersion;
+const version = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? packageJson.version;
 
 async function checkDb(): Promise<{ db: "ok" | "down"; schema: SchemaProbe | "unknown" }> {
   let timer: ReturnType<typeof setTimeout> | undefined;
