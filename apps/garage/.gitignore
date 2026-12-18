@@ -55,5 +55,3 @@ next-env.d.ts
 # Emails written locally when no RESEND_API_KEY is set (src/server/email/send.ts)
 /.emails/
 
-# netlify
-.netlify

@@ -17,7 +17,7 @@ import { fieldErrorsFrom, type ActionResult } from "../../../lib/action";
 import { surfaceAuthUrl } from "../../../env";
 import { hashInviteToken, INVITE_TTL_MS, inviteIdentifier, newInviteToken, setPasswordUrl } from "../../staff/invite-token";
 import { adminChangeBlocked } from "./rules";
-import { ADMIN_ROLE_LABELS, inviteAdminSchema, SAME_AS_SIGN_IN, updateAdminSchema, type AdminStatus, type InviteAdminInput, type InviteLink, type UpdateAdminInput } from "./schemas";
+import { ADMIN_ROLE_LABELS, inviteAdminSchema, SAME_AS_SIGN_IN, updateAdminAccessSchema, updateAdminSchema, type AdminRole, type AdminStatus, type InviteAdminInput, type InviteLink, type UpdateAdminAccessInput, type UpdateAdminInput } from "./schemas";
 import { limitByUser, RATE_LIMITS, tooManyMessage } from "../../../server/rate-limit";
 
 /*
@@ -159,8 +159,50 @@ export async function updateAdmin(id: string, input: UpdateAdminInput): Promise<
   if (!UUID.test(id)) return { ok: false, message: "This admin no longer exists." };
   const parsed = updateAdminSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: "Check the highlighted fields.", fieldErrors: fieldErrorsFrom(parsed.error) };
-  const v = parsed.data;
+  const { role, areas, platformRoleId, ...v } = parsed.data;
+  return writeAdmin(ctx, id, { role, areas, platformRoleId }, {
+    name: v.name,
+    phone: v.phone ?? null,
+    recoveryEmail: v.recoveryEmail ?? null,
+    dateOfBirth: v.dateOfBirth ?? null,
+    gender: v.gender ?? null,
+    department: v.department ?? null,
+    bio: v.bio ?? null,
+  });
+}
 
+/**
+ * Change only an admin's role and areas (the Console app). Their name and personal details stay as they are, read in
+ * the same transaction, so the phone never handles them. The same rules as updateAdmin apply.
+ */
+export async function updateAdminAccess(id: string, input: UpdateAdminAccessInput): Promise<ActionResult> {
+  let ctx: PlatformContext;
+  try {
+    ctx = await assertPlatform("admins", { superAdmin: true });
+  } catch (err) {
+    return refused(err);
+  }
+  if (!UUID.test(id)) return { ok: false, message: "This admin no longer exists." };
+  const parsed = updateAdminAccessSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: "Check the highlighted fields.", fieldErrors: fieldErrorsFrom(parsed.error) };
+  return writeAdmin(ctx, id, parsed.data, null);
+}
+
+type AdminAccess = { role: AdminRole; areas: PlatformArea[]; platformRoleId: string | null };
+type AdminDetails = {
+  /** undefined: the name stays as it is. */
+  name: string | undefined;
+  phone: string | null;
+  recoveryEmail: string | null;
+  dateOfBirth: string | null;
+  gender: string | null;
+  department: string | null;
+  bio: string | null;
+};
+
+/** The write behind updateAdmin and updateAdminAccess. [details] null keeps the name and personal details as they are. */
+async function writeAdmin(ctx: PlatformContext, id: string, access: AdminAccess, details: AdminDetails | null): Promise<ActionResult> {
+  const v = { ...access };
   const outcome = await db.transaction(async (tx) => {
     const resolved = await withRoleAreas(tx, v);
     if (typeof resolved === "string") return resolved;
@@ -173,22 +215,14 @@ export async function updateAdmin(id: string, input: UpdateAdminInput): Promise<
       .from(user)
       .where(eq(user.id, target.userId));
     if (!login) return "This admin no longer exists.";
-    if (v.recoveryEmail && v.recoveryEmail === login.email) return { field: "recoveryEmail", message: SAME_AS_SIGN_IN };
+    if (details?.recoveryEmail && details.recoveryEmail === login.email) return { field: "recoveryEmail", message: SAME_AS_SIGN_IN };
 
     const sameAreas = JSON.stringify([...target.areas].sort()) === JSON.stringify(v.areas);
     const accessChanged = target.role !== v.role || !sameAreas || (target.platformRoleId ?? null) !== v.platformRoleId;
-    const details = {
-      name: v.name ?? login.name,
-      phone: v.phone ?? null,
-      recoveryEmail: v.recoveryEmail ?? null,
-      dateOfBirth: v.dateOfBirth ?? null,
-      gender: v.gender ?? null,
-      department: v.department ?? null,
-      bio: v.bio ?? null,
-    };
-    const changedKeys = (Object.keys(details) as (keyof typeof details)[]).filter((k) => (details[k] ?? null) !== (login[k] ?? null));
+    const next = details ? { ...details, name: details.name ?? login.name } : null;
+    const changedKeys = next ? (Object.keys(next) as (keyof typeof next)[]).filter((k) => (next[k] ?? null) !== (login[k] ?? null)) : [];
     // Departments come from Console Settings → Departments (a department no longer listed can stay).
-    if (details.department && details.department !== login.department && !(await adminDepartments(tx)).includes(details.department)) {
+    if (next?.department && next.department !== login.department && !(await adminDepartments(tx)).includes(next.department)) {
       return { field: "department", message: "Choose a department from the list." };
     }
     if (accessChanged) {
@@ -204,17 +238,17 @@ export async function updateAdmin(id: string, input: UpdateAdminInput): Promise<
         after: { role: v.role, areas: v.areas },
       });
     }
-    if (changedKeys.length) {
-      await tx.update(user).set({ ...details, updatedAt: new Date() }).where(eq(user.id, target.userId));
+    if (next && changedKeys.length) {
+      await tx.update(user).set({ ...next, updatedAt: new Date() }).where(eq(user.id, target.userId));
       // tenant-scope: the same person's staff records keep their name in step, as My Profile does
-      if (changedKeys.includes("name")) await tx.update(staff).set({ name: details.name, updatedAt: new Date() }).where(and(eq(staff.userId, target.userId), isNull(staff.deletedAt)));
+      if (changedKeys.includes("name")) await tx.update(staff).set({ name: next.name, updatedAt: new Date() }).where(and(eq(staff.userId, target.userId), isNull(staff.deletedAt)));
       await logPlatformActivity(tx, ctx, null, {
         action: "update",
         entityType: "platform_admin",
         entityId: id,
         summary: `Updated details for ${login.email}`,
         before: Object.fromEntries(changedKeys.map((k) => [k, login[k] ?? null])),
-        after: Object.fromEntries(changedKeys.map((k) => [k, details[k]])),
+        after: Object.fromEntries(changedKeys.map((k) => [k, next[k]])),
       });
     }
     return null;

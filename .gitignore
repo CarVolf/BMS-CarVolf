@@ -18,7 +18,6 @@ next-env.d.ts
 *.ndjson.gz
 backups/
 .vercel/
-.netlify/
 *.pem
 .DS_Store
 

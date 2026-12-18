@@ -85,7 +85,7 @@ export async function connectGoogleDrive(): Promise<ActionResult> {
   const ctx = await guard("settings");
   if (failed(ctx)) return ctx;
   if (!googleDriveEnabled()) return { ok: false, message: "Google Drive isn't set up on this server yet. Ask CarVolf support." };
-  // The callback (apps/carvolf-api) builds the same redirect URI from appOrigin(); Google requires an exact match.
+  // The callback (apps/api-carvolf) builds the same redirect URI from appOrigin(); Google requires an exact match.
   const origin = appOrigin();
   const state = makeState(ctx.garage.id, ctx.user.id);
   (await cookies()).set(DRIVE_STATE_COOKIE, state, { httpOnly: true, secure: origin.startsWith("https://"), sameSite: "lax", path: "/api/backup/google", maxAge: 600 });

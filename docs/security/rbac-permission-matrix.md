@@ -154,7 +154,7 @@ the owner invite (and see the set-password link it makes: finding F-06) and edit
 
 | Gap | Proposal | Risk |
 |---|---|---|
-| G1 | Two auth instances from one shared factory in `@bms-carvolf/auth`: different `basePath`, cookie prefix (`cvg` / `cvc`), secret (`GARAGE_AUTH_SECRET` / `CONSOLE_AUTH_SECRET`), session lifetime (console: 12 h absolute, 30 min idle; garage: unchanged 7 days). Split `AppContext` into `GarageContext` and `PlatformContext` packages so neither app can import the other's guards | Signs everyone out once at release; needs new env vars in Vercel and Netlify (the user sets them) |
+| G1 | Two auth instances from one shared factory in `@bms-carvolf/auth`: different `basePath`, cookie prefix (`cvg` / `cvc`), secret (`GARAGE_AUTH_SECRET` / `CONSOLE_AUTH_SECRET`), session lifetime (console: 12 h absolute, 30 min idle; garage: unchanged 7 days). Split `AppContext` into `GarageContext` and `PlatformContext` packages so neither app can import the other's guards | Signs everyone out once at release; needs new env vars in Vercel (the user sets them) |
 | G2 | Replace the `cv_support` cookie with a `support_grant` row: one garage, reason required, 60-minute expiry, revocable, logged on open and close; garage app reads it with the garage role "CarVolf Support" (existing) | Changes the "Open Garage" flow; ties in with `SUPPORT_HANDOVER_READY` |
 | G3 | Keep one `user` table, but make access per context explicit: a garage sign-in needs an active `staff` membership, a console sign-in an active `platform_admin` row; drop the rule that a platform row blocks garage sign-in. Separate sessions (G1) mean holding both never merges them | Schema unchanged; behaviour change for anyone who is both |
 | G4 | Password recovery and email verification on, once Resend is configured (user task) | Depends on `RESEND_API_KEY` |
@@ -461,7 +461,7 @@ Creating requests have no `Idempotency-Key` yet (design section 8): the app disa
 
 ### CarVolf-API: one deployment for both apps (not released; 10 Dec 2026)
 
-Every `/api/*` endpoint moved to `apps/carvolf-api`, which serves the garage and the console from one
+Every `/api/*` endpoint moved to `apps/api-carvolf`, which serves the garage and the console from one
 deployment (`APP_SURFACE=api`). G1 and G3 hold per request instead of per host:
 
 | | How |
@@ -469,14 +469,14 @@ deployment (`APP_SURFACE=api`). G1 and G3 hold per request instead of per host:
 | Which app a request is for | `src/proxy.ts` reads the path (`apiRequestRoute`, `packages/authorization/src/surface.ts`): the web apps forward under `/garage/api/...` or `/console/api/...`, the console mobile API is `/api/console/...`, anything else is garage. The proxy **always overwrites** `x-carvolf-surface`; a request without it (one that bypassed the proxy) gets 404 |
 | Separate auth | One Better Auth instance per surface (`authFor` in `packages/core/src/server/auth/auth.ts`), each with its own base secret (`BETTER_AUTH_SECRET` garage, `CONSOLE_BETTER_AUTH_SECRET` console, copies of the web deployments' values), cookie name, lifetime and sign-in refusal. The route wrappers run each handler as its surface (`packages/core/src/server/surface.ts`) |
 | No crossing | A garage token or cookie never opens a console route and the reverse; the console API answers 404 to garage requests (so it can't be reached through the garage web app's domain) and the mobile API to console requests |
-| Enforced by | guardrail `apps/carvolf-api/tests/guardrails/surface.test.ts` (every route wrapped; only `server/surface.ts` reads `appSurface()`); `tests/unit/proxy.test.ts`; integration test `tests/integration/single-deployment.test.ts` |
+| Enforced by | guardrail `apps/api-carvolf/tests/guardrails/surface.test.ts` (every route wrapped; only `server/surface.ts` reads `appSurface()`); `tests/unit/proxy.test.ts`; integration test `tests/integration/single-deployment.test.ts` |
 
 `APP_SURFACE=garage` or `console` on CarVolf-API still serves one app only, as before (rollback).
 
 ### Console mobile API (released 8 Dec 2026; area reads, and approval and garage-status writes, added 9 Dec 2026)
 
 The CarVolf Console app (`com.carvolf.volfconsole`) signs in to `/api/console/v1`
-(`docs/architecture/console-mobile-api.md`). It is served by `apps/carvolf-api` (before 10 Dec 2026, `apps/garage`) on the console surface,
+(`docs/architecture/console-mobile-api.md`). It is served by `apps/api-carvolf` (before 10 Dec 2026, `apps/garage`) on the console surface,
 the code production runs today, so the API applies the console's current rules. No role, area or
 right changes: a request runs the same DAL and `assertPlatform` checks as the console's pages.
 
@@ -504,9 +504,15 @@ right changes: a request runs the same DAL and `assertPlatform` checks as the co
 | `POST /approvals/search` | `approvals` | Read only: the queue as on `/admin/approvals`. The supporting file is named, never served |
 | `POST /approvals/{id}/approve`, `POST /approvals/{id}/reject` | `approvals`, then the action's own check | `approveChangeRequestAction` / `rejectChangeRequestAction`. A stale request is refused until `acknowledgeStale`; reject needs a note. Attaching a supporting file stays on the web |
 | `POST /features/garages/{id}`, `POST /features` | `features`, then the action's own check | `applyModuleStateAction`: turn modules on or off, or back to the plan, for one garage or (`allGarages: true` required) every garage. On and off need a reason, saved in each garage's activity log; always-on modules are refused |
-| `GET /plans`, `POST /plans/subscriptions/search` | `plans` | Read only. Plans, add-ons, totals and every subscription; no Super Admin needed to read, as on the web |
+| `GET /plans`, `POST /plans/subscriptions/search` | `plans` | Read only. Plans, add-ons, totals and every subscription; no Super Admin needed to read, as on the web. Each plan carries its display order, add-on ids and whether garages used it, for the edit form |
+| `POST /plans`, `PUT /plans/{id}`, `DELETE /plans/{id}` | Super Admin, then the action's own `assertPlatform("plans", { superAdmin: true })` | `savePlanAction` / `deletePlanAction`, with the web's own schema. A used plan's code is locked; a plan garages are on is refused (409), one they used before is archived. Audited (`activity_log` and `console_api_write`) |
+| `POST /plans/addons`, `PUT /plans/addons/{id}`, `DELETE /plans/addons/{id}` | Super Admin, then the action's own check | `saveAddonAction` / `deleteAddonAction`. A bought add-on's code is locked and it can't be deleted (409): mark it inactive. Plan access (modules) stays on the web for now |
 | `GET /features`, `GET /features/garages/{id}` | `features` | Read only. Per-module counts, and one garage's modules; who changed an override is left out |
-| `POST /admins/search` | `admins` | Read only. Name, role, areas, department, status and who invited them: no email, phone, recovery email, personal details or sign-in set-up |
+| `POST /admins/search` | `admins` | Read only. Name, role, areas, console role, department, status, whether the row is the caller, and who invited them: no email, phone, recovery email, personal details or sign-in set-up (password, two-step) |
+| `GET /admins/options` | `admins` | Read only. The console roles (name and areas) an Admin's access can follow |
+| `PATCH /admins/{id}` | Super Admin, then the action's own check | `updateAdminAccess`: role, areas and console role only; the name and personal details are kept in the same transaction, so they never reach the phone. Same rules as `updateAdmin`: nobody changes their own role, one active Super Admin must remain |
+| `POST /admins/{id}/status` | Super Admin, then the action's own check | `setAdminStatus` (`active` or `disabled`): disabling revokes their console sessions and open support grants; nobody disables themselves. Re-enabling someone without a password returns them to Invited; the new link is sent from the web |
+| `POST /admins/{id}/reset-two-factor` | Super Admin, then the action's own check | `resetAdminMfa` with a 5–500 character reason, logged with `mfa_reset`; never on one's own account. Someone without two-step set up is refused (409): the search doesn't say who has it. Invites and invite links stay on the web (design section 5) |
 | `GET /branding` | `branding` | Read only. Seal settings and the public brand image URLs; the preview garage's GSTIN and address are left out |
 | `POST /master/locations/search` | `locations` | Read only. States or cities, with each row's raw values for the edit form |
 | `GET /master/locations/states` | `locations` | Read only. Every state's id and name, for the city form's picker |

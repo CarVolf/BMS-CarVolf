@@ -1,8 +1,0 @@
-{
-  // Phase 0 spike only (spikes/auth-worker.ts). Never deployed.
-  "name": "carvolf-spike-auth",
-  "main": "spikes/auth-worker.ts",
-  "compatibility_date": "2026-12-01",
-  "compatibility_flags": ["nodejs_compat"],
-  "d1_databases": [{ "binding": "DB", "database_name": "spike-auth", "database_id": "00000000-0000-0000-0000-000000000000" }]
-}

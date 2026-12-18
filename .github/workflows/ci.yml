@@ -37,10 +37,10 @@ jobs:
             surface: console
             test_surface: console
             garage_app_url: http://localhost:3001
-          # apps/carvolf-api: every /api/* endpoint, one deployment for both apps (APP_SURFACE=api).
+          # apps/api-carvolf: every /api/* endpoint, one deployment for both apps (APP_SURFACE=api).
           # Its tests run as "all"; tests/integration/single-deployment.test.ts covers api mode.
-          - app: carvolf-api
-            package: carvolf-api
+          - app: api-carvolf
+            package: api-carvolf
             surface: api
             test_surface: all
             garage_app_url: ""
@@ -83,8 +83,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm check:design
-        # apps/carvolf-api has no UI, so no design rules.
-        if: matrix.app != 'carvolf-api'
+        # apps/api-carvolf has no UI, so no design rules.
+        if: matrix.app != 'api-carvolf'
       - name: Migrate test database
         run: pnpm exec drizzle-kit migrate
       - run: pnpm test

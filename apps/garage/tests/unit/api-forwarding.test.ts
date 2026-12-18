@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { apiForwardPrefix, apiOrigin } from "../../next.config";
 
-/* Every /api/* endpoint lives in apps/carvolf-api; this app forwards /api/* to API_ORIGIN (next.config.ts). */
+/* Every /api/* endpoint lives in apps/api-carvolf; this app forwards /api/* to API_ORIGIN (next.config.ts). */
 describe("API_ORIGIN for the /api/* forwarding", () => {
   it("defaults to the local API dev server outside production", () => {
     expect(apiOrigin({}, false)).toBe("http://localhost:6003");

@@ -6,7 +6,7 @@
  *   console  the CarVolf console: /admin and its sign-in. Garage pages open only in support mode;
  *            garage staff can't sign in.
  *   all      local development and tests: both apps on one server (the old behaviour).
- *   api      CarVolf-API (apps/carvolf-api) serving BOTH surfaces from one deployment. "api" is not a
+ *   api      CarVolf-API (apps/api-carvolf) serving BOTH surfaces from one deployment. "api" is not a
  *            surface: each request belongs to garage or console (apiRequestRoute), and the server code
  *            reads it per request (currentSurface in packages/core). appSurface() refuses to answer.
  *

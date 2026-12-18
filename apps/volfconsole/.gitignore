@@ -52,5 +52,3 @@ next-env.d.ts
 /backups
 /public/uploads
 
-# netlify
-.netlify

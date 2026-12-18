@@ -53,13 +53,13 @@
 
 | Phase | Scope | State |
 |---|---|---|
-| 1 | Monorepo with history, pnpm + Turborepo, root CI (per-app jobs + audit), change-aware Vercel/Netlify ignore scripts, dependency parity with the npm lockfiles | **Done** (local only, not pushed) |
+| 1 | Monorepo with history, pnpm + Turborepo, root CI (per-app jobs + audit), change-aware Vercel ignore scripts, dependency parity with the npm lockfiles | **Done** (local only, not pushed) |
 | 2 | `@bms-carvolf/database`: one schema + one `drizzle/` (garage's 0000–0024, moved with history); console drops its copies (schema, `drizzle/` 0000–0012, `scope.ts`, `id.ts`) and builds and tests on the full schema; each app's `drizzle.config.ts` re-exports the shared one so deploy scripts are unchanged; CI fails if schema and migrations disagree | **Done** (local only) |
 | 3 | `@bms-carvolf/config`, `@bms-carvolf/authorization`, `@bms-carvolf/ui` (+ module icons, hooks, `cn`), `@bms-carvolf/design-tokens`, `@bms-carvolf/utils`; console copies removed; pure tests moved into the packages; CI runs package typecheck and tests | **Done** (local only) |
 | 3b | Still per-app: DB connection, `types.ts`, `sequence.ts` (need shared `env` and `@/lib/numbering`); `src/server/auth` (rewritten in phase 5); `globals.css`; `config/status.ts` (imports an app component); layout, forms and data-table components (import feature code); validators (Zod schemas live with each feature) | Later, as each is touched |
 | 4 | Console reconciliation: bring the garage repo's newer console code into `apps/volfconsole`, then remove `/admin` and `features/platform` from `apps/garage` (after the console Vercel project builds from `apps/volfconsole`) | Planned; changes what production serves |
 | 5 | Security domain split per the approved RBAC matrix (G1–G11): separate auth, MFA, support grants, session revocation, audit of auth events, tenant-isolation and authorization tests | Waiting on matrix approval |
-| 6 | Deployment cut-over to `BMS-CarVolf`: Netlify `development` (now `staging`) first, then Vercel `cvbms-garage` / `cvbms-volfconsole` (console still built from `apps/garage` with `APP_SURFACE=console` until phase 4), backup, domain move, old projects kept as rollback. Runbook: `docs/deployment/phase-6-cutover.md` | Planned; needs you (dashboards) |
+| 6 | Deployment cut-over to `BMS-CarVolf`: Vercel `cvbms-garage` / `cvbms-volfconsole` (console still built from `apps/garage` with `APP_SURFACE=console` until phase 4), backup, domain move, old projects kept as rollback. | Planned; needs you (dashboards) |
 | later | Postgres RLS on `garageId` tables as defence in depth; `apps/api` when a client needs it | Evaluate after phase 5 |
 
 ## Phase 2 notes
