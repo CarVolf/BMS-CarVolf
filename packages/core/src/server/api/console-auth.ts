@@ -203,7 +203,12 @@ export function sessionTimes(row: { expiresAt: Date; createdAt: Date }): { expir
 export function codeError(err: unknown): unknown {
   if (!(err instanceof APIError)) return err;
   const code = (err.body as { code?: string } | undefined)?.code;
-  if (err.status === "TOO_MANY_REQUESTS") return new ApiError(429, "mfa_locked", LOCKED, undefined, { "retry-after": String(LOCKED_RETRY_AFTER_SECONDS) });
+  if (err.status === "TOO_MANY_REQUESTS") {
+    // auth.ts refuses a locked account with the time left (MFA_LOCKED); the plugin's own refusal has none.
+    const left = code === "MFA_LOCKED" ? Number(new Headers(err.headers).get("retry-after")) : NaN;
+    if (Number.isFinite(left) && left > 0) return new ApiError(429, "mfa_locked", err.message, undefined, { "retry-after": String(left) });
+    return new ApiError(429, "mfa_locked", LOCKED, undefined, { "retry-after": String(LOCKED_RETRY_AFTER_SECONDS) });
+  }
   // admitOrRefuse after the code: disabled or not a console admin any more.
   if (err.status === "FORBIDDEN") return new ApiError(403, "forbidden", err.message);
   // Expired, already used, unknown, or out of tries on this challenge: start again from the password.

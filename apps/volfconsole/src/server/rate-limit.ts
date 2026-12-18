@@ -129,6 +129,33 @@ export function tooManyResponse(r: Extract<LimitResult, { allowed: false }>, wha
   });
 }
 
+/** What a refused auth path was counting, for the message: "Too many sign-in attempts. …". */
+function authLimitSubject(path: string): string {
+  if (path.endsWith("/sign-in/email")) return "sign-in attempts";
+  if (path.includes("/two-factor/verify-")) return "code attempts";
+  return "requests";
+}
+
+/**
+ * Better Auth's own per-IP limiter (rateLimit in src/server/auth/auth.ts) answers 429 with "Too many
+ * requests. Please try again later." and the wait in a non-standard X-Retry-After header. This turns
+ * that into the app's wording with the wait in it, and a standard Retry-After, so the sign-in form,
+ * the mobile apps and anything else can tell the person how long to wait. Other responses, and 429s
+ * the auth hooks raised with their own message, pass through unchanged.
+ */
+export async function explainAuthRateLimit(request: Request, response: Response): Promise<Response> {
+  const header = response.status === 429 ? response.headers.get("x-retry-after") : null;
+  const wait = header ? Number(header) : NaN;
+  if (!Number.isFinite(wait)) return response;
+  const retryAfter = Math.max(1, Math.ceil(wait));
+  const message = tooManyMessage(retryAfter, authLimitSubject(new URL(request.url).pathname));
+  const headers = new Headers(response.headers);
+  headers.set("content-type", "application/json");
+  headers.set("retry-after", String(retryAfter));
+  headers.set("cache-control", "no-store");
+  return new Response(JSON.stringify({ code: "RATE_LIMITED", message }), { status: 429, statusText: "Too Many Requests", headers });
+}
+
 /** Shared rules, so call sites stay consistent. */
 export const RATE_LIMITS = {
   /** Public set-password form. */
@@ -147,6 +174,11 @@ export const RATE_LIMITS = {
   changePasswordUser: { max: 5, windowSec: 15 * 60 },
   /** Sign-in attempts per account, on top of Better Auth's per-IP limit: stops guessing one password from many addresses. */
   signInAccount: { max: 10, windowSec: 15 * 60 },
+  /**
+   * Two-step sign-in codes per IP (Better Auth's customRules on the verify paths), on top of the
+   * per-account lock after 5 wrong codes. Matches consoleMfaIp on the console app's API.
+   */
+  signInCodeIp: { max: 10, windowSec: 10 * 60 },
   /** Notification bell polling; generous. */
   notificationsUser: { max: 120, windowSec: 60 },
 } satisfies Record<string, LimitRule>;
