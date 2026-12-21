@@ -8,7 +8,7 @@ export { KEEP_LOCAL };
 /*
  * Settings → Backups → This Computer. The garage picks a folder on its computer once (Chrome or
  * Edge: the File System Access API). While CarVolf is open in that browser, the newest backup kept
- * on CarVolf is saved into the folder as the same encrypted .cvbak file, and only the newest
+ * on CarVolf is saved into the folder as the same encrypted .cvg file, and only the newest
  * KEEP_LOCAL files are kept there. The folder handle lives in this browser's IndexedDB, one per
  * garage; nothing about the folder is sent to CarVolf.
  *
@@ -123,7 +123,7 @@ export async function saveLatestToFolder(garageId: string, opts: { ask?: boolean
   }
   const blob = await res.blob();
   // createWritable writes to a swap file; the backup appears under its name only on close(), so a
-  // cut-off save never leaves a half-written .cvbak behind.
+  // cut-off save never leaves a half-written .cvg behind.
   const fh = await folder.handle.getFileHandle(fileName, { create: true });
   const w = await fh.createWritable();
   try {

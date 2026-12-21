@@ -263,33 +263,15 @@ export const servicePaths: Paths = {
       tags: ["Service · Backups"],
       summary: "Download backup file",
       description:
-        "Settings → Backups → Download: the encrypted backup file (.cvbak) for the garage's own records, streamed so files over Vercel's 4.5 MB body limit still download. Needs settings:export; never in support mode. Logged as an export. The file only opens on a CarVolf server that holds the backup key.",
+        "Settings → Backups → Download: the encrypted backup file (.cvg) for the garage's own records, streamed so files over Vercel's 4.5 MB body limit still download. Needs settings:export; never in support mode. Logged as an export. The file only opens on a CarVolf server that holds the backup key.",
       operationId: "downloadBackup",
       security: SECURITY.cookie,
       parameters: [pathId("id", "Backup id (UUID). Must be a ready backup of the signed-in garage.")],
       responses: {
-        "200": attachment("application/octet-stream", "The encrypted backup file.", "carvolf-<garage code>-YYYY-MM-DD-HHmm.cvbak"),
+        "200": attachment("application/octet-stream", "The encrypted backup file.", "carvolf-<garage code>-YYYY-MM-DD-HHmm.cvg"),
         "307": proxyRedirect,
         "403": plainError("No usable garage session, missing settings:export, or CarVolf support mode.", "CarVolf support can't download a garage's backups."),
         "404": plainError("Malformed id (`Not found`), no ready backup with this id at this garage, or its file is no longer kept on CarVolf.", "That backup isn't kept on CarVolf any more."),
-        "500": unhandled,
-      },
-    },
-  },
-
-  "/api/backup/full-copy": {
-    get: {
-      tags: ["Service · Backups"],
-      summary: "Download full copy (Excel)",
-      description:
-        "Settings → Backups → Download Full Copy: the garage's data as an Excel workbook it can open on its own computer. Needs settings:export; never in support mode. Logged. Works whether or not encrypted backups are switched on. May take up to 300 s.",
-      operationId: "downloadFullCopy",
-      security: SECURITY.cookie,
-      responses: {
-        "200": attachment("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "The workbook.", "<file name from buildFullCopy>.xlsx"),
-        "307": proxyRedirect,
-        "403": plainError("No usable garage session, missing settings:export, or CarVolf support mode.", "CarVolf support can't download a garage's data."),
-        "404": proxyNotFound,
         "500": unhandled,
       },
     },

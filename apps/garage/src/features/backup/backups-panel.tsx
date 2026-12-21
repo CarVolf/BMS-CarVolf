@@ -32,7 +32,7 @@ import {
 import { FREQUENCY_LABELS } from "@bms-carvolf/core/features/backup/constants";
 import type { BackupRow, BackupsData } from "@bms-carvolf/core/features/backup/queries";
 import type { RestorePreview } from "@bms-carvolf/core/server/backup/restore";
-import { FullCopyCard, LocalBackupCard } from "./local-backup";
+import { LocalBackupCard } from "./local-backup";
 
 const KIND_LABEL: Record<BackupRow["kind"], string> = { manual: "Manual", scheduled: "Scheduled", pre_restore: "Safety (before restore)" };
 const FREQUENCY_OPTIONS = (Object.keys(FREQUENCY_LABELS) as (keyof typeof FREQUENCY_LABELS)[]).map((value) => ({ value, label: FREQUENCY_LABELS[value] }));
@@ -65,14 +65,11 @@ export function BackupsPanel({
 
   if (!data.enabled) {
     return (
-      <div className="flex flex-col gap-4">
-        {canDownload && <FullCopyCard />}
-        <Card>
-          <CardContent>
-            <EmptyState icon={DatabaseBackup} title="Backups aren't switched on yet" description="CarVolf support switches backups on for this server. Your data is still kept safe in CarVolf's own database backups." />
-          </CardContent>
-        </Card>
-      </div>
+      <Card>
+        <CardContent>
+          <EmptyState icon={DatabaseBackup} title="Backups aren't switched on yet" description="CarVolf support switches backups on for this server. Your data is still kept safe in CarVolf's own database backups." />
+        </CardContent>
+      </Card>
     );
   }
 
@@ -186,7 +183,6 @@ export function BackupsPanel({
       </Card>
 
       {canDownload && <LocalBackupCard garageId={garageId} />}
-      {canDownload && <FullCopyCard />}
 
       <div className="overflow-hidden rounded-xl border border-border bg-card">
         {data.backups.length === 0 ? (

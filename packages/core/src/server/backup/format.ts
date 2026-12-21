@@ -4,7 +4,7 @@ import journal from "@bms-carvolf/database/migrations-journal";
 import { decryptWith, encryptWith, newDataKey, unwrapDataKey, type Envelope } from "./crypto";
 
 /*
- * A backup file (.cvbak):
+ * A backup file (.cvg; .cvbak before 21 Dec 2026, same format):
  *
  *   "CVBAK\n"  4-byte big-endian manifest length  manifest JSON  payload
  *

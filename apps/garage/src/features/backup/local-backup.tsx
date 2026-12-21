@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import { toast } from "sonner";
-import { FileSpreadsheet, FolderOpen, FolderSync, Monitor } from "lucide-react";
+import { FolderOpen, FolderSync, Monitor } from "lucide-react";
 import { formatDateTime } from "@bms-carvolf/utils/format";
 import { Button } from "@bms-carvolf/ui/button";
 import { Card, CardContent } from "@bms-carvolf/ui/card";
@@ -28,32 +28,6 @@ const MESSAGES: Record<SaveOutcome["state"], string> = {
   "needs-permission": "Allow CarVolf to use the folder again.",
   error: "The backup couldn't be saved to your folder.",
 };
-
-/** Settings → Backups → Full Copy: the garage's data as an Excel workbook, for its own records. */
-export function FullCopyCard() {
-  return (
-    <Card>
-      <CardContent className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-3">
-          <FileSpreadsheet className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden />
-          <div className="min-w-0">
-            <h2 className="text-sm font-medium">Full Copy</h2>
-            <p className="text-sm text-muted-foreground">
-              All your garage&apos;s data in one Excel file, one sheet per list, to keep on your computer and open without CarVolf. It&apos;s for reading; restore from a backup.
-            </p>
-          </div>
-        </div>
-        {/* A plain link: the browser downloads the file, so a large workbook never passes through React. */}
-        <Button variant="outline" asChild>
-          <a href="/api/backup/full-copy" download>
-            <FileSpreadsheet />
-            Download Full Copy
-          </a>
-        </Button>
-      </CardContent>
-    </Card>
-  );
-}
 
 /**
  * Settings → Backups → This Computer: pick a folder once; while CarVolf is open in this browser,

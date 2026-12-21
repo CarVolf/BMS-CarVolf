@@ -108,7 +108,7 @@ Branches are kept rather than restored: staff branch assignments and access depe
 
 ### Format and versioning
 
-A backup is one file, `carvolf-<garage code>-<yyyy-mm-dd-hhmm>.cvbak`:
+A backup is one file, `carvolf-<garage code>-<yyyy-mm-dd-hhmm>.cvg` (files made before 21 Dec 2026 end in `.cvbak`; the format is the same and both restore):
 
 ```
 "CVBAK\n", 4-byte manifest length
@@ -132,10 +132,11 @@ How it survives schema migrations:
 
 ### Encryption and tokens
 
-- A new env var, `BACKUP_ENCRYPTION_KEY` (32 bytes, base64), is set by a person through the secrets script. It is not `BETTER_AUTH_SECRET`, so rotating sign-in secrets never makes backups unreadable.
+- A new env var, `BACKUP_ENCRYPTION_KEY` (32 bytes, base64), is set by a person with `infrastructure/scripts/set-backup-secrets.sh` on `garage-carvolf` and `api-carvolf`, with the same value on both. The script makes the key once, shows it once for the password manager, and never replaces a key that is already set. It also asks for the Google OAuth client. It is not `BETTER_AUTH_SECRET`, so rotating sign-in secrets never makes backups unreadable.
 - Each backup gets a random data key. The data key is wrapped with `BACKUP_ENCRYPTION_KEY`, and the key id is recorded, so the key can be rotated without re-encrypting old files.
 - Google refresh tokens are stored AES-256-GCM encrypted under the same key in a new table, `garage_backup_connection`. Access tokens are never stored.
 - **Cost of this choice:** if `BACKUP_ENCRYPTION_KEY` is lost, every backup becomes unreadable. It has to be kept in the team's password manager as well as in Vercel.
+- Backups are readable only through CarVolf. The Settings → Backups page offers no plain copy of the data (the Excel "Full Copy" was removed on 21 Dec 2026).
 
 ### Google Drive
 

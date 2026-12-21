@@ -12,7 +12,8 @@
 # address. Leave the Resend key empty to keep email switched off. Generates fresh
 # BETTER_AUTH_SECRET (one per app and environment), LINK_SIGNING_SECRET (shared by the two apps,
 # one per environment) and CRON_SECRET (garage). Production and staging never share a value.
-# BLOB_READ_WRITE_TOKEN comes from connecting a Vercel Blob store and is not touched.
+# BLOB_READ_WRITE_TOKEN comes from connecting a Vercel Blob store and is not touched. Backup secrets
+# (BACKUP_ENCRYPTION_KEY, Google OAuth) are set once with set-backup-secrets.sh, never here.
 # Every run replaces the auth and link secrets, which signs everyone out. To change only a database URL,
 # use `vercel env add` with `--value` for that variable on all three projects (piping the value in can
 # hang at the prompt), then redeploy garage, console and api in that order.

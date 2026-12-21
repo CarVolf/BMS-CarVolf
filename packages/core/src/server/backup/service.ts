@@ -6,6 +6,7 @@ import { googleDriveEnabled } from "../../env";
 import { db } from "../db";
 import { log } from "../observability/logger";
 import { createBackup, recordFailedBackup } from "./create";
+import { BACKUP_EXT } from "../../features/backup/constants";
 import { decryptSecret } from "./crypto";
 import type { BackupKind } from "./format";
 import { accessToken, createFolder, DriveError, folderExists, uploadFile } from "./google-drive";
@@ -33,11 +34,11 @@ export async function getSchedule(garageId: string): Promise<Frequency> {
   return scheduleSchema.parse(row?.value ?? {}).frequency;
 }
 
-/** The person-readable file name, in India time: carvolf-<code>-2026-12-09-0230.cvbak */
+/** The person-readable file name, in India time: carvolf-<code>-2026-12-09-0230.cvg */
 export function backupFileName(code: string, at: Date): string {
   const p = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(at);
   const get = (t: string) => p.find((x) => x.type === t)?.value ?? "00";
-  return `carvolf-${code.replace(/[^A-Za-z0-9_-]/g, "-")}-${get("year")}-${get("month")}-${get("day")}-${get("hour")}${get("minute")}.cvbak`;
+  return `carvolf-${code.replace(/[^A-Za-z0-9_-]/g, "-")}-${get("year")}-${get("month")}-${get("day")}-${get("hour")}${get("minute")}${BACKUP_EXT}`;
 }
 
 export type DriveSession = { token: string; folderId: string; photosFolderId: string };

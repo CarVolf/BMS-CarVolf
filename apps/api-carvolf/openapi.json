@@ -253,7 +253,7 @@
           "Service · Backups"
         ],
         "summary": "Download backup file",
-        "description": "Settings → Backups → Download: the encrypted backup file (.cvbak) for the garage's own records, streamed so files over Vercel's 4.5 MB body limit still download. Needs settings:export; never in support mode. Logged as an export. The file only opens on a CarVolf server that holds the backup key.",
+        "description": "Settings → Backups → Download: the encrypted backup file (.cvg) for the garage's own records, streamed so files over Vercel's 4.5 MB body limit still download. Needs settings:export; never in support mode. Logged as an export. The file only opens on a CarVolf server that holds the backup key.",
         "operationId": "downloadBackup",
         "security": [
           {
@@ -277,7 +277,7 @@
             "description": "The encrypted backup file.",
             "headers": {
               "content-disposition": {
-                "description": "`attachment; filename=\"carvolf-<garage code>-YYYY-MM-DD-HHmm.cvbak\"`",
+                "description": "`attachment; filename=\"carvolf-<garage code>-YYYY-MM-DD-HHmm.cvg\"`",
                 "schema": {
                   "type": "string"
                 }
@@ -355,122 +355,6 @@
                   },
                   "example": {
                     "error": "That backup isn't kept on CarVolf any more."
-                  }
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Unexpected server error (unhandled exception; Next's default error response, no defined body)."
-          }
-        }
-      }
-    },
-    "/api/backup/full-copy": {
-      "get": {
-        "tags": [
-          "Service · Backups"
-        ],
-        "summary": "Download full copy (Excel)",
-        "description": "Settings → Backups → Download Full Copy: the garage's data as an Excel workbook it can open on its own computer. Needs settings:export; never in support mode. Logged. Works whether or not encrypted backups are switched on. May take up to 300 s.",
-        "operationId": "downloadFullCopy",
-        "security": [
-          {
-            "garageSession": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The workbook.",
-            "headers": {
-              "content-disposition": {
-                "description": "`attachment; filename=\"<file name from buildFullCopy>.xlsx\"`",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "cache-control": {
-                "schema": {
-                  "type": "string",
-                  "const": "private, no-store"
-                }
-              },
-              "x-content-type-options": {
-                "schema": {
-                  "type": "string",
-                  "const": "nosniff"
-                }
-              }
-            },
-            "content": {
-              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            }
-          },
-          "307": {
-            "description": "Redirect from the proxy (NextResponse.redirect, 307) to the surface's web origin: /login when no session cookie is present, or /admin when the request came through the console outside support mode. The session itself is validated by the handler, not here.",
-            "headers": {
-              "location": {
-                "description": "Absolute URL on the web app (BETTER_AUTH_URL origin, or CONSOLE_APP_URL for console requests).",
-                "schema": {
-                  "type": "string",
-                  "format": "uri"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "No usable garage session, missing settings:export, or CarVolf support mode.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string",
-                      "description": "Safe to show to the person."
-                    }
-                  },
-                  "example": {
-                    "error": "CarVolf support can't download a garage's data."
-                  }
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found (proxy routing rules).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "required": [
-                        "code",
-                        "message"
-                      ],
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "const": "not_found"
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      }
-                    }
                   }
                 }
               }
