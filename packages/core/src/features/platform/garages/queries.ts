@@ -12,6 +12,7 @@ import {
   plan,
   planService,
   role,
+  serviceCategory,
   staff,
   state,
   vehicle,
@@ -299,6 +300,22 @@ export async function getGarageServices(id: string) {
     .from(garageService)
     .where(eq(garageService.garageId, id))
     .orderBy(asc(garageService.category), asc(garageService.name));
+}
+
+/** Services tab: every Service Master category, its active services, and whether the garage offers it. */
+export async function getGarageServiceCategories(id: string) {
+  await requirePlatform("garages");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return [];
+  return db
+    .select({
+      id: serviceCategory.id,
+      name: serviceCategory.name,
+      services: sql<number>`(select count(*) from service_master sm where sm.category_id = "service_category"."id" and sm.status = 'active')`.mapWith(Number),
+      // tenant-scope: this garage's exclusions only
+      offered: sql<boolean>`not exists (select 1 from garage_service_category_exclusion e where e.category_id = "service_category"."id" and e.garage_id = ${id}::uuid)`,
+    })
+    .from(serviceCategory)
+    .orderBy(asc(serviceCategory.sortOrder), asc(serviceCategory.name));
 }
 
 const hasPassword = sql<boolean>`exists (select 1 from ${account} where ${account.userId} = ${staff.userId} and ${account.providerId} = 'credential' and ${account.password} is not null)`;
