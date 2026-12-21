@@ -115,7 +115,7 @@ describe.skipIf(!url)("platform garages (integration)", () => {
       owner: { name: "Mahesh Sharma", email: `${over.owner ?? "owner"}@${emailDomain}`, phone: "98290 12345" },
       members: over.members ?? [],
     },
-    // No services ticked: a new garage still gets every service its plan offers.
+    // No categories sent: a new garage gets every service its plan offers.
     plan: { planId, cycle: "monthly", startTrial: true, serviceIds: [] },
     preferences: { requiresApproval: over.requiresApproval ?? false },
   });
@@ -700,6 +700,67 @@ describe.skipIf(!url)("platform garages (integration)", () => {
     expect(failures).toEqual(expect.arrayContaining(["none", "wrong", "locked", "expired"]));
     session.user = null;
     jar.clear();
+  });
+
+  it("leaves unticked service categories out of a new garage, and the Service Master sync keeps them out", async () => {
+    const sync = await import("@bms-carvolf/core/features/platform/masters/garage-sync");
+    const [p] = await db
+      .insert(schema.plan)
+      .values({ code: `pg-cat-${stamp}`, name: "Test Categories", priceMonthly: 999_00, priceYearly: 830_00, maxBranches: 1, maxStaff: 3, maxVehiclesPerMonth: 100, trialDays: 0, isPublic: false })
+      .returning();
+    const cats = await db
+      .insert(schema.serviceCategory)
+      .values([{ name: `Test Mechanical ${stamp}` }, { name: `Test Detailing ${stamp}` }])
+      .returning();
+    const [mech, detail] = [cats[0]!, cats[1]!];
+    const svc = await db
+      .insert(schema.serviceMaster)
+      .values([
+        { categoryId: mech.id, name: "Clutch Overhaul", defaultPrice: 6500_00, defaultMinutes: 360 },
+        { categoryId: detail.id, name: "Interior Deep Clean", defaultPrice: 1800_00, defaultMinutes: 180 },
+      ])
+      .returning();
+    await db.insert(schema.planService).values(svc.map((x) => ({ planId: p!.id, serviceId: x.id })));
+    const firstNew = garageIds.length;
+    try {
+      const base = input({ owner: "cats" });
+      const catalogueOf = async (garageId: string) =>
+        (await db.select({ name: schema.garageService.name, active: schema.garageService.isActive }).from(schema.garageService).where(eq(schema.garageService.garageId, garageId)))
+          .map((x) => `${x.name}:${x.active}`)
+          .sort();
+
+      // A category the plan doesn't offer, or none at all, is refused.
+      const foreign = await create({ ...base, plan: { ...base.plan, planId: p!.id, startTrial: false, categoryIds: [categoryId] } });
+      expect(foreign).toMatchObject({ ok: false, fieldErrors: { "plan.categoryIds": [expect.stringMatching(/aren't offered/)] } });
+      const none = await create({ ...base, plan: { ...base.plan, planId: p!.id, startTrial: false, categoryIds: [] } });
+      expect(none).toMatchObject({ ok: false, fieldErrors: { "plan.categoryIds": [expect.stringMatching(/at least one/)] } });
+
+      const r = await create({ ...base, plan: { ...base.plan, planId: p!.id, startTrial: false, categoryIds: [mech.id] } });
+      if (!r.ok) throw new Error(JSON.stringify(r));
+      const { garageId } = r.result;
+      expect(await catalogueOf(garageId)).toEqual(["Clutch Overhaul:true"]);
+      expect(await db.select({ c: schema.garageServiceCategoryExclusion.categoryId }).from(schema.garageServiceCategoryExclusion).where(eq(schema.garageServiceCategoryExclusion.garageId, garageId))).toEqual([{ c: detail.id }]);
+
+      // Saving a service, a plan's list or the garage's plan must not bring the category back.
+      const [later] = await db.insert(schema.serviceMaster).values({ categoryId: detail.id, name: "Paint Protection", defaultPrice: 9000_00, defaultMinutes: 480 }).returning();
+      await db.insert(schema.planService).values({ planId: p!.id, serviceId: later!.id });
+      await db.transaction(async (tx) => {
+        await sync.syncAllGarageCopies(tx as never);
+        await sync.syncGarageServices(tx as never, garageId);
+      });
+      expect(await catalogueOf(garageId)).toEqual(["Clutch Overhaul:true"]);
+
+      // A garage created with every category ticked still gets everything.
+      const all = await create({ ...input({ owner: "cats-all" }), plan: { ...base.plan, planId: p!.id, startTrial: false } });
+      if (!all.ok) throw new Error(JSON.stringify(all));
+      expect(await catalogueOf(all.result.garageId)).toEqual(["Clutch Overhaul:true", "Interior Deep Clean:true", "Paint Protection:true"]);
+    } finally {
+      const mine = garageIds.splice(firstNew);
+      if (mine.length) await db.delete(schema.garage).where(inArray(schema.garage.id, mine));
+      await db.delete(schema.plan).where(eq(schema.plan.id, p!.id));
+      await db.delete(schema.serviceMaster).where(inArray(schema.serviceMaster.categoryId, [mech.id, detail.id]));
+      await db.delete(schema.serviceCategory).where(inArray(schema.serviceCategory.id, [mech.id, detail.id]));
+    }
   });
 
   it("edits a team member from the console, including the sign-in email, and keeps one working Garage Admin", async () => {

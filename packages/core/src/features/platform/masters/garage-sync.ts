@@ -7,10 +7,12 @@ import type { Tx } from "../../../server/db/types";
  * their copies (garage_service) anywhere in the garage app, so every copy follows the master:
  *
  *   - name, category, SAC, price (GST extra), time and GST are the master's;
- *   - a copy is active while the master service is Active and the garage's live plan offers it
+ *   - a copy is active while the master service is Active, the garage's live plan offers it
  *     (a plan with no service list offers every active service; a garage without a live plan
- *     keeps what it had until it gets one);
- *   - an Active service its plan offers is added to every garage that doesn't have it yet.
+ *     keeps what it had until it gets one) and its category wasn't left unticked for the garage
+ *     when it was created (garage_service_category_exclusion);
+ *   - an Active service its plan offers is added to every garage that doesn't have it yet,
+ *     unless its category is excluded there.
  *
  * It runs inside every save that can change a copy (a service, a category, a plan's service
  * list, a garage's plan), so garages never need a separate sync step.
@@ -25,6 +27,15 @@ const notOffered = (garageCol: SQL, serviceCol: SQL) => sql`exists (
   where s.garage_id = ${garageCol} and s.status in ${LIVE}
     and exists (select 1 from plan_service ps where ps.plan_id = s.plan_id)
     and not exists (select 1 from plan_service ps where ps.plan_id = s.plan_id and ps.service_id = ${serviceCol}))`;
+
+/** The service's category was left unticked for the garage (garage_service_category_exclusion). */
+const categoryExcluded = (garageCol: SQL, categoryCol: SQL) => sql`exists (
+  select 1 from garage_service_category_exclusion e
+  where e.garage_id = ${garageCol} and e.category_id = ${categoryCol})`;
+
+/** The copy is live: the master is Active, the plan offers it and its category isn't excluded. */
+const live = (garageCol: SQL) =>
+  sql`(sm.status = 'active' and not ${notOffered(garageCol, sql`sm.id`)} and not ${categoryExcluded(garageCol, sql`sm.category_id`)})`;
 
 export type SyncCounts = { updated: number; added: number };
 
@@ -47,7 +58,7 @@ export async function syncGarageCopies(tx: Tx, serviceIds: string[] | null, gara
       price_includes_tax = false,
       minutes = sm.default_minutes,
       tax_rate = sm.tax_rate,
-      is_active = (sm.status = 'active' and not ${notOffered(sql`gs.garage_id`, sql`sm.id`)}),
+      is_active = ${live(sql`gs.garage_id`)},
       updated_at = now()
     from service_master sm
     left join service_category sc on sc.id = sm.category_id
@@ -59,7 +70,7 @@ export async function syncGarageCopies(tx: Tx, serviceIds: string[] | null, gara
         or gs.price_includes_tax
         or gs.minutes is distinct from sm.default_minutes
         or gs.tax_rate is distinct from sm.tax_rate
-        or gs.is_active is distinct from (sm.status = 'active' and not ${notOffered(sql`gs.garage_id`, sql`sm.id`)}))`);
+        or gs.is_active is distinct from ${live(sql`gs.garage_id`)})`);
 
   // tenant-scope: console adds offered master services to garages that don't have them yet.
   const added = await tx.execute(sql`
@@ -72,6 +83,7 @@ export async function syncGarageCopies(tx: Tx, serviceIds: string[] | null, gara
     where sm.status = 'active' ${only(sql`sm.id`)} ${inGarage(sql`g.id`)}
       and (not exists (select 1 from plan_service ps where ps.plan_id = s.plan_id)
            or exists (select 1 from plan_service ps where ps.plan_id = s.plan_id and ps.service_id = sm.id))
+      and not ${categoryExcluded(sql`g.id`, sql`sm.category_id`)}
       and not exists (select 1 from garage_service x where x.garage_id = g.id and x.service_master_id = sm.id)
     on conflict do nothing`);
 
