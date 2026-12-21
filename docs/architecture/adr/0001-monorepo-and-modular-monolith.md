@@ -3,6 +3,7 @@
 - Status: accepted. Phases 1–3 done; phases 4–6 proposed
 - Date: 2026-12-01
 - Supersedes: the two-repository layout (`CarVolf/CVBMS-Garage`, `CarVolf/CVBMS-VolfConsole`)
+- Superseded in part: CarVolf-API (`apps/api-carvolf`) left the monorepo for its own repository (ADR 0002, completed 21 Dec 2026)
 
 ## Context (audit, 2026-12-01)
 
