@@ -5,7 +5,7 @@ import { Button } from "@bms-carvolf/ui/button";
 /**
  * The top bar: page title (`text-2xl font-semibold`) and an optional short description, each on one line, in a bar across the top
  * of the content surface, with the profile menu pinned to its right by AppShell (the right
- * padding keeps the title clear of it). Page actions sit in a row under the bar, right-aligned,
+ * padding keeps the title clear of it, and grows when the shell also shows the search button). Page actions sit in a row under the bar, right-aligned,
  * primary action last. Must be the first thing a page renders: the bar's negative margins
  * cancel the content padding so it runs edge to edge.
  */
@@ -27,7 +27,7 @@ export function PageHeader({
     <>
       <div
         data-page-bar
-        className="-mx-5 -mt-5 mb-4 border-b border-border bg-card px-5 py-5 pr-16 md:rounded-t-[20px] md:pr-72 lg:pr-96"
+        className="-mx-5 -mt-5 mb-4 border-b border-border bg-card px-5 py-5 pr-16 md:rounded-t-[20px] md:pr-72 lg:pr-96 md:in-data-search:pr-84 lg:in-data-search:pr-108"
       >
         <div className="flex items-start gap-3">
           {back && (
