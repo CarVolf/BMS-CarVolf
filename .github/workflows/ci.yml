@@ -37,13 +37,6 @@ jobs:
             surface: console
             test_surface: console
             garage_app_url: http://localhost:3001
-          # apps/api-carvolf: every /api/* endpoint, one deployment for both apps (APP_SURFACE=api).
-          # Its tests run as "all"; tests/integration/single-deployment.test.ts covers api mode.
-          - app: api-carvolf
-            package: api-carvolf
-            surface: api
-            test_surface: all
-            garage_app_url: ""
     services:
       postgres:
         image: postgres:17
@@ -64,7 +57,7 @@ jobs:
       BETTER_AUTH_URL: http://localhost:3000
       GARAGE_APP_URL: ${{ matrix.garage_app_url }}
       APP_SURFACE: ${{ matrix.test_surface }}
-      # The garage build forwards /api/* to the API app and refuses to build without its origin.
+      # The garage build forwards /api/* to CarVolf-API (repository CarVolf/API-CarVolf) and refuses to build without its origin.
       API_ORIGIN: http://localhost:6003
       NEXT_TELEMETRY_DISABLED: "1"
     defaults:
@@ -83,8 +76,6 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm check:design
-        # apps/api-carvolf has no UI, so no design rules.
-        if: matrix.app != 'api-carvolf'
       - name: Migrate test database
         run: pnpm exec drizzle-kit migrate
       - run: pnpm test

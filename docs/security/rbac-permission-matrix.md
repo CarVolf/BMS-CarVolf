@@ -521,7 +521,7 @@ Tests: `tests/unit/mobile-api-vehicles.test.ts`.
 
 ### CarVolf-API: one deployment for both apps (not released; 10 Dec 2026)
 
-Every `/api/*` endpoint moved to `apps/api-carvolf`, which serves the garage and the console from one
+(Since 21 Dec 2026 `apps/api-carvolf` lives in its own repository, CarVolf/API-CarVolf, ADR 0002; the paths below are in that repository.) Every `/api/*` endpoint moved to `apps/api-carvolf`, which serves the garage and the console from one
 deployment (`APP_SURFACE=api`). G1 and G3 hold per request instead of per host:
 
 | | How |

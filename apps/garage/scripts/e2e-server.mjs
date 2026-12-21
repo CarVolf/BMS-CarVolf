@@ -6,8 +6,10 @@
  *      on every run;
  *   2. migrations (drizzle-kit), the seed with demo logins, and E2E fixtures
  *      (scripts/e2e-fixtures.ts: customers and vehicles for the tests);
- *   3. a snapshot of the API app (apps/api-carvolf) in apps/api-carvolf/.data/e2e/app, served by `next dev` on
- *      E2E_API_PORT (default 3101): every /api/* endpoint lives there;
+ *   3. a snapshot of CarVolf-API, which lives in its own repository (CarVolf/API-CarVolf), in that
+ *      checkout's apps/api-carvolf/.data/e2e/app, served by `next dev` on E2E_API_PORT (default 3101):
+ *      every /api/* endpoint lives there. The checkout is API_CARVOLF_DIR (the repository or its
+ *      apps/api-carvolf), else an API-CarVolf folder beside this repository; it needs `pnpm install`;
  *   4. a snapshot of this app in .data/e2e/app, served by `next dev` on E2E_APP_PORT
  *      (default 3100), forwarding /api/* to the API snapshot (API_ORIGIN).
  *
@@ -36,7 +38,18 @@ const LOG = path.join(E2E_DIR, "server.log");
 const PIDS = path.join(E2E_DIR, "pids.json");
 const DB_PORT = Number(process.env.E2E_DB_PORT ?? 5434);
 const APP_PORT = Number(process.env.E2E_APP_PORT ?? 3100);
-const API_ROOT = path.resolve(ROOT, "..", "api-carvolf");
+/**
+ * CarVolf-API's apps/api-carvolf: API_CARVOLF_DIR (the repository or the app folder), else
+ * API-CarVolf beside this repository (…/CarVolf Code/API-CarVolf next to …/BMS-CarVolf).
+ */
+function apiAppDir() {
+  const repoRoot = path.resolve(ROOT, "..", "..");
+  const given = process.env.API_CARVOLF_DIR?.trim();
+  const base = given ? path.resolve(given) : path.resolve(repoRoot, "..", "API-CarVolf");
+  const app = path.join(base, "apps", "api-carvolf");
+  return existsSync(app) ? app : base;
+}
+const API_ROOT = apiAppDir();
 const API_APP_DIR = path.join(API_ROOT, ".data", "e2e", "app");
 const API_PORT = Number(process.env.E2E_API_PORT ?? 3101);
 const API_LOG = path.join(E2E_DIR, "api-server.log");
@@ -114,7 +127,7 @@ async function stop(code = 0) {
 process.on("SIGTERM", () => stop(0));
 process.on("SIGINT", () => stop(0));
 
-/** Copy an app's sources the dev server needs (this app or apps/api-carvolf). Keeps .next (the compile cache) between runs. */
+/** Copy an app's sources the dev server needs (this app or CarVolf-API's apps/api-carvolf). Keeps .next (the compile cache) between runs. */
 function snapshotApp(root = ROOT, dir = APP_DIR) {
   mkdirSync(dir, { recursive: true });
   for (const entry of ["src", "public"]) {
@@ -164,7 +177,13 @@ async function main() {
   await run(path.join(BIN, "tsx"), ["--conditions=react-server", "scripts/seed.ts"]);
   await run(path.join(BIN, "tsx"), ["--conditions=react-server", "scripts/e2e-fixtures.ts"]);
 
-  // The API snapshot sits under apps/api-carvolf so it resolves apps/api-carvolf's node_modules.
+  // The API snapshot sits under the API checkout's apps/api-carvolf so it resolves that checkout's node_modules.
+  if (!existsSync(path.join(API_ROOT, "package.json"))) {
+    throw new Error(`CarVolf-API not found at ${API_ROOT}. Clone CarVolf/API-CarVolf beside this repository, or set API_CARVOLF_DIR to its folder.`);
+  }
+  if (!existsSync(path.join(API_ROOT, "node_modules", "next"))) {
+    throw new Error(`CarVolf-API at ${API_ROOT} has no node_modules. Run \`pnpm install\` in that repository first.`);
+  }
   snapshotApp(API_ROOT, API_APP_DIR);
   log(`starting the API's next dev on :${API_PORT} (log: .data/e2e/api-server.log)`);
   const api = startNext("API", API_APP_DIR, API_PORT, API_LOG);

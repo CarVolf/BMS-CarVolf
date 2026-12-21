@@ -12,7 +12,6 @@ One repository holds two independently deployed Next.js apps and the packages th
 |---|---|---|---|
 | `apps/garage` | `garage-carvolf` | CVBMS Garage, the garage ERP. Its deploy applies database migrations. | garage.carvolf.com |
 | `apps/volfconsole` | `volfconsole-carvolf` | CVBMS VolfConsole, the platform console for CarVolf staff | volfconsole.carvolf.com (see [Deployment](#deployment)) |
-| `apps/api-carvolf` | `api-carvolf` | CarVolf-API: every `/api/*` endpoint (mobile `/api/v1`, console `/api/console/v1`, auth, notifications, backups, crons, health). Route handlers only, over `packages/core`. One deployment for both apps (`APP_SURFACE=api`); the web apps forward `/api/*` to it (`API_ORIGIN`) under `/garage` or `/console`. Vercel project `api-carvolf`; see `docs/deployment/api-carvolf-on-vercel.md` | api.carvolf.com (planned) |
 | `packages/core` | `@bms-carvolf/core` | Server code moved out of `apps/garage` so a separate API app can share it: features (actions, queries, schemas, services), auth, db, API helpers, env, lib, config. Same layout as the app's `src`; import `@bms-carvolf/core/<path>` | n/a |
 | `packages/database` | `@bms-carvolf/database` | Schema, migrations, tenant scoping (see its README) | n/a |
 | `packages/config` | `@bms-carvolf/config` | Modules, rights, plan defaults, role templates, navigation, platform areas | n/a |
@@ -86,7 +85,15 @@ You need Node 24 (`.nvmrc`) and pnpm through Corepack. Postgres doesn't need to 
    pnpm --filter garage-carvolf db:migrate && pnpm --filter garage-carvolf db:seed
    ```
 
-6. Run the apps, each in its own terminal:
+6. Run CarVolf-API, which every `/api/*` request (sign-in included) goes to. It lives in its own repository, [CarVolf/API-CarVolf](https://github.com/CarVolf/API-CarVolf); keep a checkout beside this one (`…/API-CarVolf` next to `…/BMS-CarVolf`) and start it there:
+
+   ```bash
+   pnpm install && pnpm dev
+   ```
+
+   It serves http://localhost:6003, where both apps forward `/api/*` locally.
+
+7. Run the apps, each in its own terminal:
 
    ```bash
    pnpm dev:garage
