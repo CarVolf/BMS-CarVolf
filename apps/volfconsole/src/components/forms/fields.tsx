@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import { Controller, type Control, type FieldPath, type FieldValues } from "react-hook-form";
 import { format, isValid, parseISO } from "date-fns";
@@ -104,6 +104,7 @@ export function ComboboxInput({
   onCreate,
   createLabel = addLabel,
   autoOpen,
+  footer,
   ...a11y
 }: A11y & {
   value: string | undefined | null;
@@ -119,6 +120,8 @@ export function ComboboxInput({
   createLabel?: (text: string) => string;
   /** Grouped lists only (they use CatalogPicker): open with the cursor in the search box on mount. */
   autoOpen?: boolean;
+  /** Grouped lists only: shown under the list, e.g. the part pickers' Show All Parts switch. */
+  footer?: ReactNode | ((query: string) => ReactNode);
 }) {
   const grouped = options.some((o) => o.group || o.sub);
   const groups = useMemo(() => {
@@ -155,6 +158,7 @@ export function ComboboxInput({
         emptyText={emptyText}
         className={className}
         autoOpen={autoOpen}
+        footer={footer}
       />
     );
   }

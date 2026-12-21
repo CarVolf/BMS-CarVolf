@@ -14,6 +14,8 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { fieldErrorsFrom } from "@bms-carvolf/core/lib/action";
 import { formatDuration, formatPricePaise } from "@bms-carvolf/utils/format";
 import { shortfallMilli, stockLabel, type StockOption } from "@bms-carvolf/core/features/inventory/parts/stock-helpers";
+import type { CarFit, PartFitment } from "@bms-carvolf/core/features/job-sheets/fitment";
+import { partSub, usePartFit } from "@/features/inventory/parts/part-fit";
 import { formatQty, fromMilli, toMilli } from "@bms-carvolf/core/lib/quantity";
 import { addLine } from "@bms-carvolf/core/features/job-sheets/actions";
 import { addLineSchema, GST_RATES, paiseToInput } from "@bms-carvolf/core/features/job-sheets/schemas";
@@ -32,7 +34,7 @@ export type CatalogueService = {
   parts: ServicePartOption[];
   missingParts: { typeName: string; quantity: string }[];
 };
-export type CataloguePart = { id: string; partNumber: string; name: string; category: string | null; brand: string | null; unit: string; sellingPrice: number; taxRate: number } & StockOption;
+export type CataloguePart = { id: string; partNumber: string; name: string; category: string | null; brand: string | null; unit: string; sellingPrice: number; taxRate: number; fits: string } & StockOption & PartFitment;
 
 type Mode = "service" | "part" | "labour";
 const TITLES: Record<Mode, string> = { service: "Add Service", part: "Add Part", labour: "Add Labour" };
@@ -55,7 +57,7 @@ const safeMilli = (v: string) => {
 export const SECTION_BUTTON = "w-32 shrink-0 justify-center";
 
 /** Add Service / Add Part / Add Labour, in the header of each job card section. */
-export function AddLineButton({ kind, woId, services, parts }: { kind: Mode; woId: string; services: CatalogueService[]; parts: CataloguePart[] }) {
+export function AddLineButton({ kind, woId, services, parts, car }: { kind: Mode; woId: string; services: CatalogueService[]; parts: CataloguePart[]; car: CarFit | null }) {
   const [open, setOpen] = useState(false);
   const Icon = kind === "service" ? Wrench : kind === "part" ? Package : Hammer;
   return (
@@ -66,14 +68,14 @@ export function AddLineButton({ kind, woId, services, parts }: { kind: Mode; woI
       </Button>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent className="gap-0 p-6">
-          <AddLineForm mode={kind} woId={woId} services={services} parts={parts} onDone={() => setOpen(false)} />
+          <AddLineForm mode={kind} woId={woId} services={services} parts={parts} car={car} onDone={() => setOpen(false)} />
         </SheetContent>
       </Sheet>
     </>
   );
 }
 
-function AddLineForm({ mode, woId, services, parts, onDone }: { mode: Mode; woId: string; services: CatalogueService[]; parts: CataloguePart[]; onDone: () => void }) {
+function AddLineForm({ mode, woId, services, parts, car, onDone }: { mode: Mode; woId: string; services: CatalogueService[]; parts: CataloguePart[]; car: CarFit | null; onDone: () => void }) {
   const { pending, run } = useSheetAction();
   const [itemId, setItemId] = useState("");
   const [description, setDescription] = useState("");
@@ -90,20 +92,17 @@ function AddLineForm({ mode, woId, services, parts, onDone }: { mode: Mode; woId
     () => services.map((s) => ({ value: s.id, label: s.name, group: s.category || "Other Services", sub: [formatPricePaise(s.price), s.minutes ? formatDuration(s.minutes) : null].filter(Boolean).join(" · ") })),
     [services],
   );
-  // Same picker as Create Job Card: search inventory, or type a name to add an outside part.
+  // Search the parts that fit the job's car (Show All Parts for the rest), or type a name to add an outside part.
+  const fit = usePartFit(parts, car);
   const partGroups = useMemo(() => {
     const map = new Map<string, CatalogGroup>();
-    for (const p of parts) {
+    for (const p of fit.shown) {
       const k = p.category || "Other Parts";
       if (!map.has(k)) map.set(k, { label: k, items: [] });
-      map.get(k)!.items.push({
-        value: p.id,
-        label: p.name,
-        sub: [p.partNumber, p.brand, formatPricePaise(p.sellingPrice), stockLabel(p, (q) => formatQty(q, p.unit))].filter(Boolean).join(" · "),
-      });
+      map.get(k)!.items.push({ value: p.id, label: p.name, sub: partSub(p) });
     }
     return [...map.values()];
-  }, [parts]);
+  }, [fit.shown]);
   const selectedPart = mode === "part" ? parts.find((p) => p.id === itemId) : undefined;
   const wanted = safeMilli(quantity);
   const shortBy = selectedPart ? shortfallMilli(selectedPart, wanted) : 0;
@@ -184,8 +183,9 @@ function AddLineForm({ mode, woId, services, parts, onDone }: { mode: Mode; woId
                     setItemId("");
                     setDescription(text.charAt(0).toUpperCase() + text.slice(1));
                   }}
+                  footer={fit.footer}
                   placeholder="Select or type a part"
-                  searchPlaceholder="Search part no., name or brand"
+                  searchPlaceholder="Search part no., name, brand or car"
                 />
               )}
             </FormField>

@@ -13,7 +13,7 @@ import { ChargeDescription } from "./charge-description";
 import { CatalogPicker, type CatalogGroup } from "@/components/forms/catalog-picker";
 import { formatRateBp, TAX_RATE_OPTIONS } from "@bms-carvolf/core/features/settings/settings-schemas";
 import { formatDuration, formatINR, formatPricePaise } from "@bms-carvolf/utils/format";
-import { stockLabel } from "@bms-carvolf/core/features/inventory/parts/stock-helpers";
+import { partSub, usePartFit } from "@/features/inventory/parts/part-fit";
 import { formatQty, fromMilli, toMilli, unitName } from "@bms-carvolf/core/lib/quantity";
 import {
   CHARGE_KIND_LABELS,
@@ -192,18 +192,18 @@ export function LineCards({
       ),
     [options.services, keepServices],
   );
+  // Parts that fit the job's car (and universal ones), with Show All Parts under the list.
+  const onDoc = [...new Set([...keep.parts, ...chosenParts].filter((id): id is string => Boolean(id)))];
+  const listable = useMemo(() => options.parts.filter((p) => p.isActive || keepParts.split(",").includes(p.id)), [options.parts, keepParts]);
+  const fit = usePartFit(listable, options.car, onDoc);
   const partGroups = useMemo(
     () =>
       groupBy(
-        options.parts.filter((p) => p.isActive || keepParts.split(",").includes(p.id)),
+        fit.shown,
         (p) => p.category || "Other Parts",
-        (p) => ({
-          value: p.id,
-          label: p.name,
-          sub: [p.partNumber, p.brand, formatPricePaise(p.sellingPrice), stockLabel(p, (q) => formatQty(q, p.unit))].filter(Boolean).join(" · "),
-        }),
+        (p) => ({ value: p.id, label: p.name, sub: partSub(p) }),
       ),
-    [options.parts, keepParts],
+    [fit.shown],
   );
 
   return (
@@ -350,8 +350,9 @@ export function LineCards({
                             setValue(`parts.${i}.description`, text, { shouldValidate: formState.isSubmitted });
                           }}
                           groups={disableChosen(partGroups, chosenParts, field.value)}
+                          footer={fit.footer}
                           placeholder="Select or type a part"
-                          searchPlaceholder="Search part no., name or brand"
+                          searchPlaceholder="Search part no., name, brand or car"
                         />
                       );
                     }}

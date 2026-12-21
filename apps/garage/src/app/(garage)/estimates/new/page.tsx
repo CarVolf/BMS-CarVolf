@@ -49,7 +49,7 @@ export default async function NewEstimatePage({ searchParams }: Props) {
     );
   }
 
-  const [options, gstin, settings] = await Promise.all([estimateFormOptions(job.branchId), issuerGstin(job.branchId), getDocumentSettings(ctx.garage.id)]);
+  const [options, gstin, settings] = await Promise.all([estimateFormOptions(job.branchId, job.vehicle.id), issuerGstin(job.branchId), getDocumentSettings(ctx.garage.id)]);
 
   return (
     <>
