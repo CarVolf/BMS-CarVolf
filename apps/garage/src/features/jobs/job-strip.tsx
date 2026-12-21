@@ -6,14 +6,21 @@ import type { JobSummary } from "@bms-carvolf/core/features/jobs/queries";
 import { NEW_TAB } from "@bms-carvolf/core/lib/new-tab";
 import { formatMobile } from "@bms-carvolf/core/lib/validation";
 import { CallButton } from "@/components/carvolf/call-button";
+import { BROUGHT_BY_LABELS, type BroughtByRelation } from "@bms-carvolf/core/features/job-sheets/create-schema";
+
+const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 
 /**
  * One-line visit header shared by inspection, estimate and job card pages:
  * Job ID · vehicle · customer · odometer · fuel · stage. With `call`, it also shows the customer's
- * mobile and a Call button (job card, a tablet screen).
+ * mobile and a Call button (job card, a tablet screen), and the same for whoever brought the car
+ * when that is someone else with another number. With two buttons each names its person.
  */
 export function JobStrip({ job, showStage = true, call = false }: { job: JobSummary; showStage?: boolean; call?: boolean }) {
   const tag = jobStage[job.stage];
+  const bb = job.broughtBy;
+  const visitor = call && bb?.phone && bb.phone !== job.customer.phone ? { name: bb.name, phone: bb.phone, relation: bb.relation } : null;
+  const both = visitor != null && !!job.customer.phone;
   const items: [string, React.ReactNode][] = [
     ["Job ID", <span key="j" className="font-mono">{job.jobNumber}</span>],
     [
@@ -29,6 +36,18 @@ export function JobStrip({ job, showStage = true, call = false }: { job: JobSumm
       </Link>,
     ],
     ...(call && job.customer.phone ? ([["Mobile", <span key="m" className="tabular-nums">{formatMobile(job.customer.phone)}</span>]] as [string, React.ReactNode][]) : []),
+    ...(visitor
+      ? ([
+          [
+            "Brought By",
+            <span key="b">
+              {visitor.name}
+              {visitor.relation ? ` (${BROUGHT_BY_LABELS[visitor.relation as BroughtByRelation] ?? visitor.relation})` : ""} ·{" "}
+              <span className="tabular-nums">{formatMobile(visitor.phone)}</span>
+            </span>,
+          ],
+        ] as [string, React.ReactNode][])
+      : []),
     ["Odometer", job.odometerIn != null ? formatKm(job.odometerIn) : "—"],
   ];
   return (
@@ -41,7 +60,12 @@ export function JobStrip({ job, showStage = true, call = false }: { job: JobSumm
           </div>
         ))}
       </dl>
-      {call && <CallButton phone={job.customer.phone} name={job.customer.name} size="lg" />}
+      {call && (
+        <div className="flex flex-wrap gap-2">
+          <CallButton phone={job.customer.phone} name={job.customer.name} label={both ? `Call ${firstName(job.customer.name)}` : "Call"} size="lg" />
+          {visitor && <CallButton phone={visitor.phone} name={visitor.name} label={both ? `Call ${firstName(visitor.name)}` : "Call"} size="lg" />}
+        </div>
+      )}
       {showStage && <StatusBadge tone={tag.color}>{tag.label}</StatusBadge>}
     </div>
   );
