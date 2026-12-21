@@ -43,6 +43,8 @@ Garage staff are the main audience, so the garage app uses root-level routes. Th
 
 Header: page title area, branch switcher (when the user has more than one branch), global search (Job ID, registration, phone, invoice no.), notifications bell, profile menu (My Account, Sign Out).
 
+**Global search** (since 21 Dec 2026; `GlobalSearch`, query in `packages/core/src/features/search`): a search button beside the profile (in the dark bar on phones) and Cmd/Ctrl+K open one box. Codes are compared on letters and digits only, so `mh 12 ab`, `CVG001 0142` and `0418` all match. It finds vehicles by registration, jobs by Job ID, invoices by number (drafts have none), and, when the query has no letters and at least 4 digits, customers by mobile plus the vehicles they own. Every query filters by `garageId`; a group shows only with the view right on the page it opens (Vehicles, Customers, Invoices; a job opens on its stage's page: Check-In, Job Card, QC, Ready to Deliver or Completed Jobs, falling back to the job card, and is left out when none is open). Up to 5 results a group; picking one opens the record in the same tab.
+
 ### Platform console sidebar (`/admin`)
 
 Garages (Registered, Pending Approvals) · Plans (Catalogue, Plan Access) · Garage Features · Master Data (Vehicles, Services, Locations, Parts) · Admin Users · Branding.

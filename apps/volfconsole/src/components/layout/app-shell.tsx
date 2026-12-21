@@ -28,6 +28,11 @@ type Props = {
   switcher?: React.ReactNode;
   /** Beside the logo (sidebar) and in the phone top bar, e.g. the notifications bell. */
   notifications?: React.ReactNode;
+  /**
+   * The header search trigger, drawn for the phone's dark bar ("sidebar") or the top bar beside
+   * the profile ("surface"); only one is mounted at a time, so its shortcut and dialog exist once.
+   */
+  search?: (tone: "surface" | "sidebar") => React.ReactNode;
   /** A strip above the content surface, e.g. the CarVolf support-mode notice with Exit. */
   banner?: React.ReactNode;
   children: React.ReactNode;
@@ -60,7 +65,7 @@ function SidebarContent({ context, groups, switcher, notifications }: Pick<Props
  * The top bar is each page's PageHeader (title and description, so they render with the page);
  * the profile menu is pinned to its right edge here, at every width.
  */
-export function AppShell({ context, contextMenu, groups, user, switcher, notifications, banner, children }: Props) {
+export function AppShell({ context, contextMenu, groups, user, switcher, notifications, search, banner, children }: Props) {
   return (
     <div className="flex min-h-screen flex-1 bg-sidebar">
       {/* First stop for keyboard users: past the sidebar's links straight to the page. */}
@@ -79,12 +84,16 @@ export function AppShell({ context, contextMenu, groups, user, switcher, notific
             <SidebarContent context={context} groups={groups} switcher={switcher} />
           </MobileNav>
           <BrandLogo variant="light" eager className="w-28" />
-          {notifications ? <ShowAt media="(max-width: 767.98px)">{notifications}</ShowAt> : <span className="size-8" aria-hidden />}
+          <div className="flex items-center gap-1">
+            {search && <ShowAt media="(max-width: 767.98px)">{search("sidebar")}</ShowAt>}
+            {notifications ? <ShowAt media="(max-width: 767.98px)">{notifications}</ShowAt> : <span className="size-8" aria-hidden />}
+          </div>
         </header>
         {banner && <div className="md:mt-2 md:mr-2">{banner}</div>}
-        <main id="main-content" tabIndex={-1} className="flex flex-1 flex-col bg-background outline-none md:my-2 md:mr-2 md:rounded-[20px]">
+        <main id="main-content" tabIndex={-1} data-search={search ? "" : undefined} className="flex flex-1 flex-col bg-background outline-none md:my-2 md:mr-2 md:rounded-[20px]">
           <div className="relative flex flex-1 flex-col p-5">
             <div data-profile className="absolute top-3 right-3 z-10 flex items-center gap-3 md:right-4">
+              {search && <ShowAt media="(min-width: 768px)">{search("surface")}</ShowAt>}
               <div className="hidden max-w-52 lg:block">
                 {contextMenu ?? (
                   <p className="flex h-10 items-center gap-2 px-1.5 text-sm font-medium text-foreground">
