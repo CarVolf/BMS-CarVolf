@@ -1,4 +1,5 @@
 import "server-only";
+import { fitOf, partFitIndex } from "../parts/fit-queries";
 import { getInventorySettings } from "../../settings/settings-store";
 import { and, asc, count, desc, eq, exists, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { db } from "../../../server/db";
@@ -125,7 +126,7 @@ export async function purchaseOrderFormOptions() {
   const ctx = await requireModule("inventory");
   const g = ctx.garage.id;
   const branchIds = ctx.branches.map((b) => b.id);
-  const [suppliers, parts, levels, inventory] = await Promise.all([
+  const [suppliers, parts, levels, inventory, fits] = await Promise.all([
     db
       .select({ id: supplier.id, name: supplier.name, paymentTermsDays: supplier.paymentTermsDays, isDefault: supplier.isDefault, isActive: supplier.isActive })
       .from(supplier)
@@ -144,6 +145,7 @@ export async function purchaseOrderFormOptions() {
         reorderLevel: part.reorderLevel,
         maxLevel: part.maxLevel,
         isAvailable: part.isAvailable,
+        isUniversal: part.isUniversal,
       })
       .from(part)
       .where(and(eq(part.garageId, g), isNull(part.deletedAt), eq(part.isActive, true)))
@@ -159,6 +161,7 @@ export async function purchaseOrderFormOptions() {
           .where(and(eq(stockLevel.garageId, g), inArray(stockLevel.branchId, branchIds)))
       : Promise.resolve([] as { partId: string; branchId: string; available: string }[]),
     getInventorySettings(g),
+    partFitIndex(g),
   ]);
   // Garages that don't count stock: no per-branch quantities, and no reorder maths from them.
   const trackQuantity = inventory.trackQuantity;
@@ -168,7 +171,8 @@ export async function purchaseOrderFormOptions() {
     suppliers,
     branches: ctx.branches.map((b) => ({ id: b.id, name: b.name })),
     defaultBranchId: ctx.branch.id,
-    parts: parts.map((p) => ({ ...p, available: available[p.id] ?? {} })),
+    // fits: the cars each part fits, shown in the part pickers ("Maruti Suzuki Swift, Dzire").
+    parts: parts.map(({ isUniversal, ...p }) => ({ ...p, available: available[p.id] ?? {}, fits: fitOf(fits, { id: p.id, isUniversal }).fits })),
     trackQuantity,
   };
 }

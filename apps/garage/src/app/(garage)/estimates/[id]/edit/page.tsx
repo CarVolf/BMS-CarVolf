@@ -25,7 +25,7 @@ export default async function EditEstimatePage({ params }: Props) {
   // Older versions and closed visits are read-only.
   if (!e.isCurrent || CLOSED_STAGES.includes(job.stage)) redirect(`/estimates/${e.id}`);
 
-  const [options, gstin, settings] = await Promise.all([estimateFormOptions(job.branchId), issuerGstin(job.branchId), getDocumentSettings(ctx.garage.id)]);
+  const [options, gstin, settings] = await Promise.all([estimateFormOptions(job.branchId, job.vehicle.id), issuerGstin(job.branchId), getDocumentSettings(ctx.garage.id)]);
   const label = estimateLabel(e.number, e.version);
   const revising = editCreatesVersion(e.status);
   const next = estimateLabel(e.number, e.version + 1);

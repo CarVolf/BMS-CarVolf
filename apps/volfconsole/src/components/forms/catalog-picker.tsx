@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, Plus } from "lucide-react";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@bms-carvolf/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@bms-carvolf/ui/popover";
@@ -27,6 +27,7 @@ export function CatalogPicker({
   className,
   onBlur,
   autoOpen = false,
+  footer,
   ...a11y
 }: {
   /** Selected item value; "" for none. */
@@ -46,6 +47,8 @@ export function CatalogPicker({
    * with Add Part / Add Service, so the next tap types the name (on a phone, the keyboard opens).
    */
   autoOpen?: boolean;
+  /** Under the list, inside the popover: e.g. the part pickers' Show All Parts switch. Given the search text when a function. */
+  footer?: ReactNode | ((query: string) => ReactNode);
   id?: string;
   "aria-label"?: string;
   "aria-invalid"?: true;
@@ -148,6 +151,7 @@ export function CatalogPicker({
               </CommandGroup>
             )}
           </CommandList>
+          {footer && <div className="border-t border-border">{typeof footer === "function" ? footer(text) : footer}</div>}
         </Command>
       </PopoverContent>
     </Popover>

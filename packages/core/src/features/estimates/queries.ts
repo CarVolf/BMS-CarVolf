@@ -2,12 +2,14 @@ import "server-only";
 import { getInventorySettings } from "../settings/settings-store";
 import { stockOption } from "../inventory/parts/stock-helpers";
 import { resolveServiceParts } from "../service-parts/resolve";
+import { fitOf, partFitIndex, vehicleFit } from "../inventory/parts/fit-queries";
+import type { CarFit } from "../job-sheets/fitment";
 import { letterhead } from "../../server/documents/letterhead";
 import { and, asc, count, desc, eq, ilike, inArray, isNull, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { byLastActivity } from "../jobs/last-activity";
 import { db } from "../../server/db";
 import { cachedServiceCatalogue } from "../../server/reference-cache";
-import { activityLog, branch, customer, estimate, estimateLine, garage, job, part, partCompatibility, staff, stockLevel, vehicle, workOrder } from "@bms-carvolf/database/schema";
+import { activityLog, branch, customer, estimate, estimateLine, garage, job, part, staff, stockLevel, vehicle, workOrder } from "@bms-carvolf/database/schema";
 import { requireModule, type GarageContext } from "../../server/auth/session";
 import { offsetOf, type ListParams } from "../../lib/list-params";
 import { CLOSED_STAGES } from "../jobs/service";
@@ -234,12 +236,16 @@ export async function issuerGstin(branchId: string) {
   return row?.branchGstin ?? row?.garageGstin ?? null;
 }
 
-export type EstimateFormOptions = Awaited<ReturnType<typeof lineCatalogue>>;
+export type EstimateFormOptions = Awaited<ReturnType<typeof lineCatalogue>> & { car: CarFit };
 
-/** Service catalogue (garage-wide and this branch's) and active parts with live available stock at the job's branch. */
-export async function estimateFormOptions(branchId: string) {
+/**
+ * Service catalogue (garage-wide and this branch's), active parts with live available stock at the
+ * job's branch, and where the job's vehicle sits in the Vehicle Master for the parts filter.
+ */
+export async function estimateFormOptions(branchId: string, vehicleId?: string | null): Promise<EstimateFormOptions> {
   const ctx = await requireModule("estimates");
-  return lineCatalogue(ctx.garage.id, branchId);
+  const [catalogue, car] = await Promise.all([lineCatalogue(ctx.garage.id, branchId), vehicleFit(ctx.garage.id, vehicleId)]);
+  return { ...catalogue, car };
 }
 
 /**
@@ -258,18 +264,12 @@ export async function lineCatalogue(g: string, branchId: string) {
       .select({ partId: stockLevel.partId, available: sql<string>`(${stockLevel.onHand} - ${stockLevel.reserved})::text` })
       .from(stockLevel)
       .where(and(eq(stockLevel.garageId, g), eq(stockLevel.branchId, branchId))),
-    // The models each part fits, for the Create Job Card picker.
-    db
-      .select({ partId: partCompatibility.partId, modelId: partCompatibility.vehicleModelId })
-      .from(partCompatibility)
-      .innerJoin(part, eq(part.id, partCompatibility.partId))
-      .where(and(eq(part.garageId, g), isNull(part.deletedAt))),
+    // The cars each part fits, for the pickers' filter and detail line.
+    partFitIndex(g),
     getInventorySettings(g),
   ]);
   const track = inventory.trackQuantity;
   const available = new Map(levels.map((l) => [l.partId, l.available]));
-  const modelsOf = new Map<string, string[]>();
-  for (const f of fits) modelsOf.set(f.partId, [...(modelsOf.get(f.partId) ?? []), f.modelId]);
   // The parts each service brings onto a job card (garage's own, else a suggested in-stock one).
   const serviceParts = await resolveServiceParts(db, g, branchId, services.filter((s) => s.isActive).map((s) => s.id));
   return {
@@ -285,7 +285,7 @@ export async function lineCatalogue(g: string, branchId: string) {
       parts: serviceParts.get(s.id)?.parts ?? [],
       missingParts: serviceParts.get(s.id)?.missing ?? [],
     })),
-    parts: parts.map(({ isAvailable, ...p }) => ({ ...p, ...stockOption(available.get(p.id), isAvailable, track), modelIds: modelsOf.get(p.id) ?? [] })),
+    parts: parts.map(({ isAvailable, ...p }) => ({ ...p, ...stockOption(available.get(p.id), isAvailable, track), ...fitOf(fits, p) })),
   };
 }
 

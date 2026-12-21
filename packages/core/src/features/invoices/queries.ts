@@ -1,4 +1,6 @@
 import "server-only";
+import { fitOf, partFitIndex, vehicleFit, vehicleFits } from "../inventory/parts/fit-queries";
+import type { CarFit } from "../job-sheets/fitment";
 import { getInventorySettings } from "../settings/settings-store";
 import { stockOption } from "../inventory/parts/stock-helpers";
 import { letterhead } from "../../server/documents/letterhead";
@@ -394,14 +396,18 @@ export async function invoicePrintContext(branchId: string) {
 
 export type InvoiceFormOptions = Awaited<ReturnType<typeof invoiceFormOptions>>;
 
-/** Service catalogue, parts with available stock at the branch, states, and the seller's state. */
-export async function invoiceFormOptions(branchId: string) {
+/**
+ * Service catalogue, parts with available stock at the branch and the cars each fits, states, and
+ * the seller's state. `car` places a job invoice's vehicle for the parts filter; a counter sale
+ * takes it from the chosen vehicle (BillingCustomer).
+ */
+export async function invoiceFormOptions(branchId: string, vehicleId?: string | null) {
   const ctx = await requireModule("invoices");
   const g = ctx.garage.id;
-  const [services, parts, levels, states, [seller], inventory] = await Promise.all([
+  const [services, parts, levels, states, [seller], inventory, fits, car] = await Promise.all([
     cachedServiceCatalogue(g, branchId),
     db
-      .select({ id: part.id, partNumber: part.partNumber, name: part.name, category: part.category, brand: part.brand, unit: part.unit, hsnCode: part.hsnCode, taxRate: part.taxRate, sellingPrice: part.sellingPrice, isActive: part.isActive, isAvailable: part.isAvailable })
+      .select({ id: part.id, partNumber: part.partNumber, name: part.name, category: part.category, brand: part.brand, unit: part.unit, hsnCode: part.hsnCode, taxRate: part.taxRate, sellingPrice: part.sellingPrice, isActive: part.isActive, isAvailable: part.isAvailable, isUniversal: part.isUniversal })
       .from(part)
       .where(and(eq(part.garageId, g), isNull(part.deletedAt)))
       .orderBy(asc(part.name)),
@@ -416,6 +422,8 @@ export async function invoiceFormOptions(branchId: string) {
       .innerJoin(garage, eq(garage.id, branch.garageId))
       .where(and(eq(branch.id, branchId), eq(branch.garageId, g))),
     getInventorySettings(g),
+    partFitIndex(g),
+    vehicleFit(g, vehicleId),
   ]);
   const track = inventory.trackQuantity;
   const available = new Map(levels.map((l) => [l.partId, l.available]));
@@ -432,7 +440,8 @@ export async function invoiceFormOptions(branchId: string) {
       // Catalogue prices can include GST; the invoice always works in pre-tax prices.
       unitPrice: s.priceIncludesTax ? Math.round((s.price * 10_000) / (10_000 + s.taxRate)) : s.price,
     })),
-    parts: parts.map(({ isAvailable, ...p }) => ({ ...p, ...stockOption(available.get(p.id), isAvailable, track) })),
+    parts: parts.map(({ isAvailable, ...p }) => ({ ...p, ...stockOption(available.get(p.id), isAvailable, track), ...fitOf(fits, p) })),
+    car,
     states,
     sellerStateId,
     sellerGstin,
@@ -446,7 +455,8 @@ export type BillingCustomer = {
   phone: string;
   gstin: string | null;
   stateId: string | null;
-  vehicles: { id: string; label: string }[];
+  /** `car`: where the vehicle sits in the Vehicle Master, for the parts filter. */
+  vehicles: { id: string; label: string; car: CarFit }[];
 };
 
 /** A customer with their vehicles, for the counter-sale builder. Caller has passed an invoices guard. */
@@ -462,5 +472,6 @@ export async function billingCustomer(garageId: string, customerId: string): Pro
     .from(vehicle)
     .where(and(eq(vehicle.garageId, garageId), eq(vehicle.customerId, c.id), isNull(vehicle.deletedAt)))
     .orderBy(asc(vehicle.registrationNo));
-  return { ...c, vehicles: vehicles.map((v) => ({ id: v.id, label: `${v.registrationNo} · ${v.make} ${v.model}` })) };
+  const cars = await vehicleFits(garageId, vehicles.map((v) => v.id));
+  return { ...c, vehicles: vehicles.map((v) => ({ id: v.id, label: `${v.registrationNo} · ${v.make} ${v.model}`, car: cars.get(v.id) ?? { modelId: null, makeId: null } })) };
 }

@@ -23,7 +23,7 @@ import { cn } from "@bms-carvolf/ui/utils";
  * activity log behave exactly the same.
  */
 
-export type StockInPart = { id: string; name: string; partNumber: string; unit: string; purchasePrice: number | null };
+export type StockInPart = { id: string; name: string; partNumber: string; fits: string; unit: string; purchasePrice: number | null };
 type Mode = "po" | "manual";
 
 const rupees = (paise: number | null | undefined) => (paise == null ? "" : String(paise / 100));
@@ -187,7 +187,7 @@ function ManualIn({ parts, byNumber, suppliers, branchName }: { parts: StockInPa
   const [billNo, setBillNo] = useState("");
   const [pick, setPick] = useState("");
   const byId = useMemo(() => new Map(parts.map((p) => [p.id, p])), [parts]);
-  const options = useMemo(() => parts.map((p) => ({ value: p.id, label: p.name, sub: p.partNumber })), [parts]);
+  const options = useMemo(() => parts.map((p) => ({ value: p.id, label: p.name, sub: [p.partNumber, p.fits].filter(Boolean).join(" · ") })), [parts]);
 
   function add(p: StockInPart) {
     setLines((ls) => {

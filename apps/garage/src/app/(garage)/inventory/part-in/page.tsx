@@ -81,6 +81,7 @@ export default async function PartInPage({
                     id: p.id,
                     name: p.name,
                     partNumber: p.partNumber,
+                    fits: p.fits,
                     category: p.category,
                     unit: p.unit,
                     purchasePrice: p.purchasePrice,

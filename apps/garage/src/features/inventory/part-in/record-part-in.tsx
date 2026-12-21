@@ -17,7 +17,8 @@ import { recordPartIn } from "@bms-carvolf/core/features/inventory/part-in/actio
 import { recordPartInSchema, type RecordPartInInput } from "@bms-carvolf/core/features/inventory/part-in/schemas";
 
 export type PartInOptions = {
-  parts: { id: string; name: string; partNumber: string; category: string | null; unit: string; purchasePrice: number | null }[];
+  /** fits: the cars the part fits, "" when none are recorded. */
+  parts: { id: string; name: string; partNumber: string; fits: string; category: string | null; unit: string; purchasePrice: number | null }[];
   suppliers: { id: string; name: string }[];
 };
 
@@ -49,7 +50,7 @@ function RecordPartInSheet({ open, onOpenChange, options, branchName }: { open: 
   const unsaved = useUnsavedChanges(open && formState.isDirty && !pending);
   const close = unsaved.guardOpenChange(onOpenChange);
 
-  const partOptions = useMemo(() => options.parts.map((p) => ({ value: p.id, label: p.name, group: p.category || "Other Parts", sub: p.partNumber })), [options.parts]);
+  const partOptions = useMemo(() => options.parts.map((p) => ({ value: p.id, label: p.name, group: p.category || "Other Parts", sub: [p.partNumber, p.fits].filter(Boolean).join(" · ") })), [options.parts]);
   const supplierOptions = useMemo(() => options.suppliers.map((s) => ({ value: s.id, label: s.name })), [options.suppliers]);
   const byId = useMemo(() => new Map(options.parts.map((p) => [p.id, p])), [options.parts]);
 

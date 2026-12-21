@@ -22,7 +22,7 @@ export default async function EditInvoicePage({ params }: Props) {
   if (inv.status !== "draft") redirect(`/invoices/${inv.id}`);
 
   const [options, settings, customer] = await Promise.all([
-    invoiceFormOptions(inv.branchId),
+    invoiceFormOptions(inv.branchId, inv.jobId ? inv.vehicleId : null),
     getDocumentSettings(ctx.garage.id),
     inv.jobId ? Promise.resolve(null) : billingCustomer(ctx.garage.id, inv.customerId),
   ]);

@@ -1,20 +1,17 @@
 import "server-only";
-import { eq } from "drizzle-orm";
-import { vehicle, vehicleVariant } from "@bms-carvolf/database/schema";
-import { liveInGarage } from "@bms-carvolf/database/scope";
 import { hasFeature } from "@bms-carvolf/authorization/access";
-import { db } from "../../server/db";
 import type { GarageContext } from "../../server/auth/session";
 import { lineCatalogue } from "../estimates/queries";
 import { getInventorySettings } from "../settings/settings-store";
 import { CHARGE_KIND_LABELS, CHARGE_KINDS } from "../estimates/schemas";
-import { fittingCatalogue } from "./fitment";
+import { canFilter, fittingCatalogue, partFits, type CarFit } from "./fitment";
+import { vehicleFit } from "../inventory/parts/fit-queries";
 import { GST_RATES } from "./schemas";
 
 /*
  * GET /api/v1/options/job-card-lines: the line picker's catalogue for the mobile app, built on the
  * web's own lineCatalogue (garage-scoped, live stock at one branch) and the same fitment rule as
- * Create Job Card and the job card's Add Part. Active items only.
+ * the web's part pickers (job-sheets/fitment.ts). Active items only.
  *
  * Units: prices are paise before GST and taxRate is basis points, as everywhere in the API's
  * responses. The line bodies the app sends back use the web forms' format: rupee strings
@@ -24,21 +21,21 @@ import { GST_RATES } from "./schemas";
  * `inStock` only, never a number; `trackQuantity` says which.
  */
 
-/** The vehicle's master model, for fitment; null for a car typed by hand or a vehicle not in this garage. */
-export async function vehicleModelId(garageId: string, vehicleId: string): Promise<string | null> {
-  const [row] = await db
-    .select({ modelId: vehicleVariant.modelId })
-    .from(vehicle)
-    .innerJoin(vehicleVariant, eq(vehicleVariant.id, vehicle.variantId))
-    .where(liveInGarage(vehicle, garageId, eq(vehicle.id, vehicleId)));
-  return row?.modelId ?? null;
+/** Where the vehicle sits in the Vehicle Master, for fitment; unplaced for a vehicle not in this garage. */
+export async function vehicleCar(garageId: string, vehicleId: string): Promise<CarFit> {
+  return vehicleFit(garageId, vehicleId);
 }
 
-export async function lineOptions(ctx: GarageContext, branchId: string, modelId: string | null) {
+/**
+ * `showAll` (?all=1): every part, for a part the data doesn't link to this car yet. Otherwise the
+ * parts that fit the car and universal parts; every part when the car can't be placed.
+ */
+export async function lineOptions(ctx: GarageContext, branchId: string, car: CarFit | null, showAll = false) {
   const catalogue = await lineCatalogue(ctx.garage.id, branchId);
   const fitting = fittingCatalogue(
     { parts: catalogue.parts.filter((p) => p.isActive), services: catalogue.services.filter((s) => s.isActive) },
-    modelId,
+    car,
+    showAll,
   );
   return {
     /** Off: the garage adds work as labour; service lines are refused. */
@@ -53,7 +50,10 @@ export async function lineOptions(ctx: GarageContext, branchId: string, modelId:
       // The parts the service brings onto the job card; send the ones the person keeps as the line's parts.
       parts: s.parts.map((p) => ({ partId: p.partId, name: p.name, partNumber: p.partNumber, unit: p.unit, quantity: p.quantity, unitPrice: p.unitPrice, taxRate: p.taxRate, available: p.available, inStock: p.inStock })),
     })),
-    parts: fitting.parts.map((p) => ({ id: p.id, partNumber: p.partNumber, name: p.name, brand: p.brand, unit: p.unit, unitPrice: p.sellingPrice, taxRate: p.taxRate, available: p.available, inStock: p.inStock })),
+    // fits: the cars the part fits ("Maruti Suzuki Swift, Dzire", "Universal", or "" when none are recorded).
+    parts: fitting.parts.map((p) => ({ id: p.id, partNumber: p.partNumber, name: p.name, brand: p.brand, unit: p.unit, unitPrice: p.sellingPrice, taxRate: p.taxRate, available: p.available, inStock: p.inStock, fits: p.fits, fitsVehicle: partFits(p, car) })),
+    /** true: `parts` is cut to the vehicle's fitting parts; ask again with all=1 for every part. */
+    filteredByVehicle: canFilter(car) && !showAll,
     /** false: the garage doesn't count stock; `available` is "0", show inStock only. */
     trackQuantity: catalogue.parts[0]?.trackQuantity ?? (await getInventorySettings(ctx.garage.id)).trackQuantity,
     chargeKinds: CHARGE_KINDS.map((key) => ({ key, label: CHARGE_KIND_LABELS[key] })),

@@ -22,13 +22,13 @@ import { formatRateBp, TAX_RATE_OPTIONS } from "@bms-carvolf/core/features/setti
 import { paiseToInput } from "@bms-carvolf/core/features/estimates/schemas";
 import { parseRupees } from "@bms-carvolf/core/features/payments/schemas";
 import { formatINR, formatPricePaise } from "@bms-carvolf/utils/format";
-import { stockLabel } from "@bms-carvolf/core/features/inventory/parts/stock-helpers";
 import { formatQty, toMilli, unitName } from "@bms-carvolf/core/lib/quantity";
 import { gstinChecksumValid } from "@bms-carvolf/core/lib/validation";
 import { CustomerPicker } from "./customer-picker";
 import { saveInvoice } from "@bms-carvolf/core/features/invoices/actions";
 import { blankLine, invoiceSchema, LINE_KIND_LABELS, priceInvoice, type InvoiceInput, type InvoiceLineInput } from "@bms-carvolf/core/features/invoices/schemas";
 import type { BillingCustomer, InvoiceFormOptions } from "@bms-carvolf/core/features/invoices/queries";
+import { partSub, usePartFit } from "@/features/inventory/parts/part-fit";
 
 const COLS = "2xl:grid-cols-[minmax(0,1fr)_96px_88px_112px_96px_96px_112px_32px]";
 
@@ -115,14 +115,13 @@ export function InvoiceForm({
         .map((s) => ({ value: s.id, label: s.name, group: s.category || "Other Services", sub: formatPricePaise(s.unitPrice) })),
     [options.services, defaults.lines],
   );
-  const partOptions = useMemo(
-    () =>
-      options.parts
-        .filter((p) => p.isActive || defaults.lines.some((d) => d.partId === p.id))
-        .map((p) => ({ value: p.id, label: p.name, group: p.category || "Other Parts", sub: [p.partNumber, p.brand, formatPricePaise(p.sellingPrice), stockLabel(p, (q) => formatQty(q, p.unit))].filter(Boolean).join(" · ") })),
-    [options.parts, defaults.lines],
-  );
   const chosenParts = new Set((values.lines ?? []).map((l) => l?.partId).filter(Boolean));
+  // Parts that fit the car: the job's, or the counter sale's chosen vehicle (none: every part).
+  const car = job ? options.car : (picked?.vehicles.find((v) => v.id === values.vehicleId)?.car ?? null);
+  const onDoc = [...new Set([...defaults.lines.map((d) => d.partId), ...chosenParts].filter((id): id is string => Boolean(id)))];
+  const listable = useMemo(() => options.parts.filter((p) => p.isActive || defaults.lines.some((d) => d.partId === p.id)), [options.parts, defaults.lines]);
+  const fit = usePartFit(listable, car, onDoc);
+  const partOptions = useMemo(() => fit.shown.map((p) => ({ value: p.id, label: p.name, group: p.category || "Other Parts", sub: partSub(p) })), [fit.shown]);
 
   const preview = (values.lines ?? []).map((l) => ({ quantity: qty(l?.quantity), unitPrice: money(l?.unitPrice), discount: money(l?.discount), taxRate: Number(l?.taxRate) || 0 }));
   const priced = priceInvoice(preview, { withGst, interState });
@@ -289,7 +288,8 @@ export function InvoiceForm({
                                 setValue(`lines.${i}.taxRate`, String(chosen.taxRate));
                               }}
                               options={partOptions.map((o) => ({ ...o, disabled: o.value !== field.value && chosenParts.has(o.value) }))}
-                              placeholder="Search part no. or name"
+                              footer={fit.footer}
+                              placeholder="Search part no., name or car"
                               emptyText="No part matches. Add it in the Parts Catalogue first."
                             />
                           )}
