@@ -19,6 +19,7 @@ import { useUnsavedChanges } from "@/components/forms/use-unsaved-changes";
 import { ComboboxInput, FormCombobox, FormSelect } from "@/components/forms/fields";
 import { createPart, suggestPartNumberFor, updatePart } from "@bms-carvolf/core/features/inventory/parts/actions";
 import type { PartFormOptions } from "@bms-carvolf/core/features/inventory/parts/queries";
+import { partNameWithModels } from "@bms-carvolf/core/features/inventory/parts/part-name";
 import { CUSTOM_BRAND, DEFAULT_MARKUP_PERCENT, PART_TYPE_LABELS, PART_TYPES, PART_UNITS, partSchema, suggestedSellingPrice, TAX_RATES, type PartInput } from "@bms-carvolf/core/features/inventory/parts/schemas";
 
 type Props = {
@@ -118,6 +119,9 @@ export function PartForm({ open, onOpenChange, options, partId, defaults, branch
     [options.models, modelIds],
   );
 
+  const knownLabels = useMemo(() => new Set(modelLabel.values()), [modelLabel]);
+  // The server saves the name with the models it fits; show that name before saving.
+  const savedName = partNameWithModels(name ?? "", isUniversal ? [] : modelIds.map((id) => modelLabel.get(id) ?? ""), knownLabels);
   const brandName = brandId === CUSTOM_BRAND ? (brandCustom ?? "") : (options.brands.find((b) => b.id === brandId)?.name ?? "");
   const firstModel = isUniversal ? undefined : options.models.find((m) => m.id === modelIds[0]);
   const makeName = firstModel?.makeName ?? "";
@@ -171,7 +175,7 @@ export function PartForm({ open, onOpenChange, options, partId, defaults, branch
           <SheetDescription>Rack, shelf{partId || !trackQuantity ? "" : " and opening stock"} apply to {branchName}.</SheetDescription>
         </SheetHeader>
         <form id="part-form" method="post" onSubmit={handleSubmit(submit)} className="flex flex-col gap-5 px-6 pb-6" noValidate>
-          <FormField label="Part Name" required error={errors.name?.message}>
+          <FormField label="Part Name" required error={errors.name?.message} help={name?.trim() && savedName !== name.trim() ? `Saved as ${savedName}` : undefined}>
             {(p) => <Input {...p} {...register("name")} autoComplete="off" placeholder="Brake pads — front" />}
           </FormField>
           <div className="grid gap-4 sm:grid-cols-2">

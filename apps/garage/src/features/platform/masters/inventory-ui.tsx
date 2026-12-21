@@ -23,6 +23,7 @@ import { activeState } from "@bms-carvolf/core/config/status";
 import { unitName } from "@bms-carvolf/core/lib/quantity";
 import { deleteInventoryItem, saveInventoryItem } from "@bms-carvolf/core/features/platform/masters/inventory-actions";
 import type { InventoryFormOptions, InventoryItemRow } from "@bms-carvolf/core/features/platform/masters/inventory-queries";
+import { partNameWithModels } from "@bms-carvolf/core/features/inventory/parts/part-name";
 import { formatRate, GST_RATES, INVENTORY_TYPES, INVENTORY_UNITS, inventoryItemSchema, type InventoryItemInput } from "@bms-carvolf/core/features/platform/masters/schemas";
 import { DeleteDialog, RowActions, useEditing, useSave } from "./ui-kit";
 
@@ -88,6 +89,10 @@ function ItemDialog({ row, options, open, onClose }: { row: InventoryItemRow | n
   const isUniversal = useWatch({ control, name: "isUniversal" });
   const modelIds = useWatch({ control, name: "modelIds" });
   const modelLabel = useMemo(() => new Map(options.models.map((m) => [m.id, m.label])), [options.models]);
+  const name = useWatch({ control, name: "name" });
+  const knownLabels = useMemo(() => new Set(modelLabel.values()), [modelLabel]);
+  // The server saves the name with the models it fits; show that name before saving.
+  const savedName = partNameWithModels(name ?? "", isUniversal ? [] : modelIds.map((id) => modelLabel.get(id) ?? ""), knownLabels);
   const modelOptions = useMemo(() => options.models.filter((m) => !modelIds.includes(m.id)).map((m) => ({ value: m.id, label: m.label })), [options.models, modelIds]);
   const categoryOptions = useMemo(() => options.categories.map((c) => ({ value: c.id, label: c.name })), [options.categories]);
   const brandOptions = useMemo(() => options.brands.map((b) => ({ value: b.id, label: b.name })), [options.brands]);
@@ -114,7 +119,7 @@ function ItemDialog({ row, options, open, onClose }: { row: InventoryItemRow | n
           className="flex flex-col gap-5 px-6 pb-6"
           noValidate
         >
-      <FormField label="Part Name" required error={e.name?.message}>
+      <FormField label="Part Name" required error={e.name?.message} help={name?.trim() && savedName !== name.trim() ? `Saved as ${savedName}` : undefined}>
         {(p) => <Input {...p} {...register("name")} placeholder="Brake pads, front" autoComplete="off" />}
       </FormField>
       <div className="grid gap-4 sm:grid-cols-2">

@@ -20,6 +20,7 @@ import { partNumberPrefix, suggestPartNumber } from "../../inventory/parts/stock
 import { fromMilli, toMilli } from "../../../lib/quantity";
 import type { Tx } from "../../../server/db/types";
 import { syncGarageCopies } from "./garage-sync";
+import { nameWithModels } from "../../../server/inventory/model-labels";
 import { MASTER_TAGS, UUID_RE, type SaveSpec } from "./server";
 import { optionProblem, OPTION_LISTS } from "./vehicle-option-tables";
 import {
@@ -388,6 +389,8 @@ export async function inventorySpec(tx: Tx, id: string | null, input: Out<typeof
     if (!v.partNumber) v.partNumber = await nextMasterNumber(tx, v.categoryId);
   }
   const fits = v.isUniversal ? [] : [...new Set(modelIds)].sort();
+  // "Oil Filter - (Volkswagen Polo, Volkswagen Vento)": the name carries the models it fits.
+  v.name = await nameWithModels(v.name, v.isUniversal, fits);
   return {
     partNumber: v.partNumber,
     generated,

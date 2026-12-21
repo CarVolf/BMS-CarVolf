@@ -15,6 +15,7 @@ import { fieldErrorsFrom, type ActionResult } from "../../../lib/action";
 import { formatQty, fromMilli, toMilli } from "../../../lib/quantity";
 import { adjustStockSchema, BULK_DELETE_LIMIT, CUSTOM_BRAND, partSchema, partToInput, STOCK_REASON_LABELS, type AdjustStockInput, type PartInput, type PartValues } from "./schemas";
 import { getVehicleMaster } from "../../master/vehicle-master";
+import { nameWithModels } from "../../../server/inventory/model-labels";
 import { partNumberPrefix, partNumberPrefixFor, suggestPartNumber, type PartNumberSource } from "./stock-helpers";
 import { matchingPartIds, partNumbersWithPrefix, STOCK_FILTERS } from "./queries";
 import { isUuid, GONE_RESULT } from "../../../lib/validation";
@@ -47,12 +48,13 @@ async function numberTaken(garageId: string, partNumber: string, excludeId?: str
 /**
  * Resolve a picked category / brand into the stored ids and name snapshot. An id is looked up in
  * the shared CarVolf list first, then in this garage's own list (never another garage's).
- * Unknown ids are dropped.
+ * Unknown ids are dropped. The name gets the compatible models: "Oil Filter - (Volkswagen Polo, Volkswagen Vento)".
  */
 async function toRow(garageId: string, v: PartValues) {
   const catId = v.categoryId || undefined;
   const brandPick = v.brandId && v.brandId !== CUSTOM_BRAND ? v.brandId : undefined;
-  const [[sharedCat], [ownCat], [sharedBrand], [ownBrand]] = await Promise.all([
+  const [name, [sharedCat], [ownCat], [sharedBrand], [ownBrand]] = await Promise.all([
+    nameWithModels(v.name, v.isUniversal, v.modelIds),
     catId ? db.select({ id: partCategoryMaster.id, name: partCategoryMaster.name }).from(partCategoryMaster).where(eq(partCategoryMaster.id, catId)) : [],
     catId
       ? db
@@ -71,7 +73,7 @@ async function toRow(garageId: string, v: PartValues) {
   const cat = sharedCat ?? ownCat;
   const brand = sharedBrand ?? ownBrand;
   return {
-    name: v.name,
+    name,
     partNumber: v.partNumber,
     type: v.type,
     categoryId: sharedCat?.id ?? null,
@@ -165,11 +167,11 @@ export async function createPart(input: PartInput): Promise<ActionResult<{ id: s
         action: "create",
         entityType: "part",
         entityId: p!.id,
-        summary: `Added part ${v.name} (${partNumber})${v.openingStock ? ` with ${formatQty(v.openingStock, v.unit)} opening stock` : ""}`,
+        summary: `Added part ${row.name} (${partNumber})${v.openingStock ? ` with ${formatQty(v.openingStock, v.unit)} opening stock` : ""}`,
       });
       return p!;
     });
-    return { ok: true, data: { id: created.id }, message: v.partNumber ? `${v.name} added.` : `${v.name} added as ${created.partNumber}.` };
+    return { ok: true, data: { id: created.id }, message: v.partNumber ? `${row.name} added.` : `${row.name} added as ${created.partNumber}.` };
   } catch (err) {
     if (isUniqueViolation(err)) return DUPLICATE_NUMBER;
     if (err instanceof StockError) return { ok: false, message: err.message };
@@ -207,7 +209,7 @@ export async function updatePart(id: string, input: PartInput): Promise<ActionRe
         Object.entries(next).filter(([k, val]) => JSON.stringify(val) !== JSON.stringify(before[k as keyof typeof before])),
       );
       const prev = Object.fromEntries(Object.keys(changed).map((k) => [k, before[k as keyof typeof before]]));
-      await logActivity(tx, ctx, { action: "update", entityType: "part", entityId: id, summary: `Updated ${v.name} (${v.partNumber})`, before: prev, after: changed });
+      await logActivity(tx, ctx, { action: "update", entityType: "part", entityId: id, summary: `Updated ${next.name} (${v.partNumber})`, before: prev, after: changed });
     });
   } catch (err) {
     if (isUniqueViolation(err)) return DUPLICATE_NUMBER;
