@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@bms-carvolf/ui/button";
 import { Input } from "@bms-carvolf/ui/input";
@@ -14,11 +15,19 @@ function tooManyMessage(message: string | undefined, fallback: string): string {
   return message?.startsWith("Too many") && /Try again in \d/.test(message) ? message : fallback;
 }
 
+/**
+ * What the login form offers a person who forgot their password: the Forgot Password page once
+ * email works (selfServiceResetAvailable), otherwise who to ask.
+ */
+export type ForgotPassword = { available: true } | { available: false; help: string };
+
 export function AuthForm({
   defaults,
+  forgotPassword,
 }: {
   /** Development-only prefill; never passed in production (see login page). */
   defaults?: { email: string; password: string };
+  forgotPassword: ForgotPassword;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -175,6 +184,13 @@ export function AuthForm({
       <Button type="submit" size="lg" disabled={pending}>
         {pending ? "Signing In…" : "Sign In"}
       </Button>
+      {forgotPassword.available ? (
+        <Link href="/forgot-password" className="self-center text-sm text-primary underline-offset-4 hover:underline">
+          Forgot Password?
+        </Link>
+      ) : (
+        <p className="text-center text-sm text-muted-foreground">Forgot password? {forgotPassword.help}</p>
+      )}
     </form>
   );
 }

@@ -1,6 +1,8 @@
 import { appSurface } from "@bms-carvolf/authorization/surface";
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { connection } from "next/server";
+import { resetHelpText, selfServiceResetAvailable } from "@bms-carvolf/core/features/account/password-reset";
 import { AuthForm } from "@/components/auth/auth-form";
 
 export const metadata: Metadata = { title: "Sign In" };
@@ -31,8 +33,18 @@ export default function LoginPage() {
       <h1 className="text-2xl font-semibold text-foreground">{surface === "console" ? "CarVolf Console" : "Sign In"}</h1>
       <p className="mt-1 mb-8 text-sm text-muted-foreground">{defaults ? "Test owner account filled in (development only)." : intro}</p>
       <Suspense>
-        <AuthForm defaults={defaults} />
+        <LoginForm defaults={defaults} />
       </Suspense>
     </>
   );
+}
+
+/**
+ * The form, with the Forgot Password link or who to ask. Read at request time, so switching email
+ * on in the deploy's environment takes effect without a rebuild.
+ */
+async function LoginForm({ defaults }: { defaults?: { email: string; password: string } }) {
+  await connection();
+  const forgotPassword = selfServiceResetAvailable() ? ({ available: true } as const) : ({ available: false, help: resetHelpText(appSurface()) } as const);
+  return <AuthForm defaults={defaults} forgotPassword={forgotPassword} />;
 }

@@ -11,6 +11,8 @@ export const SECURITY_EVENTS = [
   "sign_out",
   "session_revoked",
   "password_changed",
+  /** Someone asked for a reset link on the Forgot Password page (detail.sent says whether one went out). */
+  "password_reset_requested",
   /** Password accepted; a one-time code is now required (console). */
   "mfa_challenge",
   /** A wrong one-time or backup code. */

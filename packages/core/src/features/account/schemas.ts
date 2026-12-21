@@ -62,3 +62,9 @@ export const passwordChangeSchema = z
   .refine((v) => v.password === v.confirm, { path: ["confirm"], message: "The passwords don't match." })
   .refine((v) => v.password !== v.current, { path: ["password"], message: "Choose a password different from your current one." });
 export type PasswordChangeInput = z.input<typeof passwordChangeSchema>;
+
+/** Forgot Password: the sign-in email to send a reset link to. */
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().min(1, "Enter your sign-in email.").max(254, "That email is too long.").email("Enter a valid email address."),
+});
+export type ForgotPasswordInput = z.input<typeof forgotPasswordSchema>;

@@ -21,6 +21,12 @@ export async function emailPasswordReset(p: { to: string | null | undefined; nam
   return (await sendEmail({ ...mail, to: p.to, tag: "password_reset" })).sent;
 }
 
+/** A reset link the person asked for themselves on the Forgot Password page (features/account/password-reset). */
+export async function emailSelfServiceReset(p: { to: string; name: string; url: string; validForMs: number; app: "garage" | "console" }): Promise<boolean> {
+  const mail = passwordResetEmail({ name: p.name, url: p.url, validForMs: p.validForMs, selfService: true, app: p.app });
+  return (await sendEmail({ ...mail, to: p.to, tag: "password_reset_self" })).sent;
+}
+
 /** The note under a link the screen shows once. */
 export const linkNote = (emailedTo: string | null) =>
   emailedTo
