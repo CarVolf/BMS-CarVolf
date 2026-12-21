@@ -94,6 +94,12 @@ export const envSchema = z
      */
     API_DOCS_ENABLED: optional.pipe(z.enum(["true", "false"], { message: 'Use "true" or "false".' }).optional()),
     /**
+     * The console's customer directory (Directory: every garage's vehicles and customers, Super Admin
+     * only). Off unless "true", in every environment: turn it on in production only once the DPDP and
+     * privacy-policy review has signed it off.
+     */
+    CONSOLE_DIRECTORY_ENABLED: optional.pipe(z.enum(["true", "false"], { message: 'Use "true" or "false".' }).optional()),
+    /**
      * Garage backups (docs/architecture/garage-backup-and-caching.md). 32 random bytes, base64
      * (openssl rand -base64 32). Encrypts backup files and Google Drive tokens. Losing it makes every
      * backup unreadable: keep a copy outside Vercel. Without it, backups are switched off.
@@ -158,6 +164,11 @@ export const env: Env = lazyObject(() => parseEnv(process.env));
 /** Whether /api/console/v1 (the CarVolf Console app's API) answers, and the console accepts bearer tokens. */
 export function consoleApiEnabled(): boolean {
   return env.CONSOLE_API_ENABLED === "true";
+}
+
+/** Whether the console's customer directory is switched on (CONSOLE_DIRECTORY_ENABLED=true). Off by default everywhere. */
+export function directoryEnabled(): boolean {
+  return env.CONSOLE_DIRECTORY_ENABLED === "true";
 }
 
 /** Whether CarVolf-API serves its OpenAPI spec and Swagger UI: API_DOCS_ENABLED=true, or a development build. */

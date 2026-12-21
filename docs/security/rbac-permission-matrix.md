@@ -115,6 +115,7 @@ garage, set by a Super Admin.
 | Branding | ✓ | ✓ (text) | upload/remove brand assets |
 | Console settings (payment methods, tax/document/alert defaults, console roles, test email) | ✓ | ✗ | all |
 | "Open Garage" (support mode); needs the garage's one-time support code (since 9 Dec 2026) | ✓ | ✗ | all |
+| Directory: every garage's vehicles and customers, read-only (since 21 Dec 2026; off unless `CONSOLE_DIRECTORY_ENABLED=true`); needs a reason, lasts 60 minutes | ✓ | ✗ | all |
 
 Master imports (since 8 Dec 2026): the Import button on a master list takes a CSV or Excel file and
 adds or updates rows with the same right as adding and editing that list, checked on the server
@@ -343,6 +344,27 @@ Support mode is now a row in `support_grant` (migration 0028), not a garage id i
   (`SUPPORT_HANDOVER_READY = false` in `apps/volfconsole`). Production support mode runs where the
   console and garage screens share one deployment. The grant table is the basis for the hand-over:
   the console would create the grant and pass a one-time token to the garage app.
+
+### Customer directory (built 21 Dec 2026, switched off)
+
+The console's Directory lists the vehicles and customers every garage added, for Super Admins. It
+reads across garages **without the garage's support code**, so it stays off
+(`CONSOLE_DIRECTORY_ENABLED` unset or `false`) until a DPDP and privacy-policy review signs it off.
+
+| | Rule | Where |
+|---|---|---|
+| Who | Super Admins only: the menu entry, the pages (`requireDirectoryPage`) and every query and action (`assertDirectoryGrant`, `assertPlatform(…, { superAdmin: true })`). Admins are sent back to `/admin` | `features/platform/directory/access.ts` |
+| Grant | A reason (5–500 characters) opens a `directory_grant` row (migration 0052) for 60 minutes. The `cv_directory` cookie (httpOnly, path `/admin/directory`) holds only its id; every request re-checks owner, `ended_at` and `expires_at` (database clock). Opening again replaces the old grant; Close Directory ends it | `directory/actions.ts` |
+| Lists | Customers and Vehicles, at most 50 rows a page, no export. Mobile numbers are masked on the server (`98•••••007`); vehicles show the owner's name only. Archived garages and deleted records are left out | `directory/queries.ts`, `directory/schemas.ts` |
+| Profile | Read-only: full contact details, vehicles, last 20 visits. Changes still need Open Garage and the garage's code | `app/admin/directory/customers/[id]` |
+| Audit | `directory_opened` / `directory_closed`, and `directory_viewed` for every list page (view, page, garage filter, whether a search was typed, row count; never the search text) and every profile. Each profile view is also written to that garage's activity log ("CarVolf viewed customer CU-…"), so the garage can see it | `security_event`, `activity_log` |
+
+Tests: `tests/integration/console-directory.test.ts` (no grant, short reason, masked lists, every
+view logged without the search text, the garage's activity log on a profile view, expired, ended and
+another admin's grant refused, replace and Close, an Admin refused even with a Super Admin's cookie;
+dropping the grant-owner condition makes it fail), `tests/unit/console-directory.test.ts` (masking,
+reason, every query checks the grant and logs), `e2e/flows/console-directory.spec.ts` (the screens
+end to end; an Admin gets no menu entry and is sent back).
 
 ### G8: review of the public server actions (done, 2026-12-02)
 

@@ -58,6 +58,8 @@ const env = {
   PORT: String(APP_PORT),
   // This app forwards /api/* to the API snapshot; BETTER_AUTH_URL stays this app's origin for both.
   API_ORIGIN: `http://localhost:${API_PORT}`,
+  // The console's customer directory is off by default everywhere; the E2E stack tests it.
+  CONSOLE_DIRECTORY_ENABLED: "true",
 };
 delete env.NODE_ENV; // let each tool pick its own (next dev → development)
 

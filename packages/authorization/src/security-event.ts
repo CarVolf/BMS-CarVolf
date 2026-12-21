@@ -41,6 +41,12 @@ export const SECURITY_EVENTS = [
   "console_api_write",
   /** A garage's data was replaced from a backup (Settings → Backups). */
   "garage_restored",
+  /** A Super Admin opened the console's customer directory (every garage's vehicles and customers), with a reason. */
+  "directory_opened",
+  /** Directory access ended: exited or replaced by a newer grant. */
+  "directory_closed",
+  /** A directory list or customer profile was viewed (which view, filters and row count; never the search text). */
+  "directory_viewed",
 ] as const;
 export type SecurityEventKind = (typeof SECURITY_EVENTS)[number];
 
