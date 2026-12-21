@@ -71,7 +71,7 @@ async function Outstanding({ sp, ctx }: { sp: SP; ctx: GarageContext }) {
         />
         <Pagination total={total} page={params.page} size={params.size} />
         <p id={REMIND_NOTE_ID} className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
-          WhatsApp reminders arrive in a later release. Ageing counts days past each invoice&apos;s due date.
+          Ageing counts days past each invoice&apos;s due date.
         </p>
       </Card>
     </>

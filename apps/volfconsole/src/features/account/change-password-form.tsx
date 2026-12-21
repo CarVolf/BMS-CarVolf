@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -56,19 +56,27 @@ export function ChangePasswordForm() {
   );
 }
 
-/** For someone who signed in on another person's behalf, or with the wrong account. */
-export function SignOutLink() {
+/**
+ * For someone who signed in on another person's behalf, or with the wrong account. Ends the
+ * session first, so /login doesn't send a signed-in person straight back where they came from.
+ */
+export function SignOutLink({ variant = "ghost", children = "Sign Out" }: { variant?: "default" | "ghost" | "outline"; children?: ReactNode }) {
   const router = useRouter();
+  const [pending, startTransition] = useTransition();
   return (
     <Button
-      variant="ghost"
-      onClick={async () => {
-        await signOut();
-        router.replace("/login");
-        router.refresh();
-      }}
+      variant={variant}
+      disabled={pending}
+      onClick={() =>
+        startTransition(async () => {
+          // A visitor whose session already ended has nothing to sign out of; carry on to /login.
+          await signOut().catch(() => undefined);
+          router.replace("/login");
+          router.refresh();
+        })
+      }
     >
-      Sign Out
+      {children}
     </Button>
   );
 }

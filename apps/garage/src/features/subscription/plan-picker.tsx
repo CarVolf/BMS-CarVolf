@@ -172,7 +172,7 @@ export function PlanPicker({
             </DialogTitle>
             <DialogDescription>
               {keptConfirm?.kind === "request"
-                ? "CarVolf gets your request and contacts you to arrange payment. Online payment arrives in R2. Your current plan stays until then."
+                ? "CarVolf gets your request and contacts you to arrange payment. Your current plan stays until then."
                 : "Takes effect now. Modules not in the new plan are hidden for everyone at the garage; your records are kept."}
             </DialogDescription>
           </DialogHeader>

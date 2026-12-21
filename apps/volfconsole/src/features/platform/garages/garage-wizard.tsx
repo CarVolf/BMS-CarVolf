@@ -58,8 +58,18 @@ export function GarageWizard({ plans, services, locations }: Props) {
   const errors = formState.errors;
   const members = useFieldArray({ control, name: "team.members" });
 
-  // Unsaved-changes guard until the garage is created.
-  const unsaved = useUnsavedChanges(formState.isDirty && !created);
+  // Once it's created, the guard stays on while the one-time links are on screen: they aren't shown again.
+  const unsaved = useUnsavedChanges(
+    created ? created.invites.length > 0 : formState.isDirty,
+    created
+      ? {
+          title: "Leave without the links?",
+          description: "These set-password links aren't shown again. Copy or send them first, or issue new ones from the garage's Team tab later.",
+          keepLabel: "Stay Here",
+          discardLabel: "Leave Without Links",
+        }
+      : undefined,
+  );
 
   const stateId = useWatch({ control, name: "basic.stateId" });
   // "Same as garage": the owner's email and mobile follow the garage's while ticked.
@@ -165,6 +175,7 @@ export function GarageWizard({ plans, services, locations }: Props) {
             Go to Garage
           </Button>
         </div>
+        {unsaved.dialog}
       </Card>
     );
   }
@@ -281,7 +292,7 @@ export function GarageWizard({ plans, services, locations }: Props) {
                   {(p) => <Input {...p} {...register("basic.pincode")} inputMode="numeric" maxLength={6} />}
                 </FormField>
               </div>
-              <p className="text-sm text-muted-foreground">Logo upload arrives with file storage. The garage can add one from Garage Profile later.</p>
+              <p className="text-sm text-muted-foreground">The garage adds its logo from Garage Profile.</p>
             </>
           )}
 
@@ -464,19 +475,6 @@ export function GarageWizard({ plans, services, locations }: Props) {
                   </div>
                 )}
               />
-              {[
-                ["Welcome Email", "Sends the owner a welcome email. Needs an email provider."],
-                ["WhatsApp Notifications", "Sends job and invoice updates to customers on WhatsApp. Needs WhatsApp Business."],
-                ["Custom Memberships", "Lets the garage sell its own membership plans. Arrives with Membership in R2."],
-              ].map(([label, help]) => (
-                <div key={label} className="flex items-start justify-between gap-4 border-t border-border pt-4">
-                  <div>
-                    <p className="text-sm font-medium text-muted-foreground">{label}</p>
-                    <p className="text-sm text-muted-foreground">{help} Not available yet.</p>
-                  </div>
-                  <Switch checked={false} disabled aria-label={`${label} (not available yet)`} />
-                </div>
-              ))}
             </>
           )}
 

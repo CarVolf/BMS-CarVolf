@@ -13,6 +13,7 @@ import { Checkbox } from "@bms-carvolf/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@bms-carvolf/ui/dialog";
 import { Input } from "@bms-carvolf/ui/input";
 import { Presence } from "@bms-carvolf/ui/presence";
+import { IssueInvoiceDialog } from "@/features/invoices/issue-invoice-dialog";
 import { RecordPaymentDialog } from "@/features/payments/record-payment-dialog";
 import type { PayableInvoice } from "@bms-carvolf/core/features/payments/schemas";
 import type { ActionResult } from "@bms-carvolf/core/lib/action";
@@ -124,8 +125,9 @@ function JobDetails({ data }: { data: DeliveryWorkspaceData }) {
 // ---------- Payment ----------
 
 function PaymentSummary({ data }: { data: DeliveryWorkspaceData }) {
-  const { pending, run } = useDeliveryAction();
+  const router = useRouter();
   const [payOpen, setPayOpen] = useState(false);
+  const [issueOpen, setIssueOpen] = useState(false);
   const inv = data.invoice;
   const balance = inv ? Math.max(inv.total - inv.amountPaid, 0) : 0;
   const payable: PayableInvoice[] =
@@ -180,7 +182,7 @@ function PaymentSummary({ data }: { data: DeliveryWorkspaceData }) {
           {data.ready && (inv.status === "draft" ? data.can.issueInvoice : payable.length > 0 && data.can.recordPayment) && (
             <div className="flex flex-wrap gap-2">
               {inv.status === "draft" ? (
-                <Button disabled={pending} onClick={() => run(() => issueInvoiceFromDelivery(data.job.id))}>
+                <Button onClick={() => setIssueOpen(true)}>
                   <FileCheck2 />
                   Issue Invoice
                 </Button>
@@ -191,6 +193,22 @@ function PaymentSummary({ data }: { data: DeliveryWorkspaceData }) {
                 </Button>
               )}
             </div>
+          )}
+          {inv.status === "draft" && (
+            <Presence open={issueOpen}>
+              {(o) => (
+                <IssueInvoiceDialog
+                  open={o}
+                  onOpenChange={setIssueOpen}
+                  total={inv.total}
+                  customerName={data.job.customer.name}
+                  isJob
+                  dueDate={inv.dueDate}
+                  issue={(values) => issueInvoiceFromDelivery(data.job.id, values)}
+                  onIssued={() => router.refresh()}
+                />
+              )}
+            </Presence>
           )}
           {payable.length > 0 && (
             <Presence open={payOpen}>

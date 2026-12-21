@@ -6,6 +6,7 @@ import { BrandLogo } from "@/components/brand/brand-logo";
 import { EmptyState } from "@/components/layout/empty-state";
 import { buttonVariants } from "@bms-carvolf/ui/button";
 import { isModuleKey, moduleDef } from "@bms-carvolf/config/modules";
+import { SignOutLink } from "@/features/account/change-password-form";
 
 export const metadata: Metadata = { title: "No Access" };
 
@@ -50,9 +51,7 @@ async function Message({ searchParams }: { searchParams: PageProps<"/no-access">
               Go to My Home
             </Link>
           )}
-          <Link href="/login" className={buttonVariants({ variant: key ? "ghost" : "default" })}>
-            Sign In Again
-          </Link>
+          <SignOutLink variant={key ? "ghost" : "default"}>Use Another Account</SignOutLink>
         </div>
       }
     />

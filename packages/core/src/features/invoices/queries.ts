@@ -338,6 +338,54 @@ export async function payableInvoicesFor(customerId: string): Promise<PayableInv
   return rows.filter((r) => balanceOf(r) > 0).map((r) => ({ ...r, number: r.number ?? "" }));
 }
 
+/** Most invoices listed on a customer's profile; the Invoices list has the full history. */
+export const CUSTOMER_INVOICE_LIMIT = 100;
+
+/**
+ * The customer's invoices across every branch, newest first, for the Invoices tab on the
+ * customer's profile. Voided ones stay in the list so the history reads the same as the numbers.
+ */
+export async function invoicesForCustomer(customerId: string) {
+  const ctx = await requireModule("invoices");
+  if (!isUuid(customerId)) return [];
+  const today = todayIST();
+  const rows = await db
+    .select({
+      id: invoice.id,
+      number: invoice.number,
+      kind: invoice.kind,
+      status: invoice.status,
+      paymentStatus: invoice.paymentStatus,
+      payLater: invoice.payLater,
+      dueDate: invoice.dueDate,
+      jobNumber: job.jobNumber,
+      registrationNo: vehicle.registrationNo,
+      date: docDate().mapWith((v) => new Date(v as string)),
+      total: invoice.total,
+      amountPaid: invoice.amountPaid,
+    })
+    .from(invoice)
+    .leftJoin(job, eq(job.id, invoice.jobId))
+    .leftJoin(vehicle, eq(vehicle.id, invoice.vehicleId))
+    .where(and(eq(invoice.garageId, ctx.garage.id), eq(invoice.customerId, customerId)))
+    .orderBy(sql`${docDate()} desc`, desc(invoice.id))
+    .limit(CUSTOMER_INVOICE_LIMIT);
+  return rows.map((r) => ({
+    id: r.id,
+    number: r.number,
+    kind: r.kind,
+    display: invoiceDisplay(r),
+    overdue: isOverdue(r, today),
+    payLater: r.payLater,
+    jobNumber: r.jobNumber,
+    registrationNo: r.registrationNo,
+    date: r.date.toISOString(),
+    total: r.total,
+    amountPaid: r.amountPaid,
+    balance: r.status === "issued" ? balanceOf(r) : 0,
+  }));
+}
+
 /** Letterhead, UPI ID and document settings for the invoice's branch. */
 export async function invoicePrintContext(branchId: string) {
   const ctx = await requireModule("invoices");

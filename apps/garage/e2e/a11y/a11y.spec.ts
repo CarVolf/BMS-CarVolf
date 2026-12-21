@@ -2,7 +2,7 @@ import { test as base } from "@playwright/test";
 import { expectNoA11yViolations } from "../support/axe";
 import { storageState } from "../support/accounts";
 import { asRole, expect, test } from "../support/test";
-import { approveEstimate, buildAndSendEstimate, checkInVehicle, issueGatePass, openQc, passQc, pickCatalogItem, pickOption, sendToEstimate, settleBill, tickHandover, workJobSheet } from "../support/flows";
+import { approveEstimate, buildAndSendEstimate, checkInVehicle, confirmIssueInvoice, issueGatePass, openQc, passQc, pickCatalogItem, pickOption, sendToEstimate, settleBill, tickHandover, workJobSheet } from "../support/flows";
 
 /*
  * axe (WCAG 2.1 A/AA) on the key pages for each main role. Detail pages are reached by running
@@ -64,7 +64,7 @@ test.describe("Garage Admin", () => {
     await page.goto(`/delivery/${jobId}`);
     await expect(page.getByRole("button", { name: "Issue Invoice" })).toBeVisible();
     await expectNoA11yViolations(page); // delivery detail
-    await page.getByRole("button", { name: "Issue Invoice" }).click();
+    await confirmIssueInvoice(page);
     const invoiceTab = page.waitForEvent("popup");
     await page.getByRole("link", { name: /^View Invoice INV-/ }).click();
     const invoice = await invoiceTab;

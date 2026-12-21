@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { UnsavedChangesDialog } from "./unsaved-changes-dialog";
 import { armGuard, guardArmed, resumeHistory, type PendingLeave } from "./unsaved-changes";
 
-type Options = { title?: string; description?: string };
+type Options = { title?: string; description?: string; keepLabel?: string; discardLabel?: string };
 
 type Ask = { resolve: (discard: boolean) => void };
 
@@ -85,7 +85,7 @@ export function useUnsavedChanges(dirty: boolean, opts?: Options): UnsavedChange
     [ask],
   );
 
-  const dialog = createElement(UnsavedChangesDialog, { open: ask !== null, onAnswer: answer, title: opts?.title, description: opts?.description });
+  const dialog = createElement(UnsavedChangesDialog, { open: ask !== null, onAnswer: answer, title: opts?.title, description: opts?.description, keepLabel: opts?.keepLabel, discardLabel: opts?.discardLabel });
 
   return { confirmDiscard, guardOpenChange, markSaved, dialog };
 }

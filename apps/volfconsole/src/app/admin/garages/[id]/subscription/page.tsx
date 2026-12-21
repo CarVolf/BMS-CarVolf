@@ -51,7 +51,7 @@ export default async function GarageSubscriptionPage({ params }: PageProps<"/adm
           ) : (
             <p className="text-sm text-muted-foreground">No live plan. The garage has only Overview, Profile, Settings and Subscription until a plan starts.</p>
           )}
-          <p className="mt-4 text-xs text-muted-foreground">Online payment arrives in R2. Collect payment outside CarVolf, then change the plan here.</p>
+          <p className="mt-4 text-xs text-muted-foreground">Collect payment outside CarVolf, then change the plan here.</p>
         </CardContent>
       </Card>
 
