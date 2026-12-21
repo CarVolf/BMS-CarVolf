@@ -75,7 +75,9 @@ export async function deletePublicImage(url: string | null | undefined): Promise
       await del(url, { token });
       return;
     }
-    if (url.startsWith("/uploads/") && !url.includes("..")) await unlink(path.join(localDir(), url.slice("/uploads/".length)));
+    if (process.env.NODE_ENV !== "production" && url.startsWith("/uploads/") && !url.includes("..")) {
+      await unlink(path.join(localDir(), url.slice("/uploads/".length)));
+    }
   } catch {
     // The old file staying behind costs a few KB; never fail the user's change for it.
   }

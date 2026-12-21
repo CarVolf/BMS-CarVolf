@@ -8,7 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { Check, Pencil, Printer, Send, X } from "lucide-react";
 import { Button } from "@bms-carvolf/ui/button";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@bms-carvolf/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@bms-carvolf/ui/dialog";
 import { Textarea } from "@bms-carvolf/ui/textarea";
 import { FormField } from "@/components/forms/form-field";
 import { SelectInput } from "@/components/forms/fields";
@@ -122,21 +122,13 @@ export function EstimateDecisionButtons({
   }
 
   return (
-    <>
-      <div className="flex flex-wrap gap-2">
-        {!expired && (
-          <Button onClick={() => setApproveOpen(true)}>
-            <Check />
-            Approve
-          </Button>
-        )}
-        <Button variant="outline" onClick={() => setRejectOpen(true)}>
-          <X />
-          Reject
-        </Button>
-      </div>
-
+    <div className="flex flex-wrap gap-2">
       <Dialog open={approveOpen} onOpenChange={setApproveOpen}>
+        {!expired && (
+          <DialogTrigger asChild>
+            <Button><Check />Approve</Button>
+          </DialogTrigger>
+        )}
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Approve {label}?</DialogTitle>
@@ -155,8 +147,15 @@ export function EstimateDecisionButtons({
         </DialogContent>
       </Dialog>
 
-      <Presence open={rejectOpen}>{(o) => <RejectDialog estimateId={estimateId} label={label} jobNumber={jobNumber} workOrderNumber={workOrderNumber} open={o} onOpenChange={setRejectOpen} />}</Presence>
-    </>
+      <Dialog open={rejectOpen} onOpenChange={setRejectOpen}>
+        <DialogTrigger asChild>
+          <Button variant="outline"><X />Reject</Button>
+        </DialogTrigger>
+        <Presence open={rejectOpen}>
+          {() => <RejectDialog estimateId={estimateId} label={label} jobNumber={jobNumber} workOrderNumber={workOrderNumber} onOpenChange={setRejectOpen} />}
+        </Presence>
+      </Dialog>
+    </div>
   );
 }
 
@@ -167,14 +166,12 @@ function RejectDialog({
   label,
   jobNumber,
   workOrderNumber,
-  open,
   onOpenChange,
 }: {
   estimateId: string;
   label: string;
   jobNumber: string;
   workOrderNumber: string | null;
-  open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const router = useRouter();
@@ -201,37 +198,35 @@ function RejectDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Reject {label}?</DialogTitle>
-          <DialogDescription>
-            {workOrderNumber
-              ? `Work is already under way, so ${jobNumber} continues on job card ${workOrderNumber} as it is.`
-              : `No work has started, so ${jobNumber} is marked return without repair.`}
-          </DialogDescription>
-        </DialogHeader>
-        <form id="reject-form" method="post" onSubmit={handleSubmit(submit)} className="flex flex-col gap-4" noValidate>
-          <FormField label="Reason" required error={errors.reason?.message}>
-            {(p) => (
-              <Controller
-                control={control}
-                name="reason"
-                render={({ field }) => <SelectInput {...p} value={field.value} onChange={field.onChange} onBlur={field.onBlur} options={REASON_OPTIONS} placeholder="Choose a reason" />}
-              />
-            )}
-          </FormField>
-          <FormField label="Note" error={errors.note?.message} help="Required when the reason is Other.">
-            {(p) => <Textarea {...p} {...register("note")} rows={3} placeholder="Customer will get the clutch done at the dealer." />}
-          </FormField>
-        </form>
-        <DialogFooter>
-          <DialogClose asChild><Button variant="ghost">Cancel</Button></DialogClose>
-          <Button type="submit" form="reject-form" variant="destructive" disabled={pending}>
-            {pending ? "Saving…" : "Reject Estimate"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <DialogContent>
+      <DialogHeader>
+        <DialogTitle>Reject {label}?</DialogTitle>
+        <DialogDescription>
+          {workOrderNumber
+            ? `Work is already under way, so ${jobNumber} continues on job card ${workOrderNumber} as it is.`
+            : `No work has started, so ${jobNumber} is marked return without repair.`}
+        </DialogDescription>
+      </DialogHeader>
+      <form id="reject-form" method="post" onSubmit={handleSubmit(submit)} className="flex flex-col gap-4" noValidate>
+        <FormField label="Reason" required error={errors.reason?.message}>
+          {(p) => (
+            <Controller
+              control={control}
+              name="reason"
+              render={({ field }) => <SelectInput {...p} value={field.value} onChange={field.onChange} onBlur={field.onBlur} options={REASON_OPTIONS} placeholder="Choose a reason" />}
+            />
+          )}
+        </FormField>
+        <FormField label="Note" error={errors.note?.message} help="Required when the reason is Other.">
+          {(p) => <Textarea {...p} {...register("note")} rows={3} placeholder="Customer will get the clutch done at the dealer." />}
+        </FormField>
+      </form>
+      <DialogFooter>
+        <DialogClose asChild><Button variant="ghost">Cancel</Button></DialogClose>
+        <Button type="submit" form="reject-form" variant="destructive" disabled={pending}>
+          {pending ? "Saving…" : "Reject Estimate"}
+        </Button>
+      </DialogFooter>
+    </DialogContent>
   );
 }

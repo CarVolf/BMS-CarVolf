@@ -19,8 +19,8 @@ test("console: create a garage through the wizard and see the one-time owner lin
 
   await test.step("owner", async () => {
     await page.getByLabel("Owner Name").fill(`Owner ${RUN}`);
-    await page.getByLabel("Email").first().fill(`owner-${RUN.toLowerCase()}@example.test`);
-    await page.getByLabel("Mobile").first().fill("98290 55555");
+    await page.getByRole("textbox", { name: "Email", exact: true }).fill(`owner-${RUN.toLowerCase()}@example.test`);
+    await page.getByRole("textbox", { name: "Mobile", exact: true }).fill("98290 55555");
     await page.getByRole("button", { name: "Continue" }).click();
     await expect(page.getByRole("radiogroup", { name: "Plan" })).toBeVisible();
   });

@@ -1,5 +1,5 @@
 import { asRole, expect, RUN, test } from "../support/test";
-import { checkInVehicle, pickOption, sendToEstimate } from "../support/flows";
+import { addBrakeService, checkInVehicle, sendToEstimate } from "../support/flows";
 
 asRole("owner");
 
@@ -7,7 +7,7 @@ test("customer sheet: closing with unsaved edits asks first", async ({ page }) =
   await page.goto("/customers");
   await page.getByRole("textbox", { name: "Search" }).fill("E2E Customer 3");
   await expect(page).toHaveURL(/[?&]q=E2E/);
-  await page.getByRole("row").filter({ hasText: "E2E-0003" }).click();
+  await page.getByRole("link", { name: "E2E Customer 3", exact: true }).click();
   await expect(page).toHaveURL(/\/customers\/[0-9a-f-]+$/);
 
   const sheet = page.getByRole("dialog", { name: "Edit Customer" });
@@ -21,7 +21,7 @@ test("customer sheet: closing with unsaved edits asks first", async ({ page }) =
     await expect(prompt).toBeHidden();
   });
 
-  const note = `Prefers a morning drop-off (${RUN})`;
+  const note = `Prefers A Morning Drop-Off (${RUN})`;
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await sheet.getByLabel("Notes").fill(note);
 
@@ -51,10 +51,11 @@ test("estimate builder: leaving asks, saving doesn't", async ({ page }) => {
   const builder = page.url();
   const prompt = page.getByRole("dialog", { name: "Discard changes?" });
 
-  await page.getByLabel("Notes").fill(`Quote valid with customer's own oil (${RUN})`);
+  const note = `Quote Valid With Own Oil (${RUN})`;
+  await page.getByLabel("Notes").fill(note);
 
   await test.step("a sidebar link asks; Keep Editing stays", async () => {
-    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Customers" }).click();
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Vehicles" }).click();
     await expect(prompt).toBeVisible();
     await prompt.getByRole("button", { name: "Keep Editing" }).click();
     await expect(prompt).toBeHidden();
@@ -68,12 +69,11 @@ test("estimate builder: leaving asks, saving doesn't", async ({ page }) => {
     await prompt.getByRole("button", { name: "Keep Editing" }).click();
     await expect(prompt).toBeHidden();
     await expect(page).toHaveURL(builder);
-    await expect(page.getByLabel("Notes")).toHaveValue(/customer's own oil/);
+    await expect(page.getByLabel("Notes")).toHaveValue(note);
   });
 
   await test.step("Save as Draft goes to the estimate without asking", async () => {
-    if ((await page.getByRole("combobox", { name: /^Service, line/ }).count()) === 0) await page.getByRole("button", { name: "Add Service" }).click();
-    await pickOption(page, page.getByRole("combobox", { name: "Service, line 1" }), "Brake Repair", /Brake Repair/);
+    await addBrakeService(page);
     await page.getByRole("button", { name: "Save as Draft" }).click();
     await expect(page).toHaveURL(/\/estimates\/[0-9a-f-]+$/);
     await expect(prompt).toBeHidden();

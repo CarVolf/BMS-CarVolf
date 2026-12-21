@@ -8,7 +8,7 @@ setup.use({ trace: "off", screenshot: "off", video: "off" });
 async function signIn(page: Page, role: RoleKey) {
   const { email, password } = credentials(role);
   await page.goto("/login");
-  // Better Auth allows 3 sign-ins per 10 s per client; honour its Retry-After instead of failing.
+  // All roles share a client IP. Honour the server's retry interval between sign-ins.
   for (let attempt = 0; attempt < 5; attempt++) {
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Password", { exact: true }).fill(password);
@@ -17,7 +17,7 @@ async function signIn(page: Page, role: RoleKey) {
       page.getByRole("button", { name: "Sign In" }).click(),
     ]);
     if (res.status() !== 429) break;
-    const wait = Number(res.headers()["x-retry-after"] ?? 10);
+    const wait = Number(res.headers()["retry-after"] ?? res.headers()["x-retry-after"] ?? 10);
     await page.waitForTimeout((wait + 1) * 1000);
   }
   await expect(page).not.toHaveURL(/\/login/);

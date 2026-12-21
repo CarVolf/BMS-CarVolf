@@ -28,6 +28,12 @@ async function main() {
 
   const [g] = await db.select({ id: s.garage.id }).from(s.garage).where(eq(s.garage.code, "CVG001"));
   if (!g) throw new Error("Run the demo seed first.");
+  // The visit tests exercise all three optional steps, which new garages leave off.
+  await db.insert(s.garageSetting).values({
+    garageId: g.id,
+    key: "workflow",
+    value: { check_in: true, inspections: true, qc: true },
+  });
   const [make] = await db.select({ id: s.vehicleMake.id }).from(s.vehicleMake).where(eq(s.vehicleMake.name, "Maruti Suzuki"));
   const [model] = await db.select({ id: s.vehicleModel.id }).from(s.vehicleModel).where(and(eq(s.vehicleModel.makeId, make!.id), eq(s.vehicleModel.name, "Swift")));
   const [variant] = await db.select({ id: s.vehicleVariant.id }).from(s.vehicleVariant).where(and(eq(s.vehicleVariant.modelId, model!.id), eq(s.vehicleVariant.name, "VXI")));

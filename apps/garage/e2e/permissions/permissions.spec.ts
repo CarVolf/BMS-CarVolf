@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { asRole, expect, pageAs, test } from "../support/test";
-import { checkInVehicle, issueCounterSale } from "../support/flows";
+import { addBrakeService, approveEstimate, checkInVehicle, issueCounterSale, sendToEstimate } from "../support/flows";
 
 /*
  * Permission-denied checks: a role without the right gets the no-access page on a direct URL
@@ -30,7 +30,7 @@ test.describe("Technician", () => {
 
   test("can't open Check-In or Payments", async ({ page }) => {
     await expectNoAccess(page, "/check-in", "Check-In");
-    await expectNoAccess(page, "/payments", "Payments & Outstanding");
+    await expectNoAccess(page, "/payments", "Payments");
   });
 });
 
@@ -61,11 +61,12 @@ test.describe("CCO", () => {
   test("sees an issued invoice but not Void", async ({ page }) => {
     const owner = await pageAs(page, "owner");
     const url = await issueCounterSale(owner);
+    await expect(owner.getByRole("button", { name: "Void" })).toBeVisible();
     await owner.context().close();
 
     await page.goto(url);
     await expect(page.getByRole("heading", { level: 1, name: /^INV/ })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Print" }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "Print" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Void" })).toHaveCount(0);
   });
 
@@ -73,23 +74,15 @@ test.describe("CCO", () => {
     const owner = await pageAs(page, "owner");
     const { jobId } = await checkInVehicle(owner);
     // Approve straight from the estimate so a job sheet exists.
-    await owner.getByRole("button", { name: "Send to Estimate" }).click();
-    await expect(owner).toHaveURL(new RegExp(`/estimates/new\\?job=${jobId}`));
-    await owner.getByRole("button", { name: "Add Custom Service" }).click();
-    await owner.getByRole("textbox", { name: /^Service name, line/ }).last().fill("Diagnosis");
-    await owner.getByRole("textbox", { name: /^Price in rupees, line/ }).last().fill("500");
-    const blank = owner.getByRole("combobox", { name: /^Service, line/ });
-    if ((await blank.count()) > 0) await owner.getByRole("button", { name: "Remove service line 1" }).click();
+    await sendToEstimate(owner, jobId);
+    await addBrakeService(owner);
     await owner.getByRole("button", { name: "Save & Send" }).click();
-    await owner.getByRole("button", { name: "Approve", exact: true }).click();
-    await owner.getByRole("dialog", { name: /^Approve EST-/ }).getByRole("button", { name: "Approve Estimate" }).click();
-    const sheet = owner.getByRole("link", { name: /^WO-/ }).first();
-    await expect(sheet).toBeVisible();
-    const href = (await sheet.getAttribute("href"))!;
+    await approveEstimate(owner);
+    const href = owner.url();
     await owner.context().close();
 
     await page.goto(href);
-    await expect(page.getByRole("heading", { level: 1, name: /^WO-/ })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: /^JC-/ })).toBeVisible();
     await expect(page.getByRole("button", { name: "Start Work" })).toHaveCount(0);
   });
 

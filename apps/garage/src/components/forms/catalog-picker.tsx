@@ -81,7 +81,7 @@ export function CatalogPicker({
         <button
           type="button"
           id={a11y.id}
-          aria-label={a11y["aria-label"]}
+          aria-label={a11y["aria-label"] ? `${a11y["aria-label"]}: ${display || placeholder}` : undefined}
           aria-describedby={a11y["aria-describedby"]}
           data-invalid={a11y["aria-invalid"] ? "true" : undefined}
           className={cn(

@@ -2,7 +2,7 @@ import { test as base } from "@playwright/test";
 import { expectNoA11yViolations } from "../support/axe";
 import { storageState } from "../support/accounts";
 import { asRole, expect, test } from "../support/test";
-import { approveEstimate, buildAndSendEstimate, checkInVehicle, issueGatePass, openQc, passQc, pickOption, sendToEstimate, settleBill, tickHandover, workJobSheet } from "../support/flows";
+import { approveEstimate, buildAndSendEstimate, checkInVehicle, issueGatePass, openQc, passQc, pickCatalogItem, pickOption, sendToEstimate, settleBill, tickHandover, workJobSheet } from "../support/flows";
 
 /*
  * axe (WCAG 2.1 A/AA) on the key pages for each main role. Detail pages are reached by running
@@ -65,12 +65,14 @@ test.describe("Garage Admin", () => {
     await expect(page.getByRole("button", { name: "Issue Invoice" })).toBeVisible();
     await expectNoA11yViolations(page); // delivery detail
     await page.getByRole("button", { name: "Issue Invoice" }).click();
-    await page.getByRole("link", { name: /^Open INV/ }).click();
-    await expect(page.getByRole("heading", { level: 1, name: /^INV/ })).toBeVisible();
-    await expectNoA11yViolations(page); // invoice detail
-    await page.goto(`${page.url()}/print`);
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expectNoA11yViolations(page, { print: "[data-print-document]" });
+    const invoiceTab = page.waitForEvent("popup");
+    await page.getByRole("link", { name: /^View Invoice INV-/ }).click();
+    const invoice = await invoiceTab;
+    await expect(invoice.getByRole("heading", { level: 1, name: /^INV/ })).toBeVisible();
+    await expectNoA11yViolations(invoice); // invoice detail
+    await invoice.goto(`${invoice.url()}/print`);
+    await expect(invoice.getByRole("heading", { level: 1 })).toBeVisible();
+    await expectNoA11yViolations(invoice, { print: "[data-print-document]" });
   });
 });
 
@@ -95,7 +97,7 @@ test.describe("Garage Admin detail pages with scroll regions", () => {
   test("purchase order detail", async ({ page }) => {
     await page.goto("/inventory/purchase-orders/new");
     await pickOption(page, page.getByRole("combobox", { name: "Supplier" }), "Bosch", /Bosch India Distributors/);
-    await pickOption(page, page.getByRole("combobox", { name: "Part, line 1" }), "WB-20", /Wiper Blade 20/);
+    await pickCatalogItem(page, "Part, line 1", "WB-20", /Wiper Blade 20/);
     await page.getByRole("button", { name: "Save as Draft" }).click();
     await expect(page).toHaveURL(/\/inventory\/purchase-orders\/[0-9a-f-]+$/);
     await expect(page.getByRole("heading", { level: 1, name: /PO-/ })).toBeVisible();
@@ -116,7 +118,7 @@ test.describe("Garage Admin detail pages with scroll regions", () => {
     await settleBill(page);
     await tickHandover(page);
     const gatePass = await issueGatePass(page);
-    await page.getByLabel(`OTP for ${gatePass.number}`).fill(gatePass.otp);
+    await page.getByLabel("OTP from Receiver").fill(gatePass.otp);
     await page.getByRole("button", { name: "Mark Delivered" }).click();
     await expect(page.getByText(/is delivered\.|Left the garage/).first()).toBeVisible();
 

@@ -61,7 +61,7 @@ export function FilterChips({
             className={cn(
               "flex h-8 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium whitespace-nowrap",
               active
-                ? "border-ring bg-info-subtle text-primary/80"
+                ? "border-ring bg-info-subtle text-info-text"
                 : "border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground",
             )}
           >

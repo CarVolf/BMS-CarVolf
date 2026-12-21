@@ -9,7 +9,7 @@ import { AlertTriangle, CarFront, Plus, Search, X } from "lucide-react";
 import { Button } from "@bms-carvolf/ui/button";
 import { Checkbox } from "@bms-carvolf/ui/checkbox";
 import { Input } from "@bms-carvolf/ui/input";
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@bms-carvolf/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@bms-carvolf/ui/sheet";
 import { Textarea } from "@bms-carvolf/ui/textarea";
 import { FormField } from "@/components/forms/form-field";
 import { useUnsavedChanges } from "@/components/forms/use-unsaved-changes";
@@ -43,34 +43,34 @@ export function NewCheckInButton({
   const unsaved = useUnsavedChanges(open && dirty);
   const close = unsaved.guardOpenChange(setOpen);
   return (
-    <>
-      <Button onClick={() => setOpen(true)}>
-        <Plus />
-        New Check-In
-      </Button>
-      <Sheet open={open} onOpenChange={close}>
-        <SheetContent className="w-full overflow-y-auto [--sheet-width:720px]">
-          <SheetHeader>
-            <SheetTitle>New Check-In</SheetTitle>
-            <SheetDescription>Find the vehicle, record how it arrived and what the customer reports. Creates the Job ID.</SheetDescription>
-          </SheetHeader>
-          <Presence open={open}>
-            {() => (
-              <CheckInForm
-                staff={staff}
-                prefill={prefill}
-                defaultAdvisorId={defaultAdvisorId}
-                can={can}
-                onDirtyChange={setDirty}
-                onCancel={() => close(false)}
-                onDone={() => setOpen(false)}
-              />
-            )}
-          </Presence>
-          {unsaved.dialog}
-        </SheetContent>
-      </Sheet>
-    </>
+    <Sheet open={open} onOpenChange={close}>
+      <SheetTrigger asChild>
+        <Button>
+          <Plus />
+          New Check-In
+        </Button>
+      </SheetTrigger>
+      <SheetContent className="w-full overflow-y-auto [--sheet-width:720px]">
+        <SheetHeader>
+          <SheetTitle>New Check-In</SheetTitle>
+          <SheetDescription>Find the vehicle, record how it arrived and what the customer reports. Creates the Job ID.</SheetDescription>
+        </SheetHeader>
+        <Presence open={open}>
+          {() => (
+            <CheckInForm
+              staff={staff}
+              prefill={prefill}
+              defaultAdvisorId={defaultAdvisorId}
+              can={can}
+              onDirtyChange={setDirty}
+              onCancel={() => close(false)}
+              onDone={() => setOpen(false)}
+            />
+          )}
+        </Presence>
+        {unsaved.dialog}
+      </SheetContent>
+    </Sheet>
   );
 }
 

@@ -121,7 +121,7 @@ export function CategoryList({ categories, activeId }: { categories: CategoryRow
   };
 
   const rowClass = (on: boolean) =>
-    cn("flex min-w-0 flex-1 items-center gap-3 rounded-md px-3 py-2.5 text-sm hover:bg-accent", on ? "bg-info-subtle text-primary" : "text-foreground");
+    cn("flex min-w-0 flex-1 items-center gap-3 rounded-md px-3 py-2.5 text-sm hover:bg-accent", on ? "bg-info-subtle text-info-text" : "text-foreground [&_.tabular-nums]:text-muted-foreground");
 
   return (
     <div className="flex flex-col gap-1">
@@ -129,7 +129,7 @@ export function CategoryList({ categories, activeId }: { categories: CategoryRow
       <Link href={hrefFor()} className={rowClass(!activeId)} aria-current={!activeId ? "page" : undefined}>
         <span className="w-6 shrink-0" aria-hidden />
         <span className="flex-1 font-medium">All Services</span>
-        <span className="text-xs tabular-nums text-muted-foreground" title={`${active} active of ${total}`}>
+        <span className="text-xs tabular-nums" title={`${active} active of ${total}`}>
           {formatNumber(active)}/{formatNumber(total)}
         </span>
       </Link>
@@ -137,9 +137,9 @@ export function CategoryList({ categories, activeId }: { categories: CategoryRow
         {categories.map((c, i) => (
           <li key={c.id} className="group flex items-center gap-1">
             <Link href={hrefFor(c.id)} className={rowClass(activeId === c.id)} aria-current={activeId === c.id ? "page" : undefined}>
-              <span className="w-6 shrink-0 text-xs tabular-nums text-muted-foreground">{pad(i + 1)}</span>
+              <span className="w-6 shrink-0 text-xs tabular-nums">{pad(i + 1)}</span>
               <span className="min-w-0 flex-1 truncate">{c.name}</span>
-              <span className="text-xs tabular-nums text-muted-foreground" title={`${c.active} active of ${c.services}`}>
+              <span className="text-xs tabular-nums" title={`${c.active} active of ${c.services}`}>
                 {c.active}/{c.services}
               </span>
             </Link>
