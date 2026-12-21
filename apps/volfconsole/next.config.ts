@@ -89,6 +89,10 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // Platform Branding moved from Master DB to Settings; keep old links and bookmarks working.
+  async redirects() {
+    return [{ source: "/admin/branding", destination: "/admin/settings/branding", permanent: true }];
+  },
   async headers() {
     return [
       {

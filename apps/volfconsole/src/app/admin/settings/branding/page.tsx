@@ -6,7 +6,7 @@ import { BrandAssetsPanel } from "@/features/platform/branding/brand-assets-pane
 import { brandingForConsole, brandingPreviewGarage, getBrandAssets } from "@/features/platform/branding/queries";
 import { formatDateTime } from "@bms-carvolf/utils/format";
 import { requirePlatform } from "@/server/auth/session";
-import { MasterTabs } from "@/features/platform/masters/master-tabs";
+import { SettingsTabs } from "@/features/platform/settings/settings-tabs";
 
 export const metadata: Metadata = { title: "Platform Branding" };
 
@@ -20,7 +20,7 @@ export default async function BrandingPage() {
         title="Platform Branding"
         description={updatedAt ? `Last changed ${formatDateTime(updatedAt)}${updatedBy ? ` by ${updatedBy}` : ""}.` : "CarVolf's logo and the defaults every garage starts with."}
       />
-      <MasterTabs />
+      <SettingsTabs />
       <div className="flex flex-col gap-4">
         <Card>
           <CardHeader>
