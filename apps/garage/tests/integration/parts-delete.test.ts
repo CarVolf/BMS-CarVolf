@@ -5,8 +5,9 @@ import { Pool } from "pg";
 import * as schema from "@bms-carvolf/database/schema";
 
 /*
- * Parts Catalogue → Delete: parts go for good, with their stock ledger and purchase order lines;
- * one at a time, selected, or every part matching the list's filters.
+ * Parts Catalogue → Delete: a part with history (stock movements, purchase orders, document lines)
+ * is archived and keeps that history; a part that never moved is deleted for good. One at a time,
+ * selected, or every part matching the list's filters. Archived parts can be restored.
  */
 
 const url = process.env.TEST_DATABASE_URL;
@@ -23,7 +24,7 @@ vi.mock("@bms-carvolf/core/server/auth/session", () => {
 });
 vi.mock("next/cache", () => ({ updateTag: () => undefined, revalidateTag: () => undefined, revalidatePath: () => undefined, cacheTag: () => undefined, cacheLife: () => undefined }));
 
-describe.skipIf(!url)("parts delete (integration)", () => {
+describe.skipIf(!url)("parts delete and archive (integration)", () => {
   const pool = new Pool({ connectionString: url, max: 2 });
   const db = drizzle(pool, { schema, casing: "snake_case" });
   const stamp = Date.now().toString(36).toUpperCase();
@@ -35,6 +36,7 @@ describe.skipIf(!url)("parts delete (integration)", () => {
   const ids: Record<string, string> = {};
 
   let actions: typeof import("@bms-carvolf/core/features/inventory/parts/actions");
+  let queries: typeof import("@bms-carvolf/core/features/inventory/parts/queries");
 
   const asGarage = (rights: string[]) => {
     h.ctx = {
@@ -47,11 +49,21 @@ describe.skipIf(!url)("parts delete (integration)", () => {
       platform: null,
     };
   };
-  /** Which of these parts still exist. */
-  const existing = async (keys: string[]) => {
-    const rows = await db.select({ id: schema.part.id }).from(schema.part).where(inArray(schema.part.id, keys.map((k) => ids[k]!)));
-    return Object.fromEntries(keys.map((k) => [k, rows.some((r) => r.id === ids[k])]));
+  /** live: in the catalogue; archived: hidden but kept; gone: deleted for good. */
+  const state = async (keys: string[]) => {
+    const rows = await db.select({ id: schema.part.id, deletedAt: schema.part.deletedAt }).from(schema.part).where(inArray(schema.part.id, keys.map((k) => ids[k]!)));
+    return Object.fromEntries(
+      keys.map((k) => {
+        const r = rows.find((x) => x.id === ids[k]);
+        return [k, !r ? "gone" : r.deletedAt ? "archived" : "live"];
+      }),
+    );
   };
+  const logged = async (action: "archive" | "delete" | "restore", key: string) =>
+    db
+      .select({ before: schema.activityLog.before })
+      .from(schema.activityLog)
+      .where(and(eq(schema.activityLog.garageId, garageId), eq(schema.activityLog.action, action), eq(schema.activityLog.entityId, ids[key]!)));
 
   beforeAll(async () => {
     await db.insert(schema.user).values({ id: userId, name: "Store Keeper", email: `${userId}@example.test` });
@@ -67,11 +79,7 @@ describe.skipIf(!url)("parts delete (integration)", () => {
         .values({ garageId: gid, partNumber: `ZZ-${key}-${stamp}`, name: `ZZ ${key} ${stamp}`, brand, sellingPrice: 10000 })
         .returning({ id: schema.part.id })
         .then(([r]) => (ids[key] = r!.id));
-    await part(garageId, "A", "Bosch");
-    await part(garageId, "B", "Bosch");
-    await part(garageId, "C", "Bosch");
-    await part(garageId, "D", "Denso");
-    await part(garageId, "E", "Lumax");
+    for (const [key, brand] of [["A", "Bosch"], ["B", "Bosch"], ["C", "Bosch"], ["D", "Denso"], ["E", "Lumax"], ["F", "Bosch"], ["G", "Bosch"]] as const) await part(garageId, key, brand);
     await part(otherGarageId, "X", "Bosch");
     // A has stock history and sits on a purchase order with D.
     await db.insert(schema.stockLevel).values({ garageId, partId: ids.A!, branchId, onHand: "3" });
@@ -89,6 +97,7 @@ describe.skipIf(!url)("parts delete (integration)", () => {
     // C has stock reserved for an open job card: it can't be deleted.
     await db.insert(schema.stockLevel).values({ garageId, partId: ids.C!, branchId, onHand: "4", reserved: "1" });
     // E is on an open job card, waiting for stock (nothing reserved yet): it can't be deleted.
+    // G was issued on a delivered job card: no ledger row (the garage doesn't count stock), but history all the same.
     const [c] = await db.insert(schema.customer).values({ garageId, code: "CU-0001", name: "Ritu Mittal", phone: "+919836232582" }).returning();
     const [v] = await db
       .insert(schema.vehicle)
@@ -96,17 +105,15 @@ describe.skipIf(!url)("parts delete (integration)", () => {
       .returning();
     const [job] = await db.insert(schema.job).values({ garageId, branchId, jobNumber: `PD_${stamp}_1`, customerId: c!.id, vehicleId: v!.id }).returning();
     const [wo] = await db.insert(schema.workOrder).values({ garageId, jobId: job!.id, number: `PD_${stamp}_1`, status: "awaiting_parts" }).returning();
-    await db.insert(schema.workOrderLine).values({
-      workOrderId: wo!.id,
-      kind: "part",
-      partId: ids.E!,
-      description: "Headlamp bulb",
-      availability: "pending",
-      unitPrice: 50000,
-      taxableAmount: 50000,
-      total: 50000,
-    });
+    const [job2] = await db.insert(schema.job).values({ garageId, branchId, jobNumber: `PD_${stamp}_2`, customerId: c!.id, vehicleId: v!.id }).returning();
+    const [done] = await db.insert(schema.workOrder).values({ garageId, jobId: job2!.id, number: `PD_${stamp}_2`, status: "delivered" }).returning();
+    const line = { kind: "part" as const, unitPrice: 50000, taxableAmount: 50000, total: 50000 };
+    await db.insert(schema.workOrderLine).values([
+      { ...line, workOrderId: wo!.id, partId: ids.E!, description: "Headlamp bulb", availability: "pending" },
+      { ...line, workOrderId: done!.id, partId: ids.G!, description: "Wiper blade", availability: "issued" },
+    ]);
     actions = await import("@bms-carvolf/core/features/inventory/parts/actions");
+    queries = await import("@bms-carvolf/core/features/inventory/parts/queries");
   });
 
   afterAll(async () => {
@@ -126,68 +133,103 @@ describe.skipIf(!url)("parts delete (integration)", () => {
 
   it("refuses without the delete right", async () => {
     asGarage(["view", "edit"]);
-    const r = await actions.deleteParts({ ids: [ids.A!] });
-    expect(r.ok).toBe(false);
-    expect(await existing(["A"])).toEqual({ A: true });
+    expect((await actions.deleteParts({ ids: [ids.A!] })).ok).toBe(false);
+    expect((await actions.previewPartRemoval({ ids: [ids.A!] })).ok).toBe(false);
+    expect((await actions.restoreParts({ ids: [ids.A!] })).ok).toBe(false);
+    expect(await state(["A"])).toEqual({ A: "live" });
   });
 
-  it("deletes a part with its ledger and purchase order lines, and recomputes the order", async () => {
+  it("previews which parts are archived, deleted and kept, changing nothing", async () => {
+    asGarage(["view", "delete"]);
+    const r = await actions.previewPartRemoval({ ids: [ids.A!, ids.B!, ids.C!, ids.E!, ids.G!, ids.X!] });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.data.archive).toMatchObject({ count: 2, stocked: 1 });
+    expect(r.data.archive.names.map((p) => p.id).sort()).toEqual([ids.A, ids.G].sort());
+    expect(r.data.remove).toMatchObject({ count: 1, names: [{ id: ids.B }] });
+    expect(r.data.kept.count).toBe(2);
+    expect(await state(["A", "B", "C", "E", "G", "X"])).toEqual({ A: "live", B: "live", C: "live", E: "live", G: "live", X: "live" });
+  });
+
+  it("archives a part with history and keeps its ledger, purchase order lines and totals", async () => {
     asGarage(["view", "delete"]);
     const r = await actions.deletePart(ids.A!);
-    expect(r.ok).toBe(true);
-    expect(await existing(["A"])).toEqual({ A: false });
-    expect(await db.select().from(schema.stockMovement).where(eq(schema.stockMovement.partId, ids.A!))).toHaveLength(0);
-    expect(await db.select().from(schema.stockLevel).where(eq(schema.stockLevel.partId, ids.A!))).toHaveLength(0);
+    expect(r).toMatchObject({ ok: true, data: { archived: true } });
+    expect(await state(["A"])).toEqual({ A: "archived" });
+    expect(await db.select().from(schema.stockMovement).where(eq(schema.stockMovement.partId, ids.A!))).toHaveLength(1);
+    expect(await db.select().from(schema.stockLevel).where(eq(schema.stockLevel.partId, ids.A!))).toHaveLength(1);
     const lines = await db.select({ partId: schema.purchaseOrderLine.partId }).from(schema.purchaseOrderLine).where(eq(schema.purchaseOrderLine.purchaseOrderId, poId));
-    expect(lines.map((l) => l.partId)).toEqual([ids.D]);
+    expect(lines.map((l) => l.partId).sort()).toEqual([ids.A, ids.D].sort());
     const [po] = await db.select().from(schema.purchaseOrder).where(eq(schema.purchaseOrder.id, poId));
-    expect(po).toMatchObject({ subtotal: 10000, taxTotal: 1800, total: 11800, rowVersion: 1 });
-    const log = await db
-      .select({ entityId: schema.activityLog.entityId })
-      .from(schema.activityLog)
-      .where(and(eq(schema.activityLog.garageId, garageId), eq(schema.activityLog.action, "delete")));
-    expect(log.map((l) => l.entityId)).toContain(ids.A);
+    expect(po).toMatchObject({ subtotal: 30000, taxTotal: 5400, total: 35400, rowVersion: 0 });
+    expect(await logged("archive", "A")).toHaveLength(1);
   });
 
-  it("keeps a part an open job card is waiting for, with nothing reserved", async () => {
+  it("hides archived parts from the catalogue and shows them in the Archived view", async () => {
+    const live = await queries.matchingPartIds(garageId, branchId, stamp, {}, 100);
+    const archived = await queries.matchingPartIds(garageId, branchId, stamp, { archived: true }, 100);
+    expect(live).not.toContain(ids.A);
+    expect(archived).toEqual([ids.A]);
+  });
+
+  it("deletes a part that never moved for good, keeping its row in the activity log", async () => {
     asGarage(["view", "delete"]);
-    const r = await actions.deletePart(ids.E!);
-    expect(r.ok).toBe(false);
-    expect(r.message).toContain("open job cards");
-    expect(await existing(["E"])).toEqual({ E: true });
+    const r = await actions.deletePart(ids.B!);
+    expect(r).toMatchObject({ ok: true, data: { archived: false } });
+    expect(await state(["B"])).toEqual({ B: "gone" });
+    const [entry] = await logged("delete", "B");
+    expect(entry?.before).toMatchObject({ partNumber: `ZZ-B-${stamp}`, brand: "Bosch" });
   });
 
-  it("keeps the deleted part's row in the activity log", async () => {
-    const [entry] = await db
-      .select({ before: schema.activityLog.before })
-      .from(schema.activityLog)
-      .where(and(eq(schema.activityLog.garageId, garageId), eq(schema.activityLog.entityId, ids.A!)));
-    expect(entry?.before).toMatchObject({ partNumber: `ZZ-A-${stamp}`, brand: "Bosch" });
-  });
-
-  it("keeps a part with reserved stock and ignores another garage's", async () => {
+  it("keeps parts on open job cards and ignores another garage's", async () => {
     asGarage(["view", "delete"]);
+    const e = await actions.deletePart(ids.E!);
+    expect(e.ok).toBe(false);
+    expect(e.message).toContain("open job cards");
     expect((await actions.deletePart(ids.C!)).ok).toBe(false);
     const r = await actions.deleteParts({ ids: [ids.C!, ids.X!] });
     expect(r.ok).toBe(false);
-    expect(r.message).toContain("1 part not deleted");
-    expect(await existing(["C", "X"])).toEqual({ C: true, X: true });
+    expect(r.message).toContain("1 part kept");
+    expect(await state(["C", "E", "X"])).toEqual({ C: "live", E: "live", X: "live" });
   });
 
-  it("deletes every part matching the search and filters", async () => {
+  it("archives or deletes every part matching the search and filters", async () => {
     asGarage(["view", "delete"]);
     const r = await actions.deleteParts({ matching: { q: stamp, brand: "Bosch", stock: "not-a-filter" } });
     expect(r.ok).toBe(true);
-    if (r.ok) expect(r.data).toEqual({ deleted: 1, kept: 1 });
-    // B matched; C is reserved; D is another brand; X is another garage's.
-    expect(await existing(["B", "C", "D", "X"])).toEqual({ B: false, C: true, D: true, X: true });
+    // Live Bosch parts: C is reserved, F never moved, G was issued on a job card.
+    if (r.ok) expect(r.data).toEqual({ deleted: 2, archived: 1, kept: 1 });
+    expect(r.message).toBe("Archived 1 part and deleted 1 part. 1 part kept: it is on open job cards. Issue it or remove it from those job cards first.");
+    expect(await state(["C", "D", "F", "G", "X"])).toEqual({ C: "live", D: "live", F: "gone", G: "archived", X: "live" });
+  });
+
+  it("restores an archived part", async () => {
+    asGarage(["view", "delete"]);
+    const r = await actions.restoreParts({ ids: [ids.A!] });
+    expect(r).toMatchObject({ ok: true, data: { restored: 1, blocked: 0 } });
+    expect(await state(["A"])).toEqual({ A: "live" });
+    const [row] = await db.select({ isActive: schema.part.isActive }).from(schema.part).where(eq(schema.part.id, ids.A!));
+    expect(row?.isActive).toBe(true);
+    expect(await logged("restore", "A")).toHaveLength(1);
+  });
+
+  it("keeps a part archived when another live part has taken its number", async () => {
+    asGarage(["view", "delete"]);
+    expect((await actions.deletePart(ids.D!)).ok).toBe(true);
+    expect(await state(["D"])).toEqual({ D: "archived" });
+    await db.insert(schema.part).values({ garageId, partNumber: `zz-d-${stamp}`, name: `ZZ D2 ${stamp}`, sellingPrice: 10000 });
+    const r = await actions.restoreParts({ ids: [ids.D!] });
+    expect(r.ok).toBe(false);
+    expect(r.message).toContain("another part now uses that part number");
+    expect(await state(["D"])).toEqual({ D: "archived" });
   });
 
   it("says so when the parts are already gone, and rejects an empty selection", async () => {
     asGarage(["view", "delete"]);
-    const r = await actions.deleteParts({ ids: [ids.B!] });
+    const r = await actions.deleteParts({ ids: [ids.F!] });
     expect(r.ok).toBe(false);
     expect(r.message).toContain("already deleted");
     expect((await actions.deleteParts({ ids: [] })).ok).toBe(false);
+    expect((await actions.restoreParts({ ids: [ids.C!] })).message).toContain("no longer archived");
   });
 });

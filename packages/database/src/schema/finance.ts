@@ -112,7 +112,7 @@ export const invoiceLine = pgTable(
     total: money().notNull(),
     sortOrder: smallint().notNull().default(0),
   },
-  (t) => [index("invoice_line_invoice_idx").on(t.invoiceId)],
+  (t) => [index("invoice_line_invoice_idx").on(t.invoiceId), index("invoice_line_part_idx").on(t.partId)],
 );
 
 /** Money received. One payment can settle several invoices via allocations. */

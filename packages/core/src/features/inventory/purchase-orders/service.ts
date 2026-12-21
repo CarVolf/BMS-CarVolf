@@ -376,28 +376,3 @@ export async function cancelPurchaseOrder(tx: Tx, ctx: PoActor, id: string, reas
   });
   return { number: po.number };
 }
-
-/**
- * Remove deleted parts' lines from this garage's purchase orders, whatever their status, and
- * recompute each order's totals. Returns the purchase orders that changed.
- */
-export async function removePartsFromPurchaseOrders(tx: Tx, garageId: string, partIds: string[]): Promise<string[]> {
-  if (partIds.length === 0) return [];
-  const ours = tx.select({ id: purchaseOrder.id }).from(purchaseOrder).where(eq(purchaseOrder.garageId, garageId));
-  const removed = await tx
-    .delete(purchaseOrderLine)
-    .where(and(inArray(purchaseOrderLine.partId, partIds), inArray(purchaseOrderLine.purchaseOrderId, ours)))
-    .returning({ purchaseOrderId: purchaseOrderLine.purchaseOrderId });
-  const poIds = [...new Set(removed.map((r) => r.purchaseOrderId))];
-  for (const id of poIds) {
-    const lines = await tx
-      .select({ quantityOrdered: purchaseOrderLine.quantityOrdered, unitCost: purchaseOrderLine.unitCost, taxRate: purchaseOrderLine.taxRate })
-      .from(purchaseOrderLine)
-      .where(eq(purchaseOrderLine.purchaseOrderId, id));
-    await tx
-      .update(purchaseOrder)
-      .set({ ...totalsOf(lines), rowVersion: sql`${purchaseOrder.rowVersion} + 1`, updatedAt: new Date() })
-      .where(and(eq(purchaseOrder.id, id), eq(purchaseOrder.garageId, garageId)));
-  }
-  return poIds;
-}

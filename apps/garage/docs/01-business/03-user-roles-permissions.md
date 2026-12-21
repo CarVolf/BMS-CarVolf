@@ -340,7 +340,7 @@ What each right lets a person do, module by module. This is the contract every s
 | PERM-117 | View parts, stock, Part In, suppliers and purchase orders | Inventory V | Verified |
 | PERM-118 | Add parts, suppliers and purchase orders | Inventory C | Verified |
 | PERM-119 | Edit parts, adjust stock (with a reason), Record Part In, place and receive purchase orders | Inventory E | Verified |
-| PERM-120 | Delete parts (permanently), delete suppliers, cancel purchase orders | Inventory D | Verified |
+| PERM-120 | Delete parts (archived when they have history, deleted when they never moved), restore archived parts, delete suppliers, cancel purchase orders | Inventory D | Verified |
 | PERM-121 | Raise a purchase order from job card shortages | Inventory C | Verified |
 | PERM-122 | Every stock change goes through the stock ledger; no right allows editing stock levels directly | Verified (system rule) |
 | PERM-123 | Separate rights for "adjust stock" and "receive stock" so stores staff can receive without being able to write off | **Proposed** (today both are Inventory E) |

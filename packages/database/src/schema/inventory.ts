@@ -243,6 +243,8 @@ export const purchaseOrderLine = pgTable(
   },
   (t) => [
     index("purchase_order_line_po_idx").on(t.purchaseOrderId),
+    // Parts Catalogue → Delete checks whether a part is on any purchase order.
+    index("purchase_order_line_part_idx").on(t.partId),
     check("po_line_received_le_ordered", sql`${t.quantityReceived} <= ${t.quantityOrdered}`),
   ],
 );

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { PageTabs } from "@/components/layout/page-tabs";
 import { TabsRow } from "@/components/layout/tabs-row";
+import { QueryTabs } from "@/components/layout/query-tabs";
 import { Pagination } from "@/components/data-table/pagination";
 import { TableToolbar } from "@/components/data-table/table-toolbar";
 import { UrlSelectFilter } from "@/components/data-table/url-select-filter";
@@ -22,7 +23,9 @@ export default async function PartsPage({ searchParams }: PageProps<"/inventory/
   const ctx = await requireModule("inventory");
   const sp = await searchParams;
   const params = parseListParams(sp, PART_SORT);
+  const view = str(sp.view) === "archived" ? "archived" : "catalogue";
   const filters: PartFilters = {
+    archived: view === "archived" || undefined,
     category: str(sp.category),
     stock: (STOCK_FILTERS as readonly string[]).includes(str(sp.stock) ?? "") ? str(sp.stock) : undefined,
   };
@@ -39,7 +42,7 @@ export default async function PartsPage({ searchParams }: PageProps<"/inventory/
     rights.edit ? adjustableParts() : Promise.resolve([]),
   ]);
   const shared = { options: formOptions, parts, branchName: ctx.branch.name, can: rights, trackQuantity };
-  const filtered = Boolean(params.q || Object.values(filters).some(Boolean));
+  const filtered = Boolean(params.q || filters.category || filters.stock);
 
   return (
     <>
@@ -57,9 +60,20 @@ actions={rights.create || rights.edit || rights.export ? <PartsHeaderActions {..
             <UrlSelectFilter param="stock" label="Stock" options={STOCK_FILTERS.filter((s) => trackQuantity || s !== "low_stock").map((s) => ({ value: s, label: stockStatus[s].label }))} />
           </TableToolbar>
         }
-      />
+      >
+        <QueryTabs
+          param="view"
+          label="Catalogue or archived parts"
+          value={view}
+          tabs={[
+            { value: "catalogue", label: "Catalogue" },
+            { value: "archived", label: "Archived" },
+          ]}
+          className="mb-0"
+        />
+      </TabsRow>
       <Card className="gap-0 py-0">
-        <PartsTable rows={rows} total={total} filtered={filtered} {...shared} />
+        <PartsTable rows={rows} total={total} filtered={filtered} archived={view === "archived"} {...shared} />
         <Pagination total={total} page={params.page} size={params.size} />
       </Card>
     </>

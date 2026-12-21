@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { StatusBadge } from "@/components/carvolf/status-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@bms-carvolf/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@bms-carvolf/ui/table";
-import { stockStatus } from "@bms-carvolf/core/config/status";
+import { archivedTag, stockStatus } from "@bms-carvolf/core/config/status";
 import { PartDetailActions } from "@/features/inventory/parts/part-detail-actions";
 import { getPart, partFormOptions } from "@bms-carvolf/core/features/inventory/parts/queries";
 import { PART_TYPE_LABELS, partToInput, STOCK_REASON_LABELS } from "@bms-carvolf/core/features/inventory/parts/schemas";
@@ -32,13 +32,14 @@ export default async function PartPage({ params }: PageProps<"/inventory/parts/[
     getPart(id),
     rights.edit ? partFormOptions() : Promise.resolve({ categories: [], brands: [], models: [] }),
   ]);
-  if (!data || data.part.deletedAt) notFound();
+  if (!data) notFound();
   const p = data.part;
+  // Archived (deleted with history kept): read-only, with Restore for anyone who can delete parts.
+  const archivedAt = p.deletedAt;
   const here = data.levels.find((l) => l.branchId === data.activeBranch.id);
   const available = here?.available ?? "0";
   const track = data.trackQuantity;
   const status = stockStatus[stockView({ available, reorderLevel: p.reorderLevel, isAvailable: p.isAvailable }, track).status];
-  const anyReserved = data.levels.some((l) => toMilli(l.reserved) > 0);
   const fits = p.isUniversal ? "Universal" : data.models.map((m) => `${m.make} ${m.model}`).join(", ");
 
   return (
@@ -51,6 +52,13 @@ export default async function PartPage({ params }: PageProps<"/inventory/parts/[
       {/* Stock status and the part's actions share one row: status left, buttons right. */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          {archivedAt ? (
+            <>
+              <StatusBadge tone={archivedTag.color}>{archivedTag.label}</StatusBadge>
+              <span>Archived on {formatDate(archivedAt)}. Hidden from the catalogue and every part picker; its history is kept.</span>
+            </>
+          ) : (
+          <>
           <StatusBadge tone={status.color}>{status.label}</StatusBadge>
           {track ? (
             <span className="tabular-nums">
@@ -60,8 +68,10 @@ export default async function PartPage({ params }: PageProps<"/inventory/parts/[
           ) : (
             <span>Marked by hand; this garage doesn&rsquo;t count stock.</span>
           )}
+          </>
+          )}
         </div>
-        {(rights.edit || rights.delete) && (
+        {(archivedAt ? rights.delete : rights.edit || rights.delete) && (
           <div className="flex flex-wrap items-center justify-end gap-2">
             <PartDetailActions
               partId={p.id}
@@ -72,8 +82,8 @@ export default async function PartPage({ params }: PageProps<"/inventory/parts/[
               isAvailable={track ? null : p.isAvailable}
               adjustable={track ? { id: p.id, name: p.name, partNumber: p.partNumber, category: p.category ?? null, unit: p.unit, onHand: here?.onHand ?? "0", reserved: here?.reserved ?? "0" } : null}
               branchName={data.activeBranch.name}
-              reserved={anyReserved}
               can={rights}
+              archived={archivedAt != null}
             />
           </div>
         )}
@@ -101,6 +111,7 @@ export default async function PartPage({ params }: PageProps<"/inventory/parts/[
                 ["Max Level", track && p.maxLevel ? formatQty(p.maxLevel, p.unit) : null],
                 ["Added On", formatDate(p.createdAt)],
                 ["Last Updated", formatDate(p.updatedAt)],
+                ["Archived On", archivedAt ? formatDate(archivedAt) : null],
               ]}
             />
             <div className="mt-4">
