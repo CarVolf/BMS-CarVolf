@@ -11,11 +11,13 @@ import { archiveCustomer } from "@bms-carvolf/core/features/customers/actions";
 import { CustomerForm } from "./customer-form";
 import type { CustomerInput } from "@bms-carvolf/core/features/customers/schemas";
 import { Presence } from "@bms-carvolf/ui/presence";
+import { CallButton } from "@/components/carvolf/call-button";
 
-/** Profile header actions: WhatsApp, Edit, Add Vehicle, Archive — each shown only with the right. */
+/** Profile header actions: Call, WhatsApp, Edit, Add Vehicle, Archive — each shown only with the right. */
 export function CustomerProfileActions({
   customerId,
   name,
+  phone,
   whatsapp,
   defaults,
   locations,
@@ -23,6 +25,7 @@ export function CustomerProfileActions({
 }: {
   customerId: string;
   name: string;
+  phone: string | null;
   whatsapp: string | null;
   defaults: Partial<CustomerInput>;
   locations: LocationOptions;
@@ -35,6 +38,7 @@ export function CustomerProfileActions({
 
   return (
     <>
+      <CallButton phone={phone} name={name} />
       {whatsapp && (
         <Button
           variant="outline" asChild><a href={`https://wa.me/${whatsapp.replace(/^\+/, "")}`} target="_blank" rel="noreferrer"><MessageCircle />WhatsApp</a></Button>

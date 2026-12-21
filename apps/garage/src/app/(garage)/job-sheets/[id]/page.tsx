@@ -267,7 +267,7 @@ export default async function JobSheetPage({ params }: PageProps<"/job-sheets/[i
             </dl>
           </CardContent>
         </Card>
-        <JobStrip job={job} />
+        <JobStrip job={job} call />
         {wo.isLocked && (
           <p className="flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
             <Lock className="size-4 text-muted-foreground" aria-hidden />

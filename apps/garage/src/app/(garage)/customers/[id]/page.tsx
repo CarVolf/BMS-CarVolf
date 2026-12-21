@@ -75,6 +75,7 @@ export default async function CustomerProfilePage({ params, searchParams }: Page
             <CustomerProfileActions
               customerId={c.id}
               name={c.name}
+              phone={c.phone}
               whatsapp={c.whatsapp ?? c.phone}
               locations={locations}
               can={{

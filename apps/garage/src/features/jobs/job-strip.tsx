@@ -4,12 +4,15 @@ import { jobStage } from "@bms-carvolf/core/config/status";
 import { formatKm } from "@bms-carvolf/utils/format";
 import type { JobSummary } from "@bms-carvolf/core/features/jobs/queries";
 import { NEW_TAB } from "@bms-carvolf/core/lib/new-tab";
+import { formatMobile } from "@bms-carvolf/core/lib/validation";
+import { CallButton } from "@/components/carvolf/call-button";
 
 /**
  * One-line visit header shared by inspection, estimate and job card pages:
- * Job ID · vehicle · customer · odometer · fuel · stage.
+ * Job ID · vehicle · customer · odometer · fuel · stage. With `call`, it also shows the customer's
+ * mobile and a Call button (job card, a tablet screen).
  */
-export function JobStrip({ job, showStage = true }: { job: JobSummary; showStage?: boolean }) {
+export function JobStrip({ job, showStage = true, call = false }: { job: JobSummary; showStage?: boolean; call?: boolean }) {
   const tag = jobStage[job.stage];
   const items: [string, React.ReactNode][] = [
     ["Job ID", <span key="j" className="font-mono">{job.jobNumber}</span>],
@@ -25,6 +28,7 @@ export function JobStrip({ job, showStage = true }: { job: JobSummary; showStage
         {job.customer.name}
       </Link>,
     ],
+    ...(call && job.customer.phone ? ([["Mobile", <span key="m" className="tabular-nums">{formatMobile(job.customer.phone)}</span>]] as [string, React.ReactNode][]) : []),
     ["Odometer", job.odometerIn != null ? formatKm(job.odometerIn) : "—"],
   ];
   return (
@@ -37,6 +41,7 @@ export function JobStrip({ job, showStage = true }: { job: JobSummary; showStage
           </div>
         ))}
       </dl>
+      {call && <CallButton phone={job.customer.phone} name={job.customer.name} size="lg" />}
       {showStage && <StatusBadge tone={tag.color}>{tag.label}</StatusBadge>}
     </div>
   );
