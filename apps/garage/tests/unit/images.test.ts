@@ -15,6 +15,12 @@ describe("uploaded images", () => {
     expect(imageProblem({ type: "image/png", size: UPLOAD_MAX_BYTES + 1 }, { maxBytes: UPLOAD_MAX_BYTES, types: IMAGE_TYPES })).toMatch(/3 MB/);
   });
 
+  it("refuses HEIC with a message naming what is accepted (the browser converts iPhone photos to JPEG first)", () => {
+    for (const type of ["image/heic", "image/heif", "image/HEIC"]) {
+      expect(imageProblem({ type, size: 1000 }, { maxBytes: UPLOAD_MAX_BYTES, types: IMAGE_TYPES })).toMatch(/HEIC.*JPG, PNG or WebP/);
+    }
+  });
+
   it("allows SVG only for brand logos", () => {
     expect(imageProblem({ type: "image/svg+xml", size: 10 }, { maxBytes: UPLOAD_MAX_BYTES, types: BRAND_IMAGE_TYPES })).toBeNull();
   });

@@ -870,7 +870,7 @@ export const mobilePaths: Paths = {
                 title: { type: "string", minLength: 1, maxLength: 120, description: "The part or area checked." },
                 result: { type: "string", enum: ["ok", "attention", "issue"] },
                 note: { type: "string", maxLength: 500 },
-                photo: { type: "string", format: "binary", contentMediaType: "image/jpeg", description: "Optional JPEG, PNG or WebP, up to 3 MB." },
+                photo: { type: "string", format: "binary", contentMediaType: "image/jpeg", description: "Optional JPEG, PNG or WebP, up to 3 MB. HEIC is refused with 422: convert iPhone photos to JPEG on the device." },
               },
               ["title", "result"],
             ),
