@@ -1,6 +1,8 @@
 import "server-only";
 import { getInventorySettings } from "../settings/settings-store";
 import { stockOption, type StockOption } from "../inventory/parts/stock-helpers";
+import { fitOf, partFitIndex, vehicleFit, type PartFit } from "../inventory/parts/fit-queries";
+import type { CarFit } from "../job-sheets/fitment";
 import { and, asc, count, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { byLastActivity } from "../jobs/last-activity";
 import { db } from "../../server/db";
@@ -160,11 +162,17 @@ export type InspectionPartOption = {
   unit: string;
   sellingPrice: number;
   taxRate: number;
-} & StockOption; // available is "0" when the garage doesn't count stock; see stockOption
+  isUniversal: boolean;
+} & StockOption & // available is "0" when the garage doesn't count stock; see stockOption
+  PartFit;
 
-/** Active catalogue parts with available stock at one branch, for the Replace part picker. */
-export async function partOptions(garageId: string, branchId: string): Promise<InspectionPartOption[]> {
-  const rows = await db
+/**
+ * Active catalogue parts with available stock at one branch and the cars each fits, for the Replace
+ * part picker, and where the job's car sits in the Vehicle Master, for its parts filter.
+ */
+export async function partOptions(garageId: string, branchId: string, vehicleId: string): Promise<{ parts: InspectionPartOption[]; car: CarFit }> {
+  const [rows, fits, car, settings] = await Promise.all([
+    db
     .select({
       id: part.id,
       partNumber: part.partNumber,
@@ -175,14 +183,19 @@ export async function partOptions(garageId: string, branchId: string): Promise<I
       sellingPrice: part.sellingPrice,
       taxRate: part.taxRate,
       isAvailable: part.isAvailable,
+      isUniversal: part.isUniversal,
       available: sql<string>`coalesce((${stockLevel.onHand} - ${stockLevel.reserved})::text, '0')`,
     })
     .from(part)
     .leftJoin(stockLevel, and(eq(stockLevel.partId, part.id), eq(stockLevel.garageId, garageId), eq(stockLevel.branchId, branchId)))
     .where(and(eq(part.garageId, garageId), isNull(part.deletedAt), eq(part.isActive, true)))
-    .orderBy(asc(part.name));
-  const track = (await getInventorySettings(garageId)).trackQuantity;
-  return rows.map(({ isAvailable, available, ...r }) => ({ ...r, ...stockOption(available, isAvailable, track) }));
+    .orderBy(asc(part.name)),
+    partFitIndex(garageId),
+    vehicleFit(garageId, vehicleId),
+    getInventorySettings(garageId),
+  ]);
+  const track = settings.trackQuantity;
+  return { parts: rows.map(({ isAvailable, available, ...r }) => ({ ...r, ...stockOption(available, isAvailable, track), ...fitOf(fits, r) })), car };
 }
 
 /** Active staff of the garage, for inspector and advisor pickers. */

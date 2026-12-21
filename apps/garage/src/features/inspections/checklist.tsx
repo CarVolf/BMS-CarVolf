@@ -33,6 +33,8 @@ import { finishInspection, markInspectionRwr, saveInspection } from "@bms-carvol
 import { planJobSheet, planSummary, type PlanPart } from "@bms-carvolf/core/features/inspections/plan";
 import { RESULTS, type InspectionItemInput, type InspectionResult, type InspectionType, type Priority } from "@bms-carvolf/core/features/inspections/schemas";
 import type { InspectionPartOption } from "@bms-carvolf/core/features/inspections/queries";
+import type { CarFit } from "@bms-carvolf/core/features/job-sheets/fitment";
+import { usePartFit } from "@/features/inventory/parts/part-fit";
 import { NEW_TAB } from "@bms-carvolf/core/lib/new-tab";
 
 export type ChecklistItem = {
@@ -58,6 +60,8 @@ type Props = {
   job: { id: string; jobNumber: string };
   items: ChecklistItem[];
   parts: InspectionPartOption[];
+  /** Where the job's car sits in the Vehicle Master, for the parts filter; null when read-only. */
+  car: CarFit | null;
   workOrder: { id: string; number: string } | null;
   /** Why the checklist can't change (completed, visit closed, no edit right); null when editable. */
   readOnlyReason: string | null;
@@ -99,7 +103,7 @@ let seq = 0;
 const newKey = () => `row-${++seq}`;
 const isDefault = (r: { section: string; component: string }) => HINTS.has(`${r.section}:${r.component}`);
 
-export function InspectionChecklist({ inspection, job, items, parts, workOrder, readOnlyReason, can, strip }: Props) {
+export function InspectionChecklist({ inspection, job, items, parts, car, workOrder, readOnlyReason, can, strip }: Props) {
   const router = useRouter();
   const goNext = useNextStep();
   const readOnly = readOnlyReason !== null;
@@ -252,6 +256,7 @@ export function InspectionChecklist({ inspection, job, items, parts, workOrder, 
                 readOnly={readOnly}
                 showMissing={showMissing}
                 parts={parts}
+                car={car}
                 partsById={partsById}
                 onPatch={patch}
                 onAdd={(name) => addRow(s.key, name)}
@@ -365,6 +370,7 @@ function SectionCard({
   readOnly,
   showMissing,
   parts,
+  car,
   partsById,
   onPatch,
   onAdd,
@@ -375,6 +381,7 @@ function SectionCard({
   readOnly: boolean;
   showMissing: boolean;
   parts: InspectionPartOption[];
+  car: CarFit | null;
   partsById: Map<string, InspectionPartOption>;
   onPatch: (key: string, next: Partial<ChecklistItem>) => void;
   onAdd: (name: string) => void;
@@ -413,6 +420,7 @@ function SectionCard({
             readOnly={readOnly}
             missing={showMissing && !r.result}
             parts={parts}
+            car={car}
             partsById={partsById}
             onPatch={(next) => onPatch(r.key, next)}
             onRemove={!readOnly && !isDefault(r) ? () => onRemove(r.key) : undefined}
@@ -463,6 +471,7 @@ function ItemRow({
   readOnly,
   missing,
   parts,
+  car,
   partsById,
   onPatch,
   onRemove,
@@ -471,21 +480,24 @@ function ItemRow({
   readOnly: boolean;
   missing: boolean;
   parts: InspectionPartOption[];
+  car: CarFit | null;
   partsById: Map<string, InspectionPartOption>;
   onPatch: (next: Partial<ChecklistItem>) => void;
   onRemove?: () => void;
 }) {
   const hint = HINTS.get(`${row.section}:${row.component}`);
   const part = row.partId ? partsById.get(row.partId) : undefined;
+  // Parts that fit the job's car and universal parts; the row's chosen part stays listed.
+  const fit = usePartFit(parts, car, row.partId ? [row.partId] : []);
   const partOptions = useMemo(
     () =>
-      parts.map((p) => ({
+      fit.shown.map((p) => ({
         value: p.id,
         label: p.name,
         group: p.category || "Other Parts",
-        sub: [p.partNumber, p.brand, stockLabel(p, (q) => formatQty(q, p.unit))].filter(Boolean).join(" · "),
+        sub: [p.partNumber, p.fits, p.brand, stockLabel(p, (q) => formatQty(q, p.unit))].filter(Boolean).join(" · "),
       })),
-    [parts],
+    [fit.shown],
   );
 
   if (readOnly) {
@@ -562,7 +574,8 @@ function ItemRow({
             value={row.partId ?? ""}
             onChange={(v) => onPatch({ partId: v || null })}
             options={partOptions}
-            placeholder="Search parts"
+            footer={fit.footer}
+            placeholder="Search part no., name or car"
             emptyText="No part matches. Add it in Inventory first."
           />
         )}

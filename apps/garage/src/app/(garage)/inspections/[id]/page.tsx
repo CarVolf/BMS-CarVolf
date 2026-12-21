@@ -27,12 +27,15 @@ export default async function InspectionPage({ params }: { params: Promise<{ id:
         ? "You can view this checklist. Ask a service advisor or technician to fill it in."
         : null;
   // Parts are picked only while the checklist is editable; a read-only view needs names only.
-  const parts =
+  const { parts, car } =
     readOnlyReason === null
-      ? await partOptions(ctx.garage.id, data.job.branchId)
-      : data.items
-          .filter((i) => i.partId && i.partName)
-          .map((i) => ({ id: i.partId!, name: i.partName!, partNumber: i.partNumber ?? "", category: null, brand: null, unit: "nos", sellingPrice: 0, taxRate: 0, available: "0", inStock: false, trackQuantity: false }));
+      ? await partOptions(ctx.garage.id, data.job.branchId, data.job.vehicle.id)
+      : {
+          car: null,
+          parts: data.items
+            .filter((i) => i.partId && i.partName)
+            .map((i) => ({ id: i.partId!, name: i.partName!, partNumber: i.partNumber ?? "", category: null, brand: null, unit: "nos", sellingPrice: 0, taxRate: 0, available: "0", inStock: false, trackQuantity: false, isUniversal: false, modelIds: [], makeIds: [], fits: "" })),
+        };
   return (
     <InspectionChecklist
       key={`${data.status}-${data.updatedAt.toISOString()}`}
@@ -55,6 +58,7 @@ export default async function InspectionPage({ params }: { params: Promise<{ id:
         remarks: i.remarks,
       }))}
       parts={parts}
+      car={car}
       workOrder={data.workOrder}
       readOnlyReason={readOnlyReason}
       can={{ edit: canEdit, rwr: canEdit && can(ctx.access, "rwr", "create") }}
