@@ -20,7 +20,7 @@ const REASONS: Record<string, { title: string; description: string }> = {
 export default function NoAccess({ searchParams }: PageProps<"/no-access">) {
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-8 bg-background p-6">
-      <BrandLogo variant="dark" className="w-40" />
+      <BrandLogo variant="dark" className="w-40" eager />
       <div className="w-full max-w-md rounded-xl border border-border bg-card">
         <Suspense fallback={<div className="h-56" />}>
           <Message searchParams={searchParams} />

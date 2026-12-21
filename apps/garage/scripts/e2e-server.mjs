@@ -47,6 +47,10 @@ config({ path: [path.join(ROOT, ".env.local"), path.join(ROOT, ".env")], quiet: 
 const env = {
   ...process.env,
   DATABASE_URL: `postgres://postgres:postgres@127.0.0.1:${DB_PORT}/postgres`,
+  // Keep both snapshots and fixtures on the disposable DB even when a runtime URL is configured.
+  DATABASE_APP_URL: "",
+  // PGlite shares one backend. Avoid interleaving parallel queries on separate pool connections.
+  DB_POOL_MAX: "1",
   BETTER_AUTH_URL: `http://localhost:${APP_PORT}`,
   SEED_DEMO_USERS: "true",
   DEV_LOGIN_AUTOFILL: "false",
@@ -91,10 +95,18 @@ function run(cmd, args, opts = {}) {
   });
 }
 
-function stop(code = 0) {
+async function stop(code = 0) {
   if (stopping) return;
   stopping = true;
-  for (const c of children.reverse()) if (c.exitCode === null) c.kill("SIGTERM");
+  // Let Next close its database connections before terminating PGlite.
+  const [db, ...servers] = children;
+  const closed = servers.map((server) => new Promise((resolve) => {
+    if (server.exitCode !== null || server.signalCode !== null) return resolve();
+    server.once("exit", resolve);
+    server.kill("SIGTERM");
+  }));
+  await Promise.race([Promise.all(closed), new Promise((resolve) => setTimeout(resolve, 1_000).unref())]);
+  if (db && db.exitCode === null && db.signalCode === null) db.kill("SIGTERM");
   setTimeout(() => process.exit(code), 1500).unref();
 }
 process.on("SIGTERM", () => stop(0));

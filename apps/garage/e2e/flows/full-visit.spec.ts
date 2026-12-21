@@ -25,7 +25,7 @@ test("full visit: check-in, estimate, job sheet, QC, bill, gate pass, delivered"
   });
 
   await test.step("verify the OTP at the gate and mark delivered", async () => {
-    await page.getByLabel(`OTP for ${gatePass.number}`).fill(gatePass.otp);
+    await page.getByLabel("OTP from Receiver").fill(gatePass.otp);
     await page.getByRole("button", { name: "Mark Delivered" }).click();
     await expect(page.getByText(/is delivered\.|Left the garage/).first()).toBeVisible();
   });

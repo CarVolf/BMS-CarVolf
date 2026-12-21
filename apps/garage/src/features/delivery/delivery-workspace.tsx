@@ -99,7 +99,7 @@ function JobDetails({ data }: { data: DeliveryWorkspaceData }) {
   return (
     <>
       <div className="flex items-center gap-4">
-        <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-sm font-medium text-muted-foreground">
+        <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-sm font-medium text-foreground/80">
           {initials(job.customer.name)}
         </span>
         <div className="min-w-0">
@@ -216,7 +216,7 @@ function PaymentSummary({ data }: { data: DeliveryWorkspaceData }) {
 function Amount({ label, value, className }: { label: string; value: number; className?: string }) {
   return (
     <div className="min-w-0 rounded-lg bg-muted px-2.5 py-3 sm:px-3">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dt className="text-xs text-foreground/80">{label}</dt>
       <dd className={cn("mt-1 text-sm font-medium tabular-nums [overflow-wrap:anywhere] sm:text-base", className)}>{money(value)}</dd>
     </div>
   );
@@ -457,11 +457,11 @@ function IssuedPass({
       </dl>
       {otp ? (
         <div className="flex flex-col gap-1 rounded-lg bg-muted px-4 py-3">
-          <p className="text-xs text-muted-foreground">Gate OTP</p>
+          <p className="text-xs text-foreground/80">Gate OTP</p>
           <p data-gate-otp className="font-mono text-2xl font-semibold tracking-[0.3em]">
             {otp.otp}
           </p>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-foreground/80">
             Give this to {pass.receiverName}. Valid until {formatDateTime(otp.otpExpiresAt)}. It isn&apos;t shown again: if it&apos;s lost, issue a new gate pass.
           </p>
         </div>

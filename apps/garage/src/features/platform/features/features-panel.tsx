@@ -250,8 +250,8 @@ export function FeaturesPanel({ scope, items }: { scope: FeatureScope; items: Fe
                         className={cn("flex w-full items-center gap-3 px-6 py-2 text-left hover:bg-accent md:px-4", selected && "bg-info-subtle hover:bg-info-subtle")}
                       >
                         <Icon className={cn("size-4 shrink-0", selected || st.someOn ? "text-primary" : "text-muted-foreground")} aria-hidden />
-                        <span className={cn("min-w-0 flex-1 truncate text-sm", selected && "font-medium text-primary")}>{entry.label}</span>
-                        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{st.screens.length ? `${st.onN}/${st.screens.length}` : <Lock className="size-3.5" aria-label="Always on" />}</span>
+                        <span className={cn("min-w-0 flex-1 truncate text-sm", selected && "font-medium text-info-text")}>{entry.label}</span>
+                        <span className={cn("shrink-0 text-xs tabular-nums", selected ? "text-info-text" : "text-muted-foreground")}>{st.screens.length ? `${st.onN}/${st.screens.length}` : <Lock className="size-3.5" aria-label="Always on" />}</span>
                       </button>
                     </li>
                   );

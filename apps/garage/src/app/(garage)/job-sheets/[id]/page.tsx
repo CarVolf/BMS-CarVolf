@@ -380,8 +380,8 @@ export default async function JobSheetPage({ params }: PageProps<"/job-sheets/[i
                   <dt>Estimated Total</dt>
                   <dd className="tabular-nums">{formatINR(totals.total / 100)}</dd>
                 </div>
-                <p className="text-xs text-muted-foreground">GST shown as CGST + SGST on the invoice, or IGST for an inter-state customer.</p>
               </dl>
+              <p className="text-xs text-muted-foreground">GST shown as CGST + SGST on the invoice, or IGST for an inter-state customer.</p>
               <DetailList
                 columns={1}
                 items={[

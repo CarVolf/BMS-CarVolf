@@ -31,13 +31,12 @@ export function GaragePicker({ garages, selectedId, total }: { garages: MatrixGa
         variant="outline"
         aria-pressed={all}
         onClick={() => router.push("/admin/features")}
-        className={cn(all && "border-primary bg-info-subtle text-primary hover:bg-info-subtle")}
+        className={cn(all && "border-primary bg-info-subtle text-info-text hover:bg-info-subtle")}
       >
         <Layers />
         All Garages
       </Button>
       <CatalogPicker
-        aria-label="Garage"
         value={selectedId ?? ""}
         display={selected?.name}
         groups={[{ label: "", items }]}

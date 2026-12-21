@@ -31,19 +31,16 @@ export function ProfileMenu({ user }: { user: { name: string; subtitle: string; 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label={`Account: ${user.name}, ${user.subtitle}`}
         className="flex h-10 items-center gap-2.5 rounded-lg px-1.5 text-left outline-none transition-colors duration-[120ms] ease-out hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring data-open:bg-accent md:pr-2.5"
       >
-        <span
-          aria-hidden
-          className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-xs font-medium text-primary-foreground"
-        >
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-xs font-medium text-primary-foreground">
           {initials(user.name)}
         </span>
-        <span className="hidden max-w-44 min-w-0 md:block">
+        <span className="max-w-44 min-w-0 max-md:sr-only md:block">
           <span className="block truncate text-sm font-medium text-foreground">{user.name}</span>
           <span className="block truncate text-xs text-muted-foreground">{user.subtitle}</span>
         </span>
+        <span className="sr-only">Account menu</span>
         <ChevronDown aria-hidden className="hidden size-4 text-muted-foreground md:block" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">

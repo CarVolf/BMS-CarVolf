@@ -1,5 +1,5 @@
 import { asRole, expect, test } from "../support/test";
-import { checkInVehicle, pickOption, selectOption } from "../support/flows";
+import { checkInVehicle, pickCatalogItem, selectOption } from "../support/flows";
 
 asRole("cco");
 
@@ -21,7 +21,7 @@ test("inspection: worn part becomes a job sheet task", async ({ page }) => {
     for (let i = 0; i < n; i++) await groups.nth(i).getByRole("radio", { name: "OK" }).click();
     await selectOption(page, page.getByRole("combobox", { name: "Condition of Front Brake Pads" }), "Worn");
     await expect(page.getByRole("combobox", { name: "Action for Front Brake Pads" })).toHaveText(/Replace/);
-    await pickOption(page, page.getByRole("combobox", { name: "Part for Front Brake Pads" }), "BP-SW", /Front Brake Pads/);
+    await pickCatalogItem(page, "Part for Front Brake Pads", "BP-SW", /Front Brake Pads/);
   });
 
   await test.step("complete: the job sheet opens with the task", async () => {
@@ -29,9 +29,8 @@ test("inspection: worn part becomes a job sheet task", async ({ page }) => {
     const dialog = page.getByRole("dialog", { name: /^Complete INS-/ });
     await dialog.getByRole("button", { name: "Complete Inspection" }).click();
     await expect(dialog).toBeHidden();
-    const sheet = page.getByRole("complementary", { name: "Job sheet preview" }).getByRole("link", { name: /^WO-/ });
-    await sheet.click();
     await expect(page).toHaveURL(/\/job-sheets\/[0-9a-f-]+$/);
+    await expect(page.getByRole("heading", { level: 1, name: /^JC-/ })).toBeVisible();
     await expect(page.getByText(/Replace · Front Brake Pads/).first()).toBeVisible();
     await expect(page.getByText(/BP-SW-1102|Front Brake Pads Set/).first()).toBeVisible();
   });

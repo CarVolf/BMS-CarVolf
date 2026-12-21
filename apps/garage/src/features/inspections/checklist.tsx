@@ -614,7 +614,7 @@ function ResultSegment({
             aria-checked={selected}
             onClick={() => onChange(selected ? null : r)}
             className={cn(
-              "inline-flex h-10 min-w-24 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+              "inline-flex h-10 min-w-24 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-medium text-foreground/80 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
               selected && TONE[inspectionResult[r].color],
             )}
           >

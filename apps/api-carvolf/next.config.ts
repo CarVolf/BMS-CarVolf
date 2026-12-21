@@ -35,6 +35,7 @@ export const DOCS_CSP =
 const nextConfig: NextConfig = {
   // Core's cached readers use "use cache" (packages/core/src/server/reference-cache.ts).
   cacheComponents: true,
+  partialPrefetching: true,
   poweredByHeader: false,
   // Workspace packages ship TypeScript source; Next compiles them with the app.
   transpilePackages: ["@bms-carvolf/authorization", "@bms-carvolf/config", "@bms-carvolf/core", "@bms-carvolf/database", "@bms-carvolf/utils"],

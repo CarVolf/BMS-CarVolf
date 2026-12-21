@@ -12,8 +12,9 @@ export default async function globalTeardown() {
   const file = path.join(E2E_DIR, "pids.json");
   if (!existsSync(file)) return;
   const pids = JSON.parse(readFileSync(file, "utf8")) as number[];
-  await new Promise((r) => setTimeout(r, 2_000));
-  for (const pid of pids) {
+  // Give the stack supervisor time to stop both Next servers before PGlite.
+  for (const [index, pid] of pids.entries()) {
+    if (index === 1) await new Promise((r) => setTimeout(r, 2_000));
     try {
       process.kill(pid, "SIGTERM");
     } catch {
