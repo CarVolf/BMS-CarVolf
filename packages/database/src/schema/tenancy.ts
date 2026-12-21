@@ -16,7 +16,7 @@ import {
 } from "./enums";
 import { money, pk, rateBp, softDelete, timestamps, tstz } from "./_columns";
 import { user } from "./auth";
-import { addon, city, plan, serviceMaster, state } from "./platform";
+import { addon, city, plan, serviceCategory, serviceMaster, state } from "./platform";
 
 /*
  * Tenant layer. A garage is the tenant; every table below and in the domain files
@@ -160,6 +160,25 @@ export const garageModuleOverride = pgTable(
     updatedAt: tstz().notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.garageId, t.moduleKey] })],
+);
+
+/**
+ * Service categories left unticked for a garage in the Add Garage wizard. Their services are never
+ * added to the garage's catalogue (garage-sync.ts). No row means the garage offers the category, so
+ * categories added to Service Master later reach every garage.
+ */
+export const garageServiceCategoryExclusion = pgTable(
+  "garage_service_category_exclusion",
+  {
+    garageId: uuid()
+      .notNull()
+      .references(() => garage.id, { onDelete: "cascade" }),
+    categoryId: uuid()
+      .notNull()
+      .references(() => serviceCategory.id, { onDelete: "cascade" }),
+    createdAt: tstz().notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.garageId, t.categoryId] })],
 );
 
 /** Business-detail changes (e.g. branch GSTIN) that need CarVolf approval. */

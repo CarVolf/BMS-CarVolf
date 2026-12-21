@@ -189,7 +189,7 @@ export async function wizardServiceOptions() {
     const rows = restricted.filter((r) => r.planId === p.id);
     byPlan[p.id] = rows.length ? rows.map((r) => r.serviceId).filter((id) => activeIds.has(id)) : all.map((s) => s.id);
   }
-  return { services: all.map((s) => ({ id: s.id, name: s.name, category: s.category, price: s.price })), byPlan };
+  return { services: all.map((s) => ({ id: s.id, name: s.name, categoryId: s.categoryId, category: s.category, price: s.price })), byPlan };
 }
 export type WizardServiceOptions = Awaited<ReturnType<typeof wizardServiceOptions>>;
 

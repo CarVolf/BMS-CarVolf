@@ -89,6 +89,7 @@ export const BACKUP_TABLES: Record<string, Entry> = {
   garage_subscription: { mode: "skip", why: "platform" },
   garage_addon: { mode: "skip", why: "platform" },
   garage_module_override: { mode: "skip", why: "platform" },
+  garage_service_category_exclusion: { mode: "skip", why: "platform" },
   garage_change_request: { mode: "skip", why: "platform" },
   change_request_file: { mode: "skip", why: "platform" },
   support_grant: { mode: "skip", why: "platform" },

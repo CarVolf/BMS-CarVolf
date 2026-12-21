@@ -351,6 +351,13 @@
       "when": 1797570172889,
       "tag": "0049_inventory_master_drop_starter",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1797829284337,
+      "tag": "0050_garage_service_category_exclusion",
+      "breakpoints": true
     }
   ]
 }

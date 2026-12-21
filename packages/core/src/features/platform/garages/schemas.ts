@@ -86,7 +86,10 @@ export const planStepSchema = z.object({
   planId: z.uuid("Choose a plan."),
   cycle: z.enum(BILLING_CYCLES),
   startTrial: z.boolean(),
-  serviceIds: z.array(z.uuid()).max(2000),
+  /** Unused since every service of a ticked category is copied; kept so older clients still validate. */
+  serviceIds: z.array(z.uuid()).max(2000).default([]),
+  /** Service categories ticked in the wizard. Absent means every category the plan offers. */
+  categoryIds: z.array(z.uuid()).max(500).optional(),
 });
 
 export const preferencesSchema = z.object({
