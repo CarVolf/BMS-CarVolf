@@ -11,7 +11,7 @@ import {
   folderPermission,
   forgetLocalFolder,
   getLocalFolder,
-  KEEP_LOCAL,
+  KEEP_BACKUPS,
   localBackupSupported,
   saveLatestToFolder,
   type LocalFolder,
@@ -119,7 +119,7 @@ export function LocalBackupCard({ garageId }: { garageId: string }) {
         ) : !folder ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">
-              Choose a folder on this computer, such as an external drive. While CarVolf is open here, each new backup is saved there and the last {KEEP_LOCAL} are kept.
+              Choose a folder on this computer, such as an external drive. While CarVolf is open here, each new backup is saved there and the last {KEEP_BACKUPS} are kept.
             </p>
             <Button variant="outline" disabled={pending || supported === null} onClick={choose}>
               <FolderOpen />

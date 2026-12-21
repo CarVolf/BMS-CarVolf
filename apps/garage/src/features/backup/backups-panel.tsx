@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { CloudUpload, DatabaseBackup, Download, HardDrive, History, ImageUp, Unplug } from "lucide-react";
+import { CloudUpload, DatabaseBackup, Download, HardDrive, History, ImageUp, Trash2, Unplug } from "lucide-react";
 import { formatDateTime } from "@bms-carvolf/utils/format";
 import { Alert, AlertDescription, AlertTitle } from "@bms-carvolf/ui/alert";
 import { Button } from "@bms-carvolf/ui/button";
@@ -21,6 +21,8 @@ import { backupStatus } from "@bms-carvolf/core/config/status";
 import {
   backUpNow,
   connectGoogleDrive,
+  deleteBackup,
+  deleteDriveBackup,
   disconnectGoogleDrive,
   listDriveBackups,
   previewBackupRestore,
@@ -29,7 +31,7 @@ import {
   saveBackupSchedule,
   type DriveBackup,
 } from "@bms-carvolf/core/features/backup/actions";
-import { FREQUENCY_LABELS } from "@bms-carvolf/core/features/backup/constants";
+import { FREQUENCY_LABELS, KEEP_BACKUPS } from "@bms-carvolf/core/features/backup/constants";
 import type { BackupRow, BackupsData } from "@bms-carvolf/core/features/backup/queries";
 import type { RestorePreview } from "@bms-carvolf/core/server/backup/restore";
 import { LocalBackupCard } from "./local-backup";
@@ -39,6 +41,7 @@ const FREQUENCY_OPTIONS = (Object.keys(FREQUENCY_LABELS) as (keyof typeof FREQUE
 
 type Source = { backupId: string } | { driveFileId: string };
 type RestoreTarget = { source: Source; label: string };
+type DeleteTarget = { source: Source; label: string; inDrive: boolean; safety: boolean };
 
 export function BackupsPanel({
   data,
@@ -62,6 +65,7 @@ export function BackupsPanel({
   const [schedule, setSchedule] = useState(data.schedule);
   const [driveList, setDriveList] = useState<DriveBackup[] | null>(null);
   const [restoring, setRestoring] = useState<RestoreTarget | null>(null);
+  const [deleting, setDeleting] = useState<DeleteTarget | null>(null);
 
   if (!data.enabled) {
     return (
@@ -110,7 +114,8 @@ export function BackupsPanel({
             )}
           </div>
           <p className="text-sm text-muted-foreground">
-            A backup holds customers, vehicles, job cards, estimates, invoices, payments, parts and stock, and the garage&apos;s settings. Staff, roles and your plan aren&apos;t restored from a backup.
+            A backup holds customers, vehicles, job cards, estimates, invoices, payments, parts and stock, and the garage&apos;s settings. Staff, roles and your plan aren&apos;t restored from a backup. The
+            last {KEEP_BACKUPS} backups are kept; each new one replaces the oldest.
           </p>
         </CardContent>
       </Card>
@@ -135,7 +140,7 @@ export function BackupsPanel({
             <>
               <p className="text-sm">
                 Connected{data.drive.email ? <> as <span className="font-medium">{data.drive.email}</span></> : null} since {formatDateTime(data.drive.connectedAt)}. Each backup is saved to the folder
-                &ldquo;CarVolf Backups&rdquo;, encrypted; {data.drive.photos} photos copied so far.
+                &ldquo;CarVolf Backups&rdquo;, encrypted, and the last {KEEP_BACKUPS} are kept there; older ones go to your Drive trash. {data.drive.photos} photos copied so far.
               </p>
               {data.drive.lastError && (
                 <Alert variant="destructive">
@@ -168,7 +173,7 @@ export function BackupsPanel({
             </>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-muted-foreground">Connect your Google Drive to keep a copy of every backup, and your photos, outside CarVolf. CarVolf only sees the files it saves there.</p>
+              <p className="text-sm text-muted-foreground">Connect your Google Drive to keep a copy of your last {KEEP_BACKUPS} backups, and your photos, outside CarVolf. CarVolf only sees the files it saves there.</p>
               {canChange && (
                 <Button variant="outline" disabled={pending} onClick={() => run(connectGoogleDrive)}>
                   Connect Google Drive
@@ -177,7 +182,12 @@ export function BackupsPanel({
             </div>
           )}
           {driveList && (
-            <DriveTable rows={driveList} canRestore={canRestore} onRestore={(f) => setRestoring({ source: { driveFileId: f.id }, label: f.name })} />
+            <DriveTable
+              rows={driveList}
+              canRestore={canRestore}
+              onRestore={(f) => setRestoring({ source: { driveFileId: f.id }, label: f.name })}
+              onDelete={(f) => setDeleting({ source: { driveFileId: f.id }, label: f.name, inDrive: true, safety: false })}
+            />
           )}
         </CardContent>
       </Card>
@@ -228,6 +238,16 @@ export function BackupsPanel({
                         Restore
                       </Button>
                     )}
+                    {canRestore && (
+                      <Button
+                        size="icon-sm"
+                        variant="ghost"
+                        aria-label={`Delete the backup from ${formatDateTime(b.createdAt)}`}
+                        onClick={() => setDeleting({ source: { backupId: b.id }, label: `the backup from ${formatDateTime(b.createdAt)}`, inDrive: b.inDrive, safety: b.kind === "pre_restore" })}
+                      >
+                        <Trash2 />
+                      </Button>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}
@@ -239,11 +259,25 @@ export function BackupsPanel({
       <PresenceFor value={restoring}>
         {(kept, open) => <RestoreDialog target={kept} open={open} garageCode={garageCode} onClose={() => setRestoring(null)} />}
       </PresenceFor>
+      <PresenceFor value={deleting}>
+        {(kept, open) => (
+          <DeleteDialog
+            target={kept}
+            open={open}
+            onClose={() => setDeleting(null)}
+            onDeleted={() => {
+              const src = kept.source;
+              if ("driveFileId" in src) setDriveList((l) => l?.filter((f) => f.id !== src.driveFileId) ?? null);
+              else setDriveList(null); // its Drive copy may be gone too; list again to see
+            }}
+          />
+        )}
+      </PresenceFor>
     </div>
   );
 }
 
-function DriveTable({ rows, canRestore, onRestore }: { rows: DriveBackup[]; canRestore: boolean; onRestore: (f: DriveBackup) => void }) {
+function DriveTable({ rows, canRestore, onRestore, onDelete }: { rows: DriveBackup[]; canRestore: boolean; onRestore: (f: DriveBackup) => void; onDelete: (f: DriveBackup) => void }) {
   if (rows.length === 0) return <p className="text-sm text-muted-foreground">No backups in Google Drive yet.</p>;
   return (
     <Table label="Backups in Google Drive">
@@ -263,17 +297,72 @@ function DriveTable({ rows, canRestore, onRestore }: { rows: DriveBackup[]; canR
             <TableCell className="font-mono text-xs">{f.name}</TableCell>
             <TableCell className="whitespace-nowrap">{f.createdAt ? formatDateTime(f.createdAt) : "—"}</TableCell>
             <TableCell className="text-right tabular-nums">{formatFileSize(f.sizeBytes)}</TableCell>
-            <TableCell className="py-1.5 text-right">
+            <TableCell className="py-1.5 text-right whitespace-nowrap">
               {canRestore && (
-                <Button size="sm" variant="ghost" onClick={() => onRestore(f)}>
-                  Restore
-                </Button>
+                <>
+                  <Button size="sm" variant="ghost" onClick={() => onRestore(f)}>
+                    Restore
+                  </Button>
+                  <Button size="icon-sm" variant="ghost" aria-label={`Delete ${f.name} from Google Drive`} onClick={() => onDelete(f)}>
+                    <Trash2 />
+                  </Button>
+                </>
               )}
             </TableCell>
           </TableRow>
         ))}
       </TableBody>
     </Table>
+  );
+}
+
+function DeleteDialog({ target, open, onClose, onDeleted }: { target: DeleteTarget; open: boolean; onClose: () => void; onDeleted: () => void }) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const fromDrive = "driveFileId" in target.source;
+
+  function remove() {
+    startTransition(async () => {
+      const src = target.source;
+      const r = "driveFileId" in src ? await deleteDriveBackup({ driveFileId: src.driveFileId }) : await deleteBackup({ backupId: src.backupId });
+      if (!r.ok) {
+        toast.error(r.message);
+        return;
+      }
+      toast.success(r.message);
+      onDeleted();
+      onClose();
+      router.refresh();
+    });
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && !pending && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Delete {target.label}?</DialogTitle>
+          <DialogDescription>
+            {fromDrive
+              ? "The file goes to your Google Drive trash, where you can get it back for 30 days. A copy kept on CarVolf stays."
+              : target.inDrive
+                ? "CarVolf's copy is deleted, and the Google Drive copy goes to your Drive trash, where you can get it back for 30 days."
+                : "CarVolf's copy is deleted for good."}
+            {target.safety && " This is the safety backup taken before your last restore: without it, that restore can't be undone."}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="ghost" disabled={pending}>
+              Cancel
+            </Button>
+          </DialogClose>
+          <Button variant="destructive" disabled={pending} onClick={remove}>
+            <Trash2 />
+            {pending ? "Deleting…" : "Delete Backup"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

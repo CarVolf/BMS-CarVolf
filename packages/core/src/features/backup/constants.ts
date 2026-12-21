@@ -16,8 +16,12 @@ export const DRIVE_RESULTS = {
 } as const;
 export type DriveResult = keyof typeof DRIVE_RESULTS;
 
-/** This Computer: how many of the garage's backup files the chosen folder keeps. */
-export const KEEP_LOCAL = 7;
+/**
+ * Backups kept per garage, on CarVolf, in Google Drive and in the This Computer folder: the newest
+ * manual or scheduled ones. Making one more removes the oldest. The newest safety backup (taken
+ * before a restore) is kept besides these, so a restore can always be undone.
+ */
+export const KEEP_BACKUPS = 3;
 
 /** Backup file extension. Files made before 21 Dec 2026 end in .cvbak; both are the same format. */
 export const BACKUP_EXT = ".cvg";

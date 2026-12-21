@@ -1,15 +1,15 @@
 "use client";
 
 import { latestBackupForLocalCopy } from "@bms-carvolf/core/features/backup/actions";
-import { KEEP_LOCAL, ownBackupFiles } from "@bms-carvolf/core/features/backup/constants";
+import { KEEP_BACKUPS, ownBackupFiles } from "@bms-carvolf/core/features/backup/constants";
 
-export { KEEP_LOCAL };
+export { KEEP_BACKUPS };
 
 /*
  * Settings → Backups → This Computer. The garage picks a folder on its computer once (Chrome or
  * Edge: the File System Access API). While CarVolf is open in that browser, the newest backup kept
  * on CarVolf is saved into the folder as the same encrypted .cvg file, and only the newest
- * KEEP_LOCAL files are kept there. The folder handle lives in this browser's IndexedDB, one per
+ * KEEP_BACKUPS files are kept there. The folder handle lives in this browser's IndexedDB, one per
  * garage; nothing about the folder is sent to CarVolf.
  *
  * Browsers ask again for permission after a restart: a background save never prompts, so the page
@@ -98,7 +98,7 @@ export type SaveOutcome =
 
 /**
  * Save the newest CarVolf backup into the garage's folder if it isn't there yet, then keep only
- * the newest KEEP_LOCAL of this garage's files. Never prompts unless `ask` (a click).
+ * the newest KEEP_BACKUPS of this garage's files. Never prompts unless `ask` (a click).
  */
 export async function saveLatestToFolder(garageId: string, opts: { ask?: boolean } = {}): Promise<SaveOutcome> {
   const folder = await getLocalFolder(garageId);
@@ -135,7 +135,7 @@ export async function saveLatestToFolder(garageId: string, opts: { ask?: boolean
     throw err;
   }
 
-  for (const old of ownBackupFiles([...names, fileName], garageCode).slice(KEEP_LOCAL)) {
+  for (const old of ownBackupFiles([...names, fileName], garageCode).slice(KEEP_BACKUPS)) {
     await folder.handle.removeEntry(old).catch(() => undefined);
   }
   await putLocalFolder(garageId, { ...folder, lastFile: fileName, lastSavedAt: new Date().toISOString() });
