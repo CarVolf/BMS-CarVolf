@@ -21,6 +21,22 @@ base("login fits", async ({ page }) => {
 test.describe("signed in", () => {
   asRole("owner");
 
+  test("the phone nav stays open until a link is tapped", async ({ page }) => {
+    // Below 768px only: the tablet project shows the sidebar instead of the sheet.
+    test.skip((page.viewportSize()?.width ?? 0) >= 768, "phone layout only");
+    await page.goto("/overview");
+    await page.getByRole("button", { name: "Open navigation" }).click();
+    const nav = page.getByRole("dialog", { name: "Navigation" });
+    await expect(nav).toBeVisible();
+    // A tap on something that isn't a link (the branch name, the switcher) keeps the sheet open,
+    // so the branch switcher's list can open inside it.
+    await nav.getByText("Main Branch", { exact: false }).first().click();
+    await expect(nav).toBeVisible();
+    await nav.getByRole("link", { name: "Estimates", exact: true }).click();
+    await expect(nav).toBeHidden();
+    await expect(page).toHaveURL(/\/estimates$/);
+  });
+
   test("overview fits", async ({ page }) => {
     await page.goto("/overview");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
