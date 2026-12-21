@@ -132,7 +132,7 @@ How it survives schema migrations:
 
 ### Encryption and tokens
 
-- A new env var, `BACKUP_ENCRYPTION_KEY` (32 bytes, base64), is set by a person with `infrastructure/scripts/set-backup-secrets.sh` on `garage-carvolf` and `api-carvolf`, with the same value on both. The script makes the key once, shows it once for the password manager, and never replaces a key that is already set. It also asks for the Google OAuth client. It is not `BETTER_AUTH_SECRET`, so rotating sign-in secrets never makes backups unreadable.
+- A new env var, `BACKUP_ENCRYPTION_KEY` (32 bytes, base64), is set by a person with `infrastructure/scripts/set-backup-secrets.sh` on `garage-carvolf` and `api-carvolf`, with the same value on both. The script makes the key once, copies it to the clipboard for the password manager without showing it, and never replaces a key that is already set. It also asks for the Google OAuth client. It is not `BETTER_AUTH_SECRET`, so rotating sign-in secrets never makes backups unreadable.
 - Each backup gets a random data key. The data key is wrapped with `BACKUP_ENCRYPTION_KEY`, and the key id is recorded, so the key can be rotated without re-encrypting old files.
 - Google refresh tokens are stored AES-256-GCM encrypted under the same key in a new table, `garage_backup_connection`. Access tokens are never stored.
 - **Cost of this choice:** if `BACKUP_ENCRYPTION_KEY` is lost, every backup becomes unreadable. It has to be kept in the team's password manager as well as in Vercel.

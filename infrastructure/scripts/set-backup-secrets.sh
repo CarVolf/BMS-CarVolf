@@ -8,7 +8,8 @@
 #   sh infrastructure/scripts/set-backup-secrets.sh
 #
 # The backup key is made once and never replaced by this script. If it is lost, every backup ever
-# made becomes unreadable, so the script shows it once for the team's password manager. If either
+# made becomes unreadable, so the script copies it to the clipboard (never to the screen) for the
+# team's password manager, then clears the clipboard. If either
 # project already has a key, it is left alone and only the Google values are asked for.
 # Rotating the key is a separate, manual step (docs/architecture/garage-backup-and-caching.md →
 # Encryption and tokens): the old key moves to BACKUP_ENCRYPTION_KEY_PREVIOUS.
@@ -22,6 +23,7 @@ TEAM="${VERCEL_TEAM:-xcarvolf}"
 PROJECTS="garage-carvolf api-carvolf"
 command -v vercel >/dev/null || { echo "vercel CLI not found"; exit 1; }
 command -v openssl >/dev/null || { echo "openssl not found"; exit 1; }
+command -v pbcopy >/dev/null || { echo "pbcopy not found: run this on a Mac"; exit 1; }
 put() { # project key value
   vercel env add "$2" --environment production --project "$1" --scope "$TEAM" \
     --value "$3" --sensitive --force --yes >/dev/null 2>&1 \
@@ -39,16 +41,15 @@ done
 
 if [ -z "$with_key" ]; then
   key=$(openssl rand -base64 32 | tr -d '\n')
+  printf '%s' "$key" | pbcopy
   echo
-  echo "New backup key. Save it in the team's password manager now, as"
-  echo "\"CarVolf BACKUP_ENCRYPTION_KEY (production)\". Without it no backup can be restored."
-  echo
-  echo "  $key"
+  echo "A new backup key is on the clipboard (it is not shown). Paste it into the team's password"
+  echo "manager now, as \"CarVolf BACKUP_ENCRYPTION_KEY (production)\". Without it no backup can be restored."
   echo
   printf 'Type "saved" once it is in the password manager: '
   read -r ok
-  [ "$ok" = "saved" ] || { echo "Nothing was set."; exit 1; }
-  printf '\033[2J\033[H' # clear the screen so the key doesn't stay in view
+  printf '' | pbcopy # clear the clipboard either way
+  [ "$ok" = "saved" ] || { echo "Nothing was set. The next run makes a different key: delete the one you saved."; exit 1; }
   echo "Backup key"
   for p in $PROJECTS; do put "$p" BACKUP_ENCRYPTION_KEY "$key"; done
   unset key
