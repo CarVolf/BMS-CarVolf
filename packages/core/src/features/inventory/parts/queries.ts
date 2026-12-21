@@ -19,7 +19,7 @@ import {
   workOrder,
   workOrderLine,
 } from "@bms-carvolf/database/schema";
-import { liveInGarage } from "@bms-carvolf/database/scope";
+import { inGarage, liveInGarage } from "@bms-carvolf/database/scope";
 import { requireModule } from "../../../server/auth/session";
 import { offsetOf, type ListParams } from "../../../lib/list-params";
 import { getVehicleMaster } from "../../master/vehicle-master";
@@ -30,8 +30,11 @@ import type { StockReasonKey } from "./schemas";
 export const PART_SORT = ["name", "number", "price", "available"] as const;
 export const STOCK_FILTERS = ["in_stock", "low_stock", "out_of_stock"] as const;
 
-/** `untracked`: the garage doesn't count stock, so the stock filter reads part.is_available. Set by the server, never from the URL. */
-export type PartFilters = { category?: string; brand?: string; make?: string; model?: string; stock?: string; untracked?: boolean };
+/**
+ * `untracked`: the garage doesn't count stock, so the stock filter reads part.is_available. Set by the server, never from the URL.
+ * `archived`: the Archived view, parts deleted from the catalogue that kept their history (restorable); otherwise live parts only.
+ */
+export type PartFilters = { category?: string; brand?: string; make?: string; model?: string; stock?: string; untracked?: boolean; archived?: boolean };
 
 export type PartRow = {
   id: string;
@@ -51,6 +54,8 @@ export type PartRow = {
   isUniversal: boolean;
   /** In Stock / Out of Stock marked by hand; what shows when the garage doesn't count stock. */
   isAvailable: boolean;
+  /** Set only on archived parts. */
+  archivedAt: Date | null;
   models: string[];
 };
 
@@ -107,15 +112,8 @@ function partWhere(garageId: string, q: string | undefined, f: PartFilters): SQL
         : f.stock === "in_stock"
           ? sql`${availableSql} > 0 and ${availableSql} > ${reorderSql}`
           : undefined;
-  return liveInGarage(
-    part,
-    garageId,
-    search,
-    f.category ? eq(part.category, f.category) : undefined,
-    f.brand ? eq(part.brand, f.brand) : undefined,
-    fits,
-    stock,
-  );
+  const rest = [search, f.category ? eq(part.category, f.category) : undefined, f.brand ? eq(part.brand, f.brand) : undefined, fits, stock];
+  return f.archived ? inGarage(part, garageId, isNotNull(part.deletedAt), ...rest) : liveInGarage(part, garageId, ...rest);
 }
 
 async function modelsFor(partIds: string[]) {
@@ -150,6 +148,7 @@ function selectParts(garageId: string, branchId: string, where: SQL) {
       reorderLevel: part.reorderLevel,
       isUniversal: part.isUniversal,
       isAvailable: part.isAvailable,
+      archivedAt: part.deletedAt,
     })
     .from(part)
     .leftJoin(stockLevel, and(eq(stockLevel.partId, part.id), eq(stockLevel.branchId, branchId), eq(stockLevel.garageId, garageId)))

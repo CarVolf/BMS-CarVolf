@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { stockLevel, stockMovement, part } from "@bms-carvolf/database/schema";
 import type { Tx } from "../db/types";
 import { formatQty, fromMilli, toMilli } from "../../lib/quantity";
@@ -250,19 +250,4 @@ export async function setBinLocation(tx: Tx, s: Omit<Scope, "userId">, bin: { ra
     .insert(stockLevel)
     .values({ garageId: s.garageId, partId: s.partId, branchId: s.branchId, rack: bin.rack, shelf: bin.shelf })
     .onConflictDoUpdate({ target: [stockLevel.partId, stockLevel.branchId], set: { rack: bin.rack, shelf: bin.shelf, updatedAt: sql`now()` } });
-}
-
-/**
- * Erase deleted parts' stock: every movement in the ledger and every level, in all branches.
- * Only for deleting a part outright (Parts Catalogue → Delete); the caller has already refused
- * parts with stock reserved for job cards. Returns how many ledger entries went.
- */
-export async function erasePartStock(tx: Tx, garageId: string, partIds: string[]): Promise<number> {
-  if (partIds.length === 0) return 0;
-  const gone = await tx
-    .delete(stockMovement)
-    .where(and(eq(stockMovement.garageId, garageId), inArray(stockMovement.partId, partIds)))
-    .returning({ id: stockMovement.id });
-  await tx.delete(stockLevel).where(and(eq(stockLevel.garageId, garageId), inArray(stockLevel.partId, partIds)));
-  return gone.length;
 }

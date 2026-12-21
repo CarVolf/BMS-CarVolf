@@ -1,20 +1,23 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { CircleCheck, CircleSlash, Pencil, SlidersHorizontal, Trash2 } from "lucide-react";
+import { ArchiveRestore, CircleCheck, CircleSlash, Pencil, SlidersHorizontal, Trash2 } from "lucide-react";
 import { Button } from "@bms-carvolf/ui/button";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@bms-carvolf/ui/dialog";
-import { deletePart, setPartAvailability } from "@bms-carvolf/core/features/inventory/parts/actions";
+import { restoreParts, setPartAvailability } from "@bms-carvolf/core/features/inventory/parts/actions";
 import { AdjustStockDialog } from "./adjust-stock-dialog";
 import { PartForm } from "./part-form";
+import { RemovePartsDialog } from "./remove-parts-dialog";
 import type { AdjustablePart, PartFormOptions } from "@bms-carvolf/core/features/inventory/parts/queries";
 import type { PartInput } from "@bms-carvolf/core/features/inventory/parts/schemas";
 import { Presence } from "@bms-carvolf/ui/presence";
 import { PresenceFor } from "@bms-carvolf/ui/presence-for";
 
-/** Part page header: Delete, Edit, and Adjust Stock (or Mark In / Out of Stock when the garage doesn't count stock), each only with its right. */
+/**
+ * Part page header: Delete, Edit, and Adjust Stock (or Mark In / Out of Stock when the garage doesn't count stock), each only with its right.
+ * An archived part offers only Restore, with the delete right.
+ */
 export function PartDetailActions({
   partId,
   name,
@@ -23,9 +26,9 @@ export function PartDetailActions({
   options,
   adjustable,
   branchName,
-  reserved,
   can,
   isAvailable = null,
+  archived = false,
 }: {
   partId: string;
   name: string;
@@ -34,17 +37,39 @@ export function PartDetailActions({
   options: PartFormOptions;
   adjustable: AdjustablePart | null;
   branchName: string;
-  /** Any branch holds stock for open job cards; delete is blocked. */
-  reserved: boolean;
   can: { edit: boolean; delete: boolean };
   /** Set only when the garage doesn't count stock: the part's hand-marked In Stock / Out of Stock. */
   isAvailable?: boolean | null;
+  archived?: boolean;
 }) {
   const router = useRouter();
   const [editOpen, setEditOpen] = useState(false);
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [pending, startTransition] = useTransition();
+  const removeInput = useMemo(() => ({ ids: [partId] }), [partId]);
+
+  if (archived) {
+    return can.delete ? (
+      <Button
+        disabled={pending}
+        onClick={() =>
+          startTransition(async () => {
+            const r = await restoreParts({ ids: [partId] });
+            if (!r.ok) {
+              toast.error(r.message);
+              return;
+            }
+            toast.success(r.message);
+            router.refresh();
+          })
+        }
+      >
+        <ArchiveRestore />
+        {pending ? "Restoring\u2026" : "Restore Part"}
+      </Button>
+    ) : null;
+  }
 
   return (
     <>
@@ -89,40 +114,14 @@ export function PartDetailActions({
       <PresenceFor value={adjustOpen ? adjustable : null}>
         {(part, o) => <AdjustStockDialog open={o} onOpenChange={setAdjustOpen} parts={[part]} partId={partId} branchName={branchName} />}
       </PresenceFor>
-      <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              Delete {name} ({partNumber})?
-            </DialogTitle>
-            <DialogDescription>
-              {reserved
-                ? "This part is on open job cards. Issue it or remove it from those job cards before deleting."
-                : "This can\u2019t be undone. Its stock ledger and its lines on purchase orders are deleted too. Estimates, job cards and invoices keep the part\u2019s name."}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose asChild><Button variant="ghost">Cancel</Button></DialogClose>
-            <Button
-              variant="destructive"
-              disabled={pending || reserved}
-              onClick={() =>
-                startTransition(async () => {
-                  const r = await deletePart(partId);
-                  if (!r.ok) {
-                    toast.error(r.message);
-                    return;
-                  }
-                  toast.success(r.message);
-                  router.push("/inventory/parts");
-                })
-              }
-            >
-              Delete Part
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <RemovePartsDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        input={removeInput}
+        count={1}
+        title={`Delete ${name} (${partNumber})?`}
+        onDone={() => router.push("/inventory/parts")}
+      />
     </>
   );
 }

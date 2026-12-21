@@ -835,7 +835,7 @@ flowchart TD
 | BR-126 | Low stock = available at or below the part's reorder level; inventory staff of the branch are notified once, when stock crosses the level | Verified |
 | BR-127 | Quantities are exact decimals (no floating-point) | Verified |
 | BR-128 | GST rate chosen from the allowed list; part types part, consumable, tool, other | Verified |
-| BR-129 | Deleting a part is permanent: its stock ledger and purchase order lines go with it; estimate, job card and invoice lines keep their description. Refused while the part is still to be issued on an open job card (since 9 Dec 2026) | Verified |
+| BR-129 | Deleting a part with history (stock movements, stock on hand, purchase order lines, or estimate, job card or invoice lines) archives it: hidden from the catalogue and every picker, ledger and documents kept, restorable from Parts Catalogue → Archived. A part that never moved is deleted for good. Refused while the part is still to be issued on an open job card (since 21 Dec 2026; permanent delete of every part from 9 to 21 Dec 2026) | Verified |
 | BR-130 | Stock valuation (FIFO or weighted average) and margin reports | **Proposed** |
 
 ### WF-22 Supplier Management

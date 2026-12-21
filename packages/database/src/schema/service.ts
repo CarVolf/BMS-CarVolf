@@ -243,7 +243,7 @@ export const estimateLine = pgTable(
     minutes: integer(),
     ...pricedLine(),
   },
-  (t) => [index("estimate_line_estimate_idx").on(t.estimateId, t.sortOrder)],
+  (t) => [index("estimate_line_estimate_idx").on(t.estimateId, t.sortOrder), index("estimate_line_part_idx").on(t.partId)],
 );
 
 // ---------- Job card (job card) ----------

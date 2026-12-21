@@ -4,24 +4,24 @@ import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { CircleCheck, CircleSlash, Download, MoreHorizontal, Package, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, CircleCheck, CircleSlash, Download, MoreHorizontal, Package, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
 import { StatusBadge } from "@/components/carvolf/status-badge";
 import { Button } from "@bms-carvolf/ui/button";
 import { Checkbox } from "@bms-carvolf/ui/checkbox";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@bms-carvolf/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@bms-carvolf/ui/dropdown-menu";
 import { columnHelper, DataTable, type Columns } from "@/components/data-table/data-table";
 import { ExportCsvButton } from "@/components/data-table/export-button";
 import { EmptyState } from "@/components/layout/empty-state";
 import { stockStatus } from "@bms-carvolf/core/config/status";
-import { formatINR, formatNumber } from "@bms-carvolf/utils/format";
+import { formatDate, formatINR, formatNumber } from "@bms-carvolf/utils/format";
 import { formatQty } from "@bms-carvolf/core/lib/quantity";
-import { deleteParts, loadPartForEdit, setPartAvailability, type BulkDeleteInput } from "@bms-carvolf/core/features/inventory/parts/actions";
+import { loadPartForEdit, restoreParts, setPartAvailability, type BulkDeleteInput } from "@bms-carvolf/core/features/inventory/parts/actions";
 import { AdjustStockDialog } from "./adjust-stock-dialog";
 import { ImportFromMasterDialog } from "./import-dialog";
 import { PartForm } from "./part-form";
+import { RemovePartsDialog } from "./remove-parts-dialog";
 import type { AdjustablePart, PartFormOptions, PartRow } from "@bms-carvolf/core/features/inventory/parts/queries";
-import { BULK_DELETE_LIMIT, type PartInput } from "@bms-carvolf/core/features/inventory/parts/schemas";
+import type { PartInput } from "@bms-carvolf/core/features/inventory/parts/schemas";
 import { fitsLabel, stockView } from "@bms-carvolf/core/features/inventory/parts/stock-helpers";
 import { Presence } from "@bms-carvolf/ui/presence";
 import { PresenceFor } from "@bms-carvolf/ui/presence-for";
@@ -70,9 +70,22 @@ export function PartsHeaderActions({ options, parts, branchName, can, trackQuant
 /** Rows picked for a bulk action. Tied to the rows it was made on, so paging, filtering or a refresh clears it. */
 type Selection = { rows: PartRow[]; ids: ReadonlySet<string>; allMatching: boolean };
 
+const EMPTY_SELECTION: BulkDeleteInput = { ids: [] };
+
 const partsLabel = (n: number) => `${formatNumber(n)} ${n === 1 ? "part" : "parts"}`;
 
-export function PartsTable({ rows, total, filtered, options, parts, branchName, can, trackQuantity }: Shared & { rows: PartRow[]; total: number; filtered: boolean }) {
+/** `archived`: the Archived view, where parts can only be restored. */
+export function PartsTable({
+  rows,
+  total,
+  filtered,
+  archived = false,
+  options,
+  parts,
+  branchName,
+  can,
+  trackQuantity,
+}: Shared & { rows: PartRow[]; total: number; filtered: boolean; archived?: boolean }) {
   const router = useRouter();
   const params = useSearchParams();
   const [selection, setSelection] = useState<Selection>({ rows, ids: new Set(), allMatching: false });
@@ -81,10 +94,11 @@ export function PartsTable({ rows, total, filtered, options, parts, branchName, 
   const allOnPage = rows.length > 0 && rows.every((r) => selectedIds.has(r.id));
   const someOnPage = rows.some((r) => selectedIds.has(r.id));
   const selectedCount = current.allMatching ? total : selectedIds.size;
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [deleting, startDelete] = useTransition();
+  // Kept after closing so the dialog doesn't change while it animates out.
+  const [removal, setRemoval] = useState<{ open: boolean; input: BulkDeleteInput; count: number }>({ open: false, input: EMPTY_SELECTION, count: 0 });
+  const [restoring, startRestore] = useTransition();
   const [marking, startMark] = useTransition();
-  const canMark = can.edit && !trackQuantity;
+  const canMark = can.edit && !trackQuantity && !archived;
 
   const markAvailability = (ids: string[], available: boolean, after?: () => void) =>
     startMark(async () => {
@@ -107,19 +121,24 @@ export function PartsTable({ rows, total, filtered, options, parts, branchName, 
   const togglePage = (on: boolean) => setSelection({ rows, ids: on ? new Set(rows.map((r) => r.id)) : new Set(), allMatching: false });
   const clear = () => setSelection({ rows, ids: new Set(), allMatching: false });
 
-  const deleteSelected = () =>
-    startDelete(async () => {
-      const get = (k: string) => params.get(k) ?? undefined;
-      const input: BulkDeleteInput = current.allMatching
+  const openDelete = () => {
+    const get = (k: string) => params.get(k) ?? undefined;
+    setRemoval({
+      open: true,
+      count: selectedCount,
+      input: current.allMatching
         ? { matching: { q: get("q"), category: get("category"), brand: get("brand"), make: get("make"), model: get("model"), stock: get("stock") } }
-        : { ids: [...selectedIds] };
-      const r = await deleteParts(input);
+        : { ids: [...selectedIds] },
+    });
+  };
+  const restore = (ids: string[]) =>
+    startRestore(async () => {
+      const r = await restoreParts({ ids });
       if (!r.ok) {
         toast.error(r.message);
         return;
       }
-      toast.success(r.message ?? "Deleted.");
-      setConfirmOpen(false);
+      toast.success(r.message);
       clear();
       router.refresh();
     });
@@ -170,17 +189,19 @@ export function PartsTable({ rows, total, filtered, options, parts, branchName, 
       col.accessor("brand", { header: "Brand", cell: ({ row }) => row.original.brand ?? "—" }),
       col.accessor("partNumber", { header: "Part No.", cell: ({ row }) => <span className="font-mono text-sm">{row.original.partNumber}</span> }),
       col.accessor("sellingPrice", { header: "Price", cell: ({ row }) => formatINR(row.original.sellingPrice / 100) }),
-      ...(trackQuantity
+      ...(trackQuantity && !archived
         ? [col.accessor("available", { header: "Available", cell: ({ row }) => formatQty(row.original.available, row.original.unit) })]
         : []),
-      col.display({
-        id: "status",
-        header: "Status",
-        cell: ({ row }) => {
-          const s = stockStatus[stockView(row.original, trackQuantity).status];
-          return <StatusBadge tone={s.color}>{s.label}</StatusBadge>;
-        },
-      }),
+      archived
+        ? col.accessor("archivedAt", { header: "Archived", cell: ({ row }) => (row.original.archivedAt ? formatDate(row.original.archivedAt) : "—") })
+        : col.display({
+            id: "status",
+            header: "Status",
+            cell: ({ row }) => {
+              const s = stockStatus[stockView(row.original, trackQuantity).status];
+              return <StatusBadge tone={s.color}>{s.label}</StatusBadge>;
+            },
+          }),
       col.display({
         id: "actions",
         header: () => <span className="sr-only">Actions</span>,
@@ -189,6 +210,13 @@ export function PartsTable({ rows, total, filtered, options, parts, branchName, 
             <DropdownMenu>
               <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={`Actions for ${row.original.name}`}><MoreHorizontal /></Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end">
+                {archived ? (
+                  <>
+                    {can.delete && <DropdownMenuItem onClick={() => restore([row.original.id])}>Restore</DropdownMenuItem>}
+                    {trackQuantity && <DropdownMenuItem onClick={() => router.push(`/inventory/parts/${row.original.id}#stock-card`)}>Stock Card</DropdownMenuItem>}
+                  </>
+                ) : (
+                <>
                 {can.edit && <DropdownMenuItem onClick={() => openEdit(row.original.id)}>Edit</DropdownMenuItem>}
                 {trackQuantity ? (
                   <>
@@ -202,6 +230,8 @@ export function PartsTable({ rows, total, filtered, options, parts, branchName, 
                     </DropdownMenuItem>
                   )
                 )}
+                </>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -209,9 +239,10 @@ export function PartsTable({ rows, total, filtered, options, parts, branchName, 
       }),
     ];
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the toggles read the selection deps below
-  }, [can.edit, can.delete, canMark, trackQuantity, router, rows, selectedIds, allOnPage, someOnPage]);
+  }, [can.edit, can.delete, canMark, trackQuantity, archived, router, rows, selectedIds, allOnPage, someOnPage]);
 
-  const pageOnly = allOnPage && !current.allMatching && total > rows.length;
+  // Restore works on picked rows only, so the Archived view never offers "select all matching".
+  const pageOnly = !archived && allOnPage && !current.allMatching && total > rows.length;
   return (
     <>
       {(can.delete || canMark) && selectedCount > 0 && (
@@ -239,8 +270,14 @@ export function PartsTable({ rows, total, filtered, options, parts, branchName, 
                 </Button>
               </>
             )}
-            {can.delete && (
-              <Button variant="outline" size="sm" onClick={() => setConfirmOpen(true)}>
+            {can.delete && archived && (
+              <Button variant="outline" size="sm" disabled={restoring} onClick={() => restore([...selectedIds])}>
+                <ArchiveRestore />
+                {restoring ? "Restoring\u2026" : "Restore Selected"}
+              </Button>
+            )}
+            {can.delete && !archived && (
+              <Button variant="outline" size="sm" onClick={openDelete}>
                 <Trash2 />
                 Delete Selected
               </Button>
@@ -264,7 +301,13 @@ export function PartsTable({ rows, total, filtered, options, parts, branchName, 
           actions: { className: "w-12" },
         }}
         empty={
-          filtered ? (
+          archived ? (
+            filtered ? (
+              <EmptyState icon={Archive} title="No archived parts match" description="Try another name, part number or brand, or clear a filter." action={<ClearFiltersButton />} />
+            ) : (
+              <EmptyState icon={Archive} title="No archived parts" description="Deleted parts that have stock movements, purchase orders or documents are kept here, ready to restore." />
+            )
+          ) : filtered ? (
             <EmptyState icon={Package} title="No parts match these filters" description="Try another name, part number or brand, or clear a filter." action={<ClearFiltersButton />} />
           ) : (
             <EmptyState
@@ -283,28 +326,16 @@ export function PartsTable({ rows, total, filtered, options, parts, branchName, 
           )
         }
       />
-      <Dialog open={confirmOpen} onOpenChange={(o) => !deleting && setConfirmOpen(o)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete {partsLabel(selectedCount)}?</DialogTitle>
-            <DialogDescription>
-              {current.allMatching && selectedCount > BULK_DELETE_LIMIT
-                ? `You can delete at most ${formatNumber(BULK_DELETE_LIMIT)} parts at a time. Narrow the filters first.`
-                : "This can\u2019t be undone. Their stock ledger and their lines on purchase orders are deleted too. Estimates, job cards and invoices keep the part\u2019s name. Parts still to be issued on open job cards are not deleted."}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="ghost" disabled={deleting}>
-                Cancel
-              </Button>
-            </DialogClose>
-            <Button variant="destructive" disabled={deleting || (current.allMatching && selectedCount > BULK_DELETE_LIMIT)} onClick={deleteSelected}>
-              {deleting ? "Deleting…" : `Delete ${partsLabel(selectedCount)}`}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <RemovePartsDialog
+        open={removal.open}
+        onOpenChange={(open) => setRemoval((r) => ({ ...r, open }))}
+        input={removal.input}
+        count={removal.count}
+        onDone={() => {
+          clear();
+          router.refresh();
+        }}
+      />
       <Presence open={adding}>{(o) => <PartForm open={o} onOpenChange={setAdding} options={options} branchName={branchName} trackQuantity={trackQuantity} />}</Presence>
       <PresenceFor value={editing}>
         {(row, o) => (

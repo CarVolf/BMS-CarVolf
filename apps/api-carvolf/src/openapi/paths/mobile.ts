@@ -573,17 +573,18 @@ export const mobilePaths: Paths = {
   "/api/v1/parts/{id}": {
     delete: op("Parts", {
       summary: "Delete part",
-      description: "Deletes one part; the action enforces inventory/delete. Refused (409) while the part is on open job cards, or when the id isn't a live part.",
+      description:
+        "Deletes one part; the action enforces inventory/delete. A part with history (stock movements, stock on hand, purchase order lines, or estimate, job card or invoice lines) is archived instead: hidden from lists and pickers, history kept, restorable on the web (`archived: true`). A part that never moved is deleted for good. Refused (409) while the part is on open job cards, or when the id isn't a live part.",
       operationId: "mobileDeletePart",
       parameters: [pathId("id", "Part id (UUID).")],
-      responses: { "200": nullData("Part deleted."), ...writeErrors },
+      responses: { "200": envelope(obj({ archived: { ...bool, description: "true: archived and restorable; false: deleted for good." } }), "Part archived or deleted."), ...writeErrors },
     }),
   },
   "/api/v1/parts/bulk-delete": {
     post: op("Parts", {
       summary: "Delete parts",
       description:
-        "Deletes many parts with the same rule as one: by `ids`, or every part matching the list's search and filters (`matching`, re-read on the server). At most 1000 at a time. Parts on open job cards are kept; the answer says how many. The action enforces inventory/delete. A bad body, or nothing to delete, is a 409 with the reason.",
+        "Deletes many parts with the same rule as one: by `ids`, or every part matching the list's search and filters (`matching`, re-read on the server). At most 1000 at a time. Parts with history are archived (restorable on the web) and parts that never moved are deleted for good. Parts on open job cards are kept; the answer says how many. The action enforces inventory/delete. A bad body, or nothing to delete, is a 409 with the reason.",
       operationId: "mobileBulkDeleteParts",
       requestBody: jsonBody({
         oneOf: [
@@ -603,7 +604,17 @@ export const mobilePaths: Paths = {
           }),
         ],
       }),
-      responses: { "200": envelope(obj({ deleted: int, kept: { type: "integer", description: "Parts not deleted because they are on open job cards." } }), "Parts deleted."), ...writeErrors },
+      responses: {
+        "200": envelope(
+          obj({
+            deleted: { type: "integer", description: "Parts that left the catalogue, archived ones included." },
+            archived: { type: "integer", description: "Of `deleted`, the parts archived because they have history (since 21 Dec 2026)." },
+            kept: { type: "integer", description: "Parts not deleted because they are on open job cards." },
+          }),
+          "Parts archived or deleted.",
+        ),
+        ...writeErrors,
+      },
     }),
   },
 

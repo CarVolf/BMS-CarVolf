@@ -358,6 +358,13 @@
       "when": 1797829284337,
       "tag": "0050_garage_service_category_exclusion",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1797834679059,
+      "tag": "0051_part_history_indexes",
+      "breakpoints": true
     }
   ]
 }

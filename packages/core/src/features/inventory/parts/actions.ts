@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, gt, inArray, isNull, ne, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 import { notify } from "../../notifications/notify";
 import { z } from "zod";
 import { db } from "../../../server/db";
@@ -8,9 +8,8 @@ import { garagePartBrand, garagePartCategory, part, workOrder, workOrderLine, pa
 import type { Tx } from "../../../server/db/types";
 import { logActivity } from "../../../server/audit";
 import { assertCan, ForbiddenError, type GarageContext } from "../../../server/auth/session";
-import { StockError, adjustStock, erasePartStock, isStockTracked, setBinLocation } from "../../../server/inventory/stock";
+import { StockError, adjustStock, isStockTracked, setBinLocation } from "../../../server/inventory/stock";
 import { getInventorySettings } from "../../settings/settings-store";
-import { removePartsFromPurchaseOrders } from "../purchase-orders/service";
 import { fillWaitingSheets, lockSheetsWaitingFor } from "../../job-sheets/service";
 import { fieldErrorsFrom, type ActionResult } from "../../../lib/action";
 import { formatQty, fromMilli, toMilli } from "../../../lib/quantity";
@@ -217,21 +216,43 @@ export async function updatePart(id: string, input: PartInput): Promise<ActionRe
   return { ok: true, data: { id }, message: "Part updated." };
 }
 
-type DeleteOutcome = { deleted: { id: string; name: string; partNumber: string }[]; kept: number };
+type PartRef = { id: string; name: string; partNumber: string };
+type PartRecord = typeof part.$inferSelect;
+/** What Delete would do to each part. `stocked`: an archived part still has stock on hand in some branch. */
+type RemovalPlan = {
+  archive: (PartRef & { stocked: boolean; row: PartRecord })[];
+  remove: (PartRef & { row: PartRecord })[];
+  kept: PartRef[];
+};
 
 /**
- * Delete parts outright: the part, its stock ledger and levels in every branch, its lines on
- * purchase orders (whose totals are recomputed), its vehicle fits and service links. Estimate,
- * job card and invoice lines keep their own description and lose only the link. A part still to
- * be issued on an open job card (reserved, or waiting for stock) stays: that job card needs it.
+ * A part has history once anything points at it: a stock movement, stock on hand, a purchase order
+ * line, or a line on an estimate, job card or invoice. Untracked garages write no stock movements,
+ * so documents count too. Outer columns are written out ("part"."id"): this runs in a single-table
+ * select, where Drizzle would drop the table name.
  */
-async function deletePartsIn(tx: Tx, ctx: GarageContext, ids: string[]): Promise<DeleteOutcome> {
-  // Lock the levels so a reservation can't land between the check and the delete.
-  const reserved = await tx
+const hasHistorySql = sql<boolean>`(
+  exists (select 1 from "stock_movement" m where m."part_id" = "part"."id" and m."garage_id" = "part"."garage_id")
+  or exists (select 1 from "stock_level" l where l."part_id" = "part"."id" and l."on_hand" <> 0)
+  or exists (select 1 from "purchase_order_line" pl where pl."part_id" = "part"."id")
+  or exists (select 1 from "estimate_line" el where el."part_id" = "part"."id")
+  or exists (select 1 from "work_order_line" wl where wl."part_id" = "part"."id")
+  or exists (select 1 from "invoice_line" il where il."part_id" = "part"."id")
+)`;
+const stockedSql = sql<boolean>`exists (select 1 from "stock_level" l where l."part_id" = "part"."id" and l."on_hand" > 0)`;
+
+/**
+ * Sort live parts into archive (they have history), delete (they never moved) and kept: a part
+ * still to be issued on an open job card (reserved, or waiting for stock) stays, since that job
+ * card needs it. With `lock`, the stock levels and part rows are locked first, so a reservation or
+ * a new ledger row can't land between the check and the change.
+ */
+async function planRemoval(tx: Tx, garageId: string, ids: string[], lock: boolean): Promise<RemovalPlan> {
+  const reservedQuery = tx
     .select({ partId: stockLevel.partId })
     .from(stockLevel)
-    .where(and(inArray(stockLevel.partId, ids), eq(stockLevel.garageId, ctx.garage.id), gt(stockLevel.reserved, "0")))
-    .for("update");
+    .where(and(inArray(stockLevel.partId, ids), eq(stockLevel.garageId, garageId), gt(stockLevel.reserved, "0")));
+  const reserved = lock ? await reservedQuery.for("update") : await reservedQuery;
   // Lines not yet issued on job cards still in the workshop, reserved or waiting for stock.
   const onJobCards = await tx
     .select({ partId: workOrderLine.partId })
@@ -240,46 +261,91 @@ async function deletePartsIn(tx: Tx, ctx: GarageContext, ids: string[]): Promise
     .where(
       and(
         inArray(workOrderLine.partId, ids),
-        eq(workOrder.garageId, ctx.garage.id),
+        eq(workOrder.garageId, garageId),
         notInArray(workOrder.status, ["completed", "delivered", "cancelled"]),
         ne(workOrderLine.availability, "issued"),
       ),
     );
   const blocked = new Set([...reserved, ...onJobCards].map((r) => r.partId).filter((id): id is string => id != null));
-  const wanted = ids.filter((id) => !blocked.has(id));
-  if (wanted.length === 0) return { deleted: [], kept: blocked.size };
-  const rows = await tx
-    .select()
+  const partsQuery = tx
+    .select({ row: part, hasHistory: hasHistorySql, stocked: stockedSql })
     .from(part)
-    .where(and(inArray(part.id, wanted), eq(part.garageId, ctx.garage.id)))
-    .for("update");
-  const partIds = rows.map((r) => r.id);
-  if (partIds.length === 0) return { deleted: [], kept: blocked.size };
-  const ledger = await erasePartStock(tx, ctx.garage.id, partIds);
-  const pos = await removePartsFromPurchaseOrders(tx, ctx.garage.id, partIds);
-  await tx.delete(part).where(and(inArray(part.id, partIds), eq(part.garageId, ctx.garage.id)));
-  for (const row of rows) {
-    await logActivity(tx, ctx, {
-      action: "delete",
-      entityType: "part",
-      entityId: row.id,
-      summary: `Deleted part ${row.name} (${row.partNumber}) with its stock ledger and purchase order lines`,
-      // The whole row, so a part deleted by mistake can be added again by hand.
-      before: row,
-    });
+    .where(and(inArray(part.id, ids), eq(part.garageId, garageId), isNull(part.deletedAt)))
+    .orderBy(asc(part.name), asc(part.id));
+  const rows = lock ? await partsQuery.for("update") : await partsQuery;
+  const plan: RemovalPlan = { archive: [], remove: [], kept: [] };
+  for (const { row, hasHistory, stocked } of rows) {
+    const ref = { id: row.id, name: row.name, partNumber: row.partNumber };
+    if (blocked.has(row.id)) plan.kept.push(ref);
+    else if (hasHistory) plan.archive.push({ ...ref, stocked, row });
+    else plan.remove.push({ ...ref, row });
   }
-  if (ledger || pos.length) {
-    await logActivity(tx, ctx, {
-      action: "delete",
-      entityType: "part",
-      summary: `Deleting ${rows.length === 1 ? "1 part" : `${rows.length} parts`} removed ${ledger} stock ledger ${ledger === 1 ? "entry" : "entries"} and changed ${pos.length} purchase ${pos.length === 1 ? "order" : "orders"}`,
-    });
-  }
-  return { deleted: rows.map((r) => ({ id: r.id, name: r.name, partNumber: r.partNumber })), kept: blocked.size };
+  return plan;
 }
 
-/** Delete one part outright (see deletePartsIn). Blocked while any branch holds stock reserved for a job card. */
-export async function deletePart(id: string): Promise<ActionResult> {
+type RemovalOutcome = { archived: PartRef[]; deleted: PartRef[]; kept: number };
+const refOnly = ({ id, name, partNumber }: PartRef): PartRef => ({ id, name, partNumber });
+
+/**
+ * Delete parts from the catalogue. A part with history is archived: hidden from the catalogue and
+ * every picker, with its stock ledger, purchase order lines and document links kept, and
+ * restorable. A part that never moved is deleted outright; its vehicle fits, empty stock rows and
+ * service links go by cascade. Each part gets its own activity entry in the same transaction.
+ */
+async function removePartsIn(tx: Tx, ctx: GarageContext, ids: string[]): Promise<RemovalOutcome> {
+  const g = ctx.garage.id;
+  const plan = await planRemoval(tx, g, ids, true);
+  if (plan.archive.length) {
+    await tx
+      .update(part)
+      .set({ deletedAt: sql`now()`, isActive: false, updatedAt: sql`now()` })
+      .where(and(inArray(part.id, plan.archive.map((p) => p.id)), eq(part.garageId, g)));
+    for (const p of plan.archive) {
+      await logActivity(tx, ctx, {
+        action: "archive",
+        entityType: "part",
+        entityId: p.id,
+        summary: `Archived part ${p.name} (${p.partNumber}); its stock ledger and purchase orders are kept`,
+        before: { deletedAt: null, isActive: p.row.isActive },
+        after: { archived: true, isActive: false },
+      });
+    }
+  }
+  if (plan.remove.length) {
+    await tx.delete(part).where(and(inArray(part.id, plan.remove.map((p) => p.id)), eq(part.garageId, g)));
+    for (const p of plan.remove) {
+      await logActivity(tx, ctx, {
+        action: "delete",
+        entityType: "part",
+        entityId: p.id,
+        summary: `Deleted part ${p.name} (${p.partNumber}); it had no stock movements, purchase orders or documents`,
+        // The whole row, so a part deleted by mistake can be added again by hand.
+        before: p.row,
+      });
+    }
+  }
+  return { archived: plan.archive.map(refOnly), deleted: plan.remove.map(refOnly), kept: plan.kept.length };
+}
+
+function isForeignKeyViolation(err: unknown) {
+  const e = err as { code?: string; cause?: { code?: string } };
+  return e?.code === "23503" || e?.cause?.code === "23503";
+}
+
+/** A stock movement or document line landed on a part between the check and the delete. Nothing changed. */
+const RACED: ActionResult<never> = { ok: false, message: "A part was just used on a document or stock movement. Nothing was deleted. Refresh and try again." };
+
+async function runRemoval(ctx: GarageContext, ids: string[]): Promise<RemovalOutcome | null> {
+  try {
+    return await db.transaction((tx) => removePartsIn(tx, ctx, ids));
+  } catch (err) {
+    if (isForeignKeyViolation(err)) return null;
+    throw err;
+  }
+}
+
+/** Delete one part: archived if it has history, deleted outright if it never moved (see removePartsIn). */
+export async function deletePart(id: string): Promise<ActionResult<{ archived: boolean }>> {
   if (!isUuid(id)) return GONE_RESULT;
   let ctx;
   try {
@@ -287,63 +353,186 @@ export async function deletePart(id: string): Promise<ActionResult> {
   } catch (err) {
     return forbidden(err);
   }
-  const result = await db.transaction((tx) => deletePartsIn(tx, ctx, [id]));
+  const result = await runRemoval(ctx, [id]);
+  if (!result) return RACED;
   if (result.kept) return { ok: false, message: "This part is on open job cards. Issue it or remove it from those job cards first." };
-  const row = result.deleted[0];
-  if (!row) return { ok: false, message: "This part no longer exists." };
-  return { ok: true, data: undefined, message: `${row.name} deleted.` };
+  const archived = result.archived[0];
+  if (archived) return { ok: true, data: { archived: true }, message: `${archived.name} archived. Its stock ledger and purchase orders are kept; restore it from Archived.` };
+  const deleted = result.deleted[0];
+  if (!deleted) return { ok: false, message: "This part no longer exists." };
+  return { ok: true, data: { archived: false }, message: `${deleted.name} deleted.` };
 }
 
+const matchingSchema = z.object({
+  q: z.string().max(200).optional(),
+  category: z.string().max(200).optional(),
+  brand: z.string().max(200).optional(),
+  make: z.string().max(60).optional(),
+  model: z.string().max(60).optional(),
+  stock: z.string().max(40).optional(),
+});
 const bulkDeleteSchema = z.union([
   z.object({ ids: z.array(z.uuid()).min(1, "Select at least one part.").max(BULK_DELETE_LIMIT, `Delete at most ${BULK_DELETE_LIMIT.toLocaleString("en-IN")} parts at a time.`) }),
   // "Select all": every part matching the list's search and filters, re-read on the server.
-  z.object({
-    matching: z.object({
-      q: z.string().max(200).optional(),
-      category: z.string().max(200).optional(),
-      brand: z.string().max(200).optional(),
-      make: z.string().max(60).optional(),
-      model: z.string().max(60).optional(),
-      stock: z.string().max(40).optional(),
-    }),
-  }),
+  z.object({ matching: matchingSchema }),
 ]);
 export type BulkDeleteInput = z.input<typeof bulkDeleteSchema>;
 
-/** Delete many parts outright, with the same rule as one; the result says how many stayed. */
-export async function deleteParts(input: BulkDeleteInput): Promise<ActionResult<{ deleted: number; kept: number }>> {
+/** The part ids a bulk delete covers, read exactly as the list page reads its filters, so "all matching" is the list the user saw. */
+async function idsToRemove(ctx: GarageContext, input: BulkDeleteInput): Promise<ActionResult<string[]>> {
+  const parsed = bulkDeleteSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Select the parts to delete." };
+  if ("ids" in parsed.data) return { ok: true, data: [...new Set(parsed.data.ids)] };
+  const { q, category, brand, make, model, stock } = parsed.data.matching;
+  const filters = {
+    category: category || undefined,
+    brand: brand || undefined,
+    make: make || undefined,
+    model: make ? model || undefined : undefined,
+    stock: (STOCK_FILTERS as readonly string[]).includes(stock ?? "") ? stock : undefined,
+    untracked: !(await getInventorySettings(ctx.garage.id)).trackQuantity,
+  };
+  const ids = await matchingPartIds(ctx.garage.id, ctx.branch.id, q?.slice(0, 100), filters, BULK_DELETE_LIMIT + 1);
+  if (ids.length > BULK_DELETE_LIMIT) return { ok: false, message: `More than ${BULK_DELETE_LIMIT.toLocaleString("en-IN")} parts match. Narrow the filters and delete in batches.` };
+  return { ok: true, data: ids };
+}
+
+const plural = (n: number) => `${n.toLocaleString("en-IN")} ${n === 1 ? "part" : "parts"}`;
+
+/** At most this many names per group go to the confirm dialog; the counts are always exact. */
+const PREVIEW_NAMES = 8;
+export type RemovalGroup = { count: number; names: PartRef[] };
+export type RemovalPreview = { archive: RemovalGroup & { stocked: number }; remove: RemovalGroup; kept: RemovalGroup };
+
+/**
+ * What Delete would do to these parts, for the confirm dialog: which are archived, which deleted,
+ * which kept. Read without locks; deleteParts decides again inside its transaction.
+ */
+export async function previewPartRemoval(input: BulkDeleteInput): Promise<ActionResult<RemovalPreview>> {
   let ctx;
   try {
     ctx = await assertCan("inventory", "delete");
   } catch (err) {
     return forbidden(err);
   }
-  const parsed = bulkDeleteSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Select the parts to delete." };
-  let ids: string[];
-  if ("ids" in parsed.data) ids = [...new Set(parsed.data.ids)];
-  else {
-    // Read the filters exactly as the list page does, so "all matching" is the list the user saw.
-    const { q, category, brand, make, model, stock } = parsed.data.matching;
-    const filters = {
-      category: category || undefined,
-      brand: brand || undefined,
-      make: make || undefined,
-      model: make ? model || undefined : undefined,
-      stock: (STOCK_FILTERS as readonly string[]).includes(stock ?? "") ? stock : undefined,
-      untracked: !(await getInventorySettings(ctx.garage.id)).trackQuantity,
-    };
-    ids = await matchingPartIds(ctx.garage.id, ctx.branch.id, q?.slice(0, 100), filters, BULK_DELETE_LIMIT + 1);
-    if (ids.length > BULK_DELETE_LIMIT) return { ok: false, message: `More than ${BULK_DELETE_LIMIT.toLocaleString("en-IN")} parts match. Narrow the filters and delete in batches.` };
-  }
-  if (ids.length === 0) return { ok: false, message: "No parts to delete. Refresh the list." };
+  const ids = await idsToRemove(ctx, input);
+  if (!ids.ok) return ids;
+  if (ids.data.length === 0) return { ok: false, message: "No parts to delete. Refresh the list." };
+  const plan = await db.transaction((tx) => planRemoval(tx, ctx.garage.id, ids.data, false));
+  const group = (list: PartRef[]): RemovalGroup => ({ count: list.length, names: list.slice(0, PREVIEW_NAMES).map(refOnly) });
+  return {
+    ok: true,
+    data: { archive: { ...group(plan.archive), stocked: plan.archive.filter((p) => p.stocked).length }, remove: group(plan.remove), kept: group(plan.kept) },
+  };
+}
 
-  const result = await db.transaction((tx) => deletePartsIn(tx, ctx, ids));
-  const plural = (n: number) => `${n.toLocaleString("en-IN")} ${n === 1 ? "part" : "parts"}`;
-  const keptNote = result.kept ? ` ${plural(result.kept)} not deleted: they are on open job cards. Issue them or remove them from those job cards first.` : "";
+/**
+ * Delete many parts with the same rule as one: parts with history are archived, parts that never
+ * moved are deleted. `deleted` counts every part that left the catalogue (archived included, as
+ * API clients read it); `archived` is the part of it that can be restored.
+ */
+export async function deleteParts(input: BulkDeleteInput): Promise<ActionResult<{ deleted: number; archived: number; kept: number }>> {
+  let ctx;
+  try {
+    ctx = await assertCan("inventory", "delete");
+  } catch (err) {
+    return forbidden(err);
+  }
+  const ids = await idsToRemove(ctx, input);
+  if (!ids.ok) return ids;
+  if (ids.data.length === 0) return { ok: false, message: "No parts to delete. Refresh the list." };
+
+  const result = await runRemoval(ctx, ids.data);
+  if (!result) return RACED;
+  const one = result.kept === 1;
+  const keptNote = result.kept ? ` ${plural(result.kept)} kept: ${one ? "it is" : "they are"} on open job cards. Issue ${one ? "it" : "them"} or remove ${one ? "it" : "them"} from those job cards first.` : "";
+  const archived = result.archived.length;
   const deleted = result.deleted.length;
-  if (deleted === 0) return { ok: false, message: result.kept ? `Nothing deleted.${keptNote}` : "These parts are already deleted. Refresh the list." };
-  return { ok: true, data: { deleted, kept: result.kept }, message: `Deleted ${plural(deleted)}.${keptNote}` };
+  if (archived + deleted === 0) return { ok: false, message: result.kept ? `Nothing deleted.${keptNote}` : "These parts are already deleted. Refresh the list." };
+  const done = [archived ? `Archived ${plural(archived)}` : "", deleted ? `${archived ? "deleted" : "Deleted"} ${plural(deleted)}` : ""].filter(Boolean).join(" and ");
+  return { ok: true, data: { deleted: archived + deleted, archived, kept: result.kept }, message: `${done}.${keptNote}` };
+}
+
+const restoreSchema = z.object({ ids: z.array(z.uuid()).min(1, "Select at least one part.").max(BULK_DELETE_LIMIT) });
+
+/**
+ * Bring archived parts back into the catalogue. Needs Inventory D, the right that archived them.
+ * A part whose number (or CarVolf item) another live part now uses stays archived: the catalogue
+ * holds one live part per number.
+ */
+export async function restoreParts(input: { ids: string[] }): Promise<ActionResult<{ restored: number; blocked: number }>> {
+  let ctx;
+  try {
+    ctx = await assertCan("inventory", "delete");
+  } catch (err) {
+    return forbidden(err);
+  }
+  const parsed = restoreSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Select the parts to restore." };
+  const g = ctx.garage.id;
+  try {
+    const result = await db.transaction(async (tx) => {
+      // Same lock as a new part's number, so an auto-numbered part can't take the number mid-restore.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`part-number:${g}`}))`);
+      const rows = await tx
+        .select({ id: part.id, name: part.name, partNumber: part.partNumber, inventoryMasterId: part.inventoryMasterId })
+        .from(part)
+        .where(and(eq(part.garageId, g), inArray(part.id, [...new Set(parsed.data.ids)]), isNotNull(part.deletedAt)))
+        .for("update");
+      if (rows.length === 0) return { restored: [] as PartRef[], blocked: [] as PartRef[] };
+      const live = await tx
+        .select({ partNumber: part.partNumber, inventoryMasterId: part.inventoryMasterId })
+        .from(part)
+        .where(
+          and(
+            eq(part.garageId, g),
+            isNull(part.deletedAt),
+            or(
+              inArray(sql`upper(${part.partNumber})`, rows.map((r) => r.partNumber.toUpperCase())),
+              inArray(part.inventoryMasterId, rows.map((r) => r.inventoryMasterId).filter((m): m is string => m != null)),
+            ),
+          ),
+        );
+      const takenNumbers = new Set(live.map((l) => l.partNumber.toUpperCase()));
+      const takenMasters = new Set(live.map((l) => l.inventoryMasterId).filter(Boolean));
+      const seen = new Set<string>();
+      const restored: PartRef[] = [];
+      const blocked: PartRef[] = [];
+      for (const r of rows) {
+        const n = r.partNumber.toUpperCase();
+        // Two archived parts with one number: the first comes back, the other stays.
+        if (takenNumbers.has(n) || seen.has(n) || (r.inventoryMasterId && takenMasters.has(r.inventoryMasterId))) blocked.push(refOnly(r));
+        else {
+          seen.add(n);
+          if (r.inventoryMasterId) takenMasters.add(r.inventoryMasterId);
+          restored.push(refOnly(r));
+        }
+      }
+      if (restored.length) {
+        await tx
+          .update(part)
+          .set({ deletedAt: null, isActive: true, updatedAt: sql`now()` })
+          .where(and(eq(part.garageId, g), inArray(part.id, restored.map((r) => r.id))));
+        for (const r of restored) {
+          await logActivity(tx, ctx, { action: "restore", entityType: "part", entityId: r.id, summary: `Restored part ${r.name} (${r.partNumber})`, before: { archived: true }, after: { archived: false } });
+        }
+      }
+      return { restored, blocked };
+    });
+    const blockedNote = result.blocked.length
+      ? ` ${result.blocked.length === 1 ? `${result.blocked[0]!.partNumber} stays archived: another part now uses that part number.` : `${plural(result.blocked.length)} stay archived: other parts now use their part numbers.`} Change those parts' numbers first.`
+      : "";
+    if (result.restored.length === 0) return { ok: false, message: result.blocked.length ? `Nothing restored.${blockedNote}` : "These parts are no longer archived. Refresh the list." };
+    const first = result.restored[0]!;
+    return {
+      ok: true,
+      data: { restored: result.restored.length, blocked: result.blocked.length },
+      message: `${result.restored.length === 1 ? `${first.name} restored.` : `Restored ${plural(result.restored.length)}.`}${blockedNote}`,
+    };
+  } catch (err) {
+    if (isUniqueViolation(err)) return { ok: false, message: "Another part now uses this part number. Change that part's number first, then restore." };
+    throw err;
+  }
 }
 
 export async function adjustPartStock(input: AdjustStockInput): Promise<ActionResult<{ onHand: string; available: string }>> {

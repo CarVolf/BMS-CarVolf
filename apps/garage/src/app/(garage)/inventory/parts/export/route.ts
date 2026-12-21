@@ -20,6 +20,7 @@ export function GET(request: Request) {
         make: param(sp, "make"),
         model: param(sp, "make") ? param(sp, "model") : undefined,
         stock: stock && (STOCK_FILTERS as readonly string[]).includes(stock) ? stock : undefined,
+        archived: param(sp, "view") === "archived",
       });
       // Garages that don't count stock export In Stock / Out of Stock only, never quantities.
       const qtyHeader = track ? ["On Hand", "Reserved", "Available", "Reorder Level"] : [];

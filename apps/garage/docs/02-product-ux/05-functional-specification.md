@@ -1221,7 +1221,7 @@ The garage's parts catalogue (`/inventory/parts`): what each part is, how it is 
 | FR-162 | List parts: search name, part number or brand; filters Category, Brand, Car (make/model), Stock; columns Part, Category, Brand, Part No., Price, Available, Status | Inventory · V | Available |
 | FR-163 | Add a part with opening stock | Inventory · C | Available (PR-101) |
 | FR-164 | Edit a part; set compatible models or universal | Inventory · E | Available |
-| FR-165 | Delete parts, one or many, permanently with their stock ledger and PO lines (refused while still to be issued on an open job card) | Inventory · D | Available |
+| FR-165 | Delete parts, one or many: parts with history are archived and can be restored, parts that never moved are deleted for good; the confirm names which is which (refused while still to be issued on an open job card) | Inventory · D | Available |
 | FR-166 | Reorder a low-stock part into a draft PO | Inventory · C | Available |
 | FR-167 | Export parts as CSV | Inventory · X | Available |
 | FR-168 | Import the catalogue from a file | Inventory · C | Planned (PR-106) |
