@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Controller, useForm } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { Ban, IndianRupee, Pencil, Printer, RotateCcw, Send } from "lucide-react";
@@ -12,12 +12,12 @@ import { Presence } from "@bms-carvolf/ui/presence";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@bms-carvolf/ui/dialog";
 import { Textarea } from "@bms-carvolf/ui/textarea";
 import { FormField } from "@/components/forms/form-field";
-import { DatePickerInput } from "@/components/forms/fields";
+import { IssueInvoiceDialog } from "./issue-invoice-dialog";
 import { RecordPaymentDialog } from "@/features/payments/record-payment-dialog";
 import type { PayableInvoice } from "@bms-carvolf/core/features/payments/schemas";
 import { formatINR } from "@bms-carvolf/utils/format";
 import { issueInvoiceAction, reissueInvoiceAction, voidInvoiceAction } from "@bms-carvolf/core/features/invoices/actions";
-import { issueSchema, voidSchema, type IssueInput, type VoidInput } from "@bms-carvolf/core/features/invoices/schemas";
+import { voidSchema, type VoidInput } from "@bms-carvolf/core/features/invoices/schemas";
 import { NEW_TAB } from "@bms-carvolf/core/lib/new-tab";
 
 type Props = {
@@ -76,7 +76,7 @@ export function InvoiceHeaderActions(p: Props) {
           variant="outline"
           onClick={() => {
             if (p.amountPaid > 0) {
-              toast.error(`${p.label} has ${formatINR(p.amountPaid / 100)} paid against it, so it can't be voided. Refunds arrive in a later release.`);
+              toast.error(`${p.label} has ${formatINR(p.amountPaid / 100)} paid against it, so it can't be voided.`);
               return;
             }
             setDialog("void");
@@ -99,7 +99,21 @@ export function InvoiceHeaderActions(p: Props) {
         </Button>
       )}
 
-      <Presence open={dialog === "issue"}>{(o) => <IssueDialog {...p} open={o} onOpenChange={(next) => setDialog(next ? "issue" : null)} />}</Presence>
+      <Presence open={dialog === "issue"}>
+        {(o) => (
+          <IssueInvoiceDialog
+            open={o}
+            onOpenChange={(next) => setDialog(next ? "issue" : null)}
+            total={p.total}
+            customerName={p.customer.name}
+            memo={p.memo}
+            isJob={p.isJob}
+            dueDate={p.dueDate}
+            issue={(values) => issueInvoiceAction(p.invoiceId, values)}
+            onIssued={() => router.refresh()}
+          />
+        )}
+      </Presence>
       <Presence open={dialog === "void"}>{(o) => <VoidDialog {...p} open={o} onOpenChange={(next) => setDialog(next ? "void" : null)} />}</Presence>
       <Presence open={dialog === "pay"}>
         {(o) => (
@@ -115,58 +129,6 @@ export function InvoiceHeaderActions(p: Props) {
         )}
       </Presence>
     </>
-  );
-}
-
-function IssueDialog({ invoiceId, memo, total, customer, dueDate, isJob, open, onOpenChange }: Props & { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const form = useForm<IssueInput>({ resolver: zodResolver(issueSchema, undefined, { raw: true }) as never, defaultValues: { dueDate: dueDate ?? "" } });
-  const { control, handleSubmit, setError, formState } = form;
-
-  function submit(values: IssueInput) {
-    startTransition(async () => {
-      const r = await issueInvoiceAction(invoiceId, values);
-      if (!r.ok) {
-        for (const [field, messages] of Object.entries(r.fieldErrors ?? {})) setError(field as never, { message: messages[0] });
-        toast.error(r.message);
-        return;
-      }
-      toast.success(r.message);
-      onOpenChange(false);
-      router.refresh();
-    });
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{memo ? "Issue this payment memo?" : "Issue this invoice?"}</DialogTitle>
-          <DialogDescription>
-            {formatINR(total / 100)} to {customer.name}. It gets the next {memo ? "PM" : "INV"} number and can&apos;t be edited afterwards.
-            {isJob ? "" : " Parts on this counter sale leave stock at the branch."}
-          </DialogDescription>
-        </DialogHeader>
-        <form id="issue-form" method="post" onSubmit={handleSubmit(submit)} noValidate>
-          <FormField label="Due Date" error={formState.errors.dueDate?.message} help="Blank: due today.">
-            {(f) => (
-              <Controller
-                control={control}
-                name="dueDate"
-                render={({ field }) => <DatePickerInput {...f} value={field.value} onChange={field.onChange} onBlur={field.onBlur} fromYear={new Date().getFullYear()} />}
-              />
-            )}
-          </FormField>
-        </form>
-        <DialogFooter>
-          <DialogClose asChild><Button variant="ghost">Not Yet</Button></DialogClose>
-          <Button type="submit" form="issue-form" disabled={pending}>
-            {pending ? "Issuing…" : memo ? "Issue Payment Memo" : "Issue Invoice"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 

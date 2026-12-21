@@ -278,7 +278,7 @@ export default async function VehicleProfilePage({ params, searchParams }: PageP
 
         <TabsContent value="documents" className="mt-4">
           <Card>
-            <EmptyState icon={FileImage} title="No documents or photos" description="RC, insurance and inspection photo uploads arrive with file storage." />
+            <EmptyState icon={FileImage} title="No documents or photos" description="RC and insurance copies aren’t stored here. Inspection photos are on each inspection report." />
           </Card>
         </TabsContent>
 

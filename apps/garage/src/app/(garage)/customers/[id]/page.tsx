@@ -14,6 +14,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent } from "@bms-carvolf/ui/tabs";
 import { CustomerProfileActions } from "@/features/customers/customer-actions-bar";
 import { getCustomer } from "@bms-carvolf/core/features/customers/queries";
+import { CUSTOMER_INVOICE_LIMIT, invoicesForCustomer } from "@bms-carvolf/core/features/invoices/queries";
+import { invoiceLabel } from "@bms-carvolf/core/features/invoices/schemas";
+import { InvoiceStatusBadge } from "@/features/invoices/status-badge";
+import { NEW_TAB } from "@bms-carvolf/core/lib/new-tab";
 import { CHANNEL_LABELS, CUSTOMER_TYPE_LABELS, GENDER_LABELS } from "@bms-carvolf/core/features/customers/schemas";
 import { getLocationOptions } from "@bms-carvolf/core/features/master/locations";
 import { jobStage, type TagColor, activeState, reminderStatus } from "@bms-carvolf/core/config/status";
@@ -39,11 +43,16 @@ export default async function CustomerProfilePage({ params, searchParams }: Page
   const ctx = await requireModule("customers");
   const { id } = await params;
   const sp = await searchParams;
-  const TAB_VALUES = ["overview", "vehicles", "history", "invoices"] as const;
+  const seesInvoices = can(ctx.access, "invoices", "view");
+  const TAB_VALUES = seesInvoices ? (["overview", "vehicles", "history", "invoices"] as const) : (["overview", "vehicles", "history"] as const);
   // Tabs are URL views (?tab=), so PageTabs can link them; the first is the default.
   const tab = TAB_VALUES.find((t) => t === sp.tab) ?? TAB_VALUES[0];
   await connection(); // relative dates ("3 days ago") are per request
-  const [data, locations] = await Promise.all([getCustomer(id), getLocationOptions()]);
+  const [data, locations, invoices] = await Promise.all([
+    getCustomer(id),
+    getLocationOptions(),
+    tab === "invoices" ? invoicesForCustomer(id) : Promise.resolve([]),
+  ]);
   if (!data || data.customer.deletedAt) notFound();
   const c = data.customer;
   const lastVisit = data.jobs[0]?.checkedInAt;
@@ -60,7 +69,7 @@ export default async function CustomerProfilePage({ params, searchParams }: Page
           { href: `/customers/${id}`, label: "Overview" },
           { href: `/customers/${id}?tab=vehicles`, label: `Vehicles (${data.vehicles.length})` },
           { href: `/customers/${id}?tab=history`, label: "Service History" },
-          { href: `/customers/${id}?tab=invoices`, label: "Invoices" },
+          ...(seesInvoices ? [{ href: `/customers/${id}?tab=invoices`, label: "Invoices" }] : []),
         ]}
         actions={
             <CustomerProfileActions
@@ -209,8 +218,52 @@ export default async function CustomerProfilePage({ params, searchParams }: Page
         </TabsContent>
 
         <TabsContent value="invoices" className="mt-4">
-          <Card>
-            <EmptyState icon={ReceiptText} title="No invoices yet" description="Invoices appear here once billing starts in phase 5." />
+          <Card className="gap-0 py-0">
+            {invoices.length === 0 ? (
+              <EmptyState
+                icon={ReceiptText}
+                title="No invoices yet"
+                description="A draft invoice is created when this customer's Job Card is completed."
+              />
+            ) : (
+              <Table label="Invoices">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Invoice No.</TableHead>
+                    <TableHead>Job ID</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead className="text-right">Amount</TableHead>
+                    <TableHead className="text-right">Balance</TableHead>
+                    <TableHead>Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {invoices.map((inv) => (
+                    <TableRow key={inv.id}>
+                      <TableCell className="whitespace-nowrap">
+                        <Link href={`/invoices/${inv.id}`} {...NEW_TAB} className="font-mono text-primary hover:underline">
+                          {invoiceLabel(inv)}
+                        </Link>
+                      </TableCell>
+                      <TableCell className="font-mono whitespace-nowrap">
+                        {inv.jobNumber ?? <span className="font-sans text-muted-foreground">Counter sale</span>}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">{formatDate(inv.date)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{formatINR(inv.total / 100)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{inv.display === "draft" || inv.display === "void" ? "—" : formatINR(inv.balance / 100)}</TableCell>
+                      <TableCell>
+                        <InvoiceStatusBadge status={inv.display} overdue={inv.overdue} payLater={inv.payLater} />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+            {invoices.length === CUSTOMER_INVOICE_LIMIT && (
+              <p className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
+                Showing the latest {CUSTOMER_INVOICE_LIMIT}. Search for this customer in Invoices for older ones.
+              </p>
+            )}
           </Card>
         </TabsContent>
       </Tabs>

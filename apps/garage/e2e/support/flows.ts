@@ -126,9 +126,17 @@ export async function passQc(page: Page) {
   await expect(dialog).toBeHidden();
 }
 
+/** Issue Invoice always asks first (amount, customer, Due Date): click it and confirm. */
+export async function confirmIssueInvoice(page: Page) {
+  await page.getByRole("button", { name: "Issue Invoice" }).click();
+  const dialog = page.getByRole("dialog", { name: "Issue this invoice?" });
+  await dialog.getByRole("button", { name: "Issue Invoice" }).click();
+  await expect(dialog).toBeHidden();
+}
+
 /** On the delivery page: issue the invoice and record the full balance by UPI. */
 export async function settleBill(page: Page) {
-  await page.getByRole("button", { name: "Issue Invoice" }).click();
+  await confirmIssueInvoice(page);
   await page.getByRole("button", { name: /^Record Payment/ }).click();
   const dialog = page.getByRole("dialog", { name: "Record Payment" });
   await dialog.getByRole("button", { name: "Full", exact: true }).click();

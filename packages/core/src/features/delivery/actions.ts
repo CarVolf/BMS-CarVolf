@@ -13,6 +13,7 @@ import { fieldErrorsFrom, type ActionResult } from "../../lib/action";
 import type { ModuleKey, Right } from "@bms-carvolf/config/modules";
 import { JobError } from "../jobs/service";
 import { issueInvoice } from "../invoices/billing";
+import { issueSchema, type IssueInput } from "../invoices/schemas";
 import { InvoiceError } from "../invoices/service";
 import { WorkOrderError } from "../job-sheets/service";
 import { reopenReasonText, reopenSchema, rwrSchema, type ReopenInput, type RwrInput } from "../job-sheets/schemas";
@@ -125,11 +126,13 @@ export async function verifyScanAction(token: string): Promise<ActionResult<Gate
 }
 
 /** Issue the job's draft invoice from the delivery screen (Invoices edit right). */
-export async function issueInvoiceFromDelivery(jobId: string): Promise<ActionResult<{ number: string }>> {
+export async function issueInvoiceFromDelivery(jobId: string, input: IssueInput = { dueDate: "" }): Promise<ActionResult<{ number: string }>> {
   const g = await guard("invoices", "edit");
   if (g.error) return g.error;
   if (!can(g.ctx.access, "delivery", "view")) return DENIED;
   if (!isUuid(jobId)) return GONE;
+  const parsed = issueSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: "Check the highlighted fields.", fieldErrors: fieldErrorsFrom(parsed.error) };
   try {
     const r = await db.transaction(async (tx) => {
       const [draft] = await tx
@@ -138,7 +141,7 @@ export async function issueInvoiceFromDelivery(jobId: string): Promise<ActionRes
         .where(and(eq(invoice.garageId, g.ctx.garage.id), eq(invoice.jobId, jobId), eq(invoice.status, "draft")))
         .limit(1);
       if (!draft) throw new DeliveryError("There's no draft invoice for this visit. It's created when QC passes.");
-      return { ...(await issueInvoice(tx, g.ctx, draft.id)), id: draft.id };
+      return { ...(await issueInvoice(tx, g.ctx, draft.id, { dueDate: parsed.data.dueDate || null })), id: draft.id };
     });
     emailAfterResponse(() => emailInvoice(g.ctx.garage.id, r.id));
     return { ok: true, data: { number: r.number }, message: `Invoice ${r.number} issued.` };

@@ -42,7 +42,7 @@ function InviteLinkDialog({ name, link, onClose }: { name: string; link: InviteL
         </DialogHeader>
         {keptLink?.url && (
           <div className="flex gap-2">
-            <Input aria-label="Set-password keptLink" readOnly value={keptLink.url} className="font-mono" onFocus={(e) => e.currentTarget.select()} />
+            <Input aria-label="Set-password link" readOnly value={keptLink.url} className="font-mono" onFocus={(e) => e.currentTarget.select()} />
             <Button
               variant="outline"
               onClick={async () => {
@@ -50,7 +50,7 @@ function InviteLinkDialog({ name, link, onClose }: { name: string; link: InviteL
                   await navigator.clipboard.writeText(keptLink.url!);
                   toast.success("Link copied.");
                 } catch {
-                  toast.error("Couldn't copy. Select the keptLink and copy it manually.");
+                  toast.error("Couldn't copy. Select the link and copy it manually.");
                 }
               }}
             >
@@ -59,7 +59,7 @@ function InviteLinkDialog({ name, link, onClose }: { name: string; link: InviteL
             </Button>
           </div>
         )}
-        {keptLink?.url && <p className="text-xs text-muted-foreground">The keptLink isn&apos;t shown again. Use Resend Invite for a new one.</p>}
+        {keptLink?.url && <p className="text-xs text-muted-foreground">The link isn&apos;t shown again. Use Resend Invite for a new one.</p>}
         <DialogFooter>
           <DialogClose asChild><Button>Done</Button></DialogClose>
         </DialogFooter>

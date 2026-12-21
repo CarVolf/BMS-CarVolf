@@ -9,10 +9,12 @@ type Props = {
   onAnswer: (discard: boolean) => void;
   title?: string;
   description?: string;
+  keepLabel?: string;
+  discardLabel?: string;
 };
 
 /** The confirm step behind `useUnsavedChanges`. Keep Editing has focus, so Enter keeps the work. */
-export function UnsavedChangesDialog({ open, onAnswer, title = "Discard changes?", description = "You have unsaved changes on this page." }: Props) {
+export function UnsavedChangesDialog({ open, onAnswer, title = "Discard changes?", description = "You have unsaved changes on this page.", keepLabel = "Keep Editing", discardLabel = "Discard Changes" }: Props) {
   const keepRef = useRef<HTMLButtonElement>(null);
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onAnswer(false)}>
@@ -29,10 +31,10 @@ export function UnsavedChangesDialog({ open, onAnswer, title = "Discard changes?
         </DialogHeader>
         <DialogFooter>
           <Button ref={keepRef} variant="outline" onClick={() => onAnswer(false)}>
-            Keep Editing
+            {keepLabel}
           </Button>
           <Button variant="destructive" onClick={() => onAnswer(true)}>
-            Discard Changes
+            {discardLabel}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -1,14 +1,14 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { toast } from "sonner";
 import { Button } from "@bms-carvolf/ui/button";
 import { Presence } from "@bms-carvolf/ui/presence";
 import { issueInvoiceFromDelivery } from "@bms-carvolf/core/features/delivery/actions";
 import { ReopenDialog } from "@/features/delivery/delivery-actions";
 import { RotateCcw } from "lucide-react";
 import { useNextStep } from "@bms-carvolf/core/features/jobs/use-next-step";
+import { IssueInvoiceDialog } from "@/features/invoices/issue-invoice-dialog";
 import { RecordPaymentDialog } from "./record-payment-dialog";
 import type { AwaitingPaymentRow } from "@bms-carvolf/core/features/payments/queries";
 import type { PayableInvoice } from "@bms-carvolf/core/features/payments/schemas";
@@ -33,12 +33,12 @@ export function AwaitingPaymentAction({
 }) {
   const router = useRouter();
   const goNext = useNextStep();
-  const [pending, startTransition] = useTransition();
   const searchParams = useSearchParams();
   const [payOpen, setPayOpen] = useState(
     () => searchParams.get("pay") === row.jobId,
   );
   const [reopenOpen, setReopenOpen] = useState(false);
+  const [issueOpen, setIssueOpen] = useState(false);
   const inv = row.invoice;
 
   // Reopen sends the vehicle back to In Service; an issued invoice has to be voided first (the dialog says so).
@@ -70,25 +70,26 @@ export function AwaitingPaymentAction({
     return (
       <div className="flex justify-end gap-2">
         {reopen}
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={pending}
-          onClick={() =>
-            startTransition(async () => {
-              const r = await issueInvoiceFromDelivery(row.jobId);
-              if (!r.ok) {
-                toast.error(r.message);
-                return;
-              }
-              toast.success(r.message);
-              if (can.recordPayment) setPayOpen(true);
-              router.refresh();
-            })
-          }
-        >
+        <Button size="sm" variant="outline" onClick={() => setIssueOpen(true)}>
           Issue Invoice
         </Button>
+        <Presence open={issueOpen}>
+          {(o) => (
+            <IssueInvoiceDialog
+              open={o}
+              onOpenChange={setIssueOpen}
+              total={inv.total}
+              customerName={row.customerName}
+              isJob
+              dueDate={inv.dueDate}
+              issue={(values) => issueInvoiceFromDelivery(row.jobId, values)}
+              onIssued={() => {
+                if (can.recordPayment) setPayOpen(true);
+                router.refresh();
+              }}
+            />
+          )}
+        </Presence>
       </div>
     );
   }
