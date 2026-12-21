@@ -165,7 +165,9 @@ describe.skipIf(!url)("inventory master (integration)", () => {
     asAdmin();
     await console_.saveInventoryItem(pads!.id, item("PADS", { name: "Renamed in master" }));
     const [still] = await db.select().from(schema.part).where(eq(schema.part.id, padsPart.id));
-    expect(still!.name).toBe(`ZZ Item PADS ${stamp}`);
+    // Saving adds the fitted models to the name, so the copy carries them from the import.
+    expect(still!.name).toBe(`ZZ Item PADS ${stamp} - (ZZ Make ${stamp} Swift)`);
+    expect(still!.name).toBe(padsPart.name);
   });
 
   it("skips an item whose part number the garage already uses", async () => {
