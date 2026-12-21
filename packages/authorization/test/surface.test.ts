@@ -22,6 +22,8 @@ describe("app surface", () => {
     expect(routeFor("console", "/admin/users", false)).toEqual({ kind: "pass" });
     expect(routeFor("console", "/login", false)).toEqual({ kind: "pass" });
     expect(routeFor("console", "/set-password", false)).toEqual({ kind: "pass" });
+    expect(routeFor("console", "/forgot-password", false)).toEqual({ kind: "pass" });
+    expect(routeFor("console", "/reset-password", false)).toEqual({ kind: "pass" });
     expect(routeFor("console", "/invoices", false)).toEqual({ kind: "redirect", to: "/admin" });
     expect(routeFor("console", "/invoices", true)).toEqual({ kind: "pass" });
   });

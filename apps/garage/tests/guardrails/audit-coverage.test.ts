@@ -12,6 +12,8 @@ const NOT_AUDITED: Record<string, string> = {
   "packages/core/src/features/notifications/actions.ts#markAllNotificationsReadAction": "marks the signed-in person's own notifications read; not business data",
   "packages/core/src/features/ratings/public-actions.ts#submitRating": "public rating link, no signed-in person; the rating is kept with its time on job_rating",
   "packages/core/src/features/platform/owner-emails/unsubscribe-actions.ts#unsubscribeGarage": "public link in an offer email, no signed-in person; the opt-out is kept with its time in garage_setting",
+  "packages/core/src/features/account/password-reset-action.ts#requestPasswordReset":
+    "public Forgot Password form, no signed-in person; it writes only the rate-limit counter and a reset link, and records the request in security_event (password_reset_requested)",
   "packages/core/src/features/account/two-factor-actions.ts#startMfaSetup":
     "its only direct write is the rate-limit counter; Better Auth stores the set-up and the auth hooks record it in security_event (mfa_enrolled)",
   "packages/core/src/features/account/two-factor-actions.ts#disableMfa":

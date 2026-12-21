@@ -35,7 +35,8 @@ export function garageBrand(g: GarageSender): EmailBrand {
 }
 
 const hours = (ms: number) => Math.round(ms / 3_600_000);
-const expiry = (ms: number) => (ms >= 48 * 3_600_000 ? `${Math.round(ms / 86_400_000)} days` : `${hours(ms)} hours`);
+const expiry = (ms: number) =>
+  ms >= 48 * 3_600_000 ? `${Math.round(ms / 86_400_000)} days` : ms >= 2 * 3_600_000 ? `${hours(ms)} hours` : `${Math.round(ms / 60_000)} minutes`;
 
 // ---------- Account emails ----------
 
@@ -59,17 +60,31 @@ export function inviteEmail(p: { name: string; garageName: string | null; roleNa
 }
 
 /** A one-time password reset link created by a Garage Admin or Super Admin. */
-export function passwordResetEmail(p: { name: string; url: string; validForMs: number; requestedBy?: string | null }): RenderedEmail {
+/**
+ * Password reset link. `requestedBy` names the admin who issued it; `selfService` means the person
+ * asked for it themselves on the Forgot Password page. `app` names the sign-in it is for.
+ */
+export function passwordResetEmail(p: { name: string; url: string; validForMs: number; requestedBy?: string | null; selfService?: boolean; app?: "garage" | "console" }): RenderedEmail {
+  const product = p.app === "console" ? "CarVolf Console" : "CarVolf Garage";
+  const admin = p.app === "console" ? "a CarVolf Super Admin" : "your Garage Admin";
+  const why = p.selfService
+    ? `Someone asked to reset your ${product} password from the Forgot Password page.`
+    : p.requestedBy
+      ? `${p.requestedBy} asked for a password reset for you.`
+      : "A password reset was asked for your account.";
+  const after = p.selfService
+    ? `This link works once and expires in ${expiry(p.validForMs)}. If you didn't ask for it, ignore this email: your password stays the same. Tell ${admin} if it keeps happening.`
+    : `This link works once and expires in ${expiry(p.validForMs)}. If you didn't expect this, tell your Garage Admin; your current password still works until the link is used.`;
   return renderEmail(carvolfBrand(), {
-    subject: "Reset your CarVolf Garage password",
+    subject: `Reset your ${product} password`,
     art: art("password"),
     eyebrow: "Password Reset",
     preheader: "Choose a new password with this one-time link.",
     heading: "Reset your password",
     greeting: `Hi ${p.name},`,
-    blocks: [{ kind: "text", text: `${p.requestedBy ? `${p.requestedBy} asked for a password reset for you.` : "A password reset was asked for your account."} Choose a new password with the button below.` }],
+    blocks: [{ kind: "text", text: `${why} Choose a new password with the button below.` }],
     cta: { label: "Choose a New Password", url: p.url },
-    after: `This link works once and expires in ${expiry(p.validForMs)}. If you didn't expect this, tell your Garage Admin; your current password still works until the link is used.`,
+    after,
   });
 }
 

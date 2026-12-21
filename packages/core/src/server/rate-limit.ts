@@ -161,6 +161,9 @@ export const RATE_LIMITS = {
   /** Public set-password form. */
   setPasswordIp: { max: 10, windowSec: 15 * 60 },
   setPasswordUid: { max: 5, windowSec: 15 * 60 },
+  /** Forgot Password: requests per IP, and per typed address (an inbox can't be flooded with links). */
+  passwordResetIp: { max: 5, windowSec: 15 * 60 },
+  passwordResetEmail: { max: 3, windowSec: 60 * 60 },
   /** Public rating page: submissions per IP, and wrong-mobile attempts per rating link. */
   ratingIp: { max: 20, windowSec: 15 * 60 },
   ratingToken: { max: 5, windowSec: 15 * 60 },

@@ -74,7 +74,7 @@ export const isConsolePath = (path: string) => path === "/admin" || path.startsW
 
 /** Pages and endpoints both apps serve: sign-in, password pages, health, auth API. */
 // "/two-factor": the console's two-step sign-in set-up, the one page open before it's done.
-const SHARED_PREFIXES = ["/login", "/set-password", "/change-password", "/two-factor", "/no-access", "/api/auth", "/api/health", "/api/cron/"];
+const SHARED_PREFIXES = ["/login", "/forgot-password", "/reset-password", "/set-password", "/change-password", "/two-factor", "/no-access", "/api/auth", "/api/health", "/api/cron/"];
 const isShared = (path: string) => SHARED_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`) || path.startsWith(`${p}?`));
 
 export type RouteDecision = { kind: "pass" } | { kind: "redirect"; to: string } | { kind: "not-found" };
