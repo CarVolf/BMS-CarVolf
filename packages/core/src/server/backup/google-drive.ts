@@ -207,6 +207,20 @@ export async function fileInfo(token: string, fileId: string): Promise<DriveFile
   return json(res, "open the backup");
 }
 
+/**
+ * Moves a file the app made to the owner's Drive trash, where they can still get it back for 30 days.
+ * A file already gone (deleted by the owner) counts as done.
+ */
+export async function trashFile(token: string, fileId: string): Promise<void> {
+  const res = await call(`${FILES}/${encodeURIComponent(fileId)}?fields=id`, {
+    method: "PATCH",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify({ trashed: true }),
+  });
+  if (res.status === 404) return;
+  await json(res, "delete the backup");
+}
+
 export async function downloadFile(token: string, fileId: string): Promise<Buffer> {
   const res = await call(`${FILES}/${encodeURIComponent(fileId)}?alt=media`, { headers: { authorization: `Bearer ${token}` } });
   if (!res.ok) await json(res, "download the backup");

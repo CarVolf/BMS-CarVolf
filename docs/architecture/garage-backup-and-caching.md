@@ -148,7 +148,9 @@ How it survives schema migrations:
 
 ### Where backups are kept
 
-Each backup is stored as one row in a new table, `garage_backup` (bytea, encrypted), and uploaded to Drive when Drive is connected. The server keeps the last 3 backups per garage plus the pre-restore safety backup. Drive keeps what the owner keeps. Blob is not used, because production uploads are refused.
+Each backup is stored as one row in a new table, `garage_backup` (bytea, encrypted), and uploaded to Drive when Drive is connected. Since 21 Dec 2026 the last 3 manual or scheduled backups are kept everywhere: on CarVolf, in the garage's Drive folder and in the This Computer folder (`KEEP_BACKUPS` in `features/backup/constants.ts`). Each new backup replaces the oldest. The newest pre-restore safety backup is kept besides these, so a restore can always be undone. In Drive the older files go to the owner's Drive trash (recoverable for 30 days), judged by what is in the folder at the time, so files the owner moved or deleted are left alone; only files the app tagged as backups are touched, never the Photos folder. Trimming Drive is best effort and never fails a backup. Before 21 Dec 2026 Drive kept every backup. Blob is not used, because production uploads are refused.
+
+A Garage Admin can delete any backup from Settings → Backups. Deleting one from the backups list removes CarVolf's copy and moves its Drive copy to the Drive trash; deleting one from the Drive list moves only that file to the Drive trash. Both are logged. A file already saved in the This Computer folder stays: it belongs to the garage.
 
 ### Scheduling
 
@@ -191,14 +193,14 @@ Backups are a tab in Settings and use the Settings module's existing rights, so 
 | See backups, status, schedule | Settings S | Yes | No | Yes (read only) |
 | Back Up Now, change schedule, connect or disconnect Drive | Settings S | Yes | No | No |
 | Download a backup file | Settings X | Yes | No | No |
-| Restore, Put Back Missing Photos | Settings D, plus password and typed garage code for a restore | Yes | No | No |
+| Restore, Put Back Missing Photos, delete a backup | Settings D, plus password and typed garage code for a restore | Yes | No | No |
 
 A custom role given Settings S, X or D in Settings → Roles gets the same. `docs/security/rbac-permission-matrix.md` records this rule.
 
 ### Tests
 
 - `tests/integration/garage-backup.test.ts`: a backup taken and restored comes back exactly (money and 3-decimal quantities included); garage B is untouched; numbers never go backwards; the schedule setting is kept; a removed user's link is cleared; the safety backup undoes a restore; another garage's file, a tampered file or manifest, and a newer-format file are refused; a backup whose stock doesn't add up rolls back with nothing changed.
-- `tests/integration/garage-backup-drive.test.ts` (Google faked at the fetch layer): the backup and photos go to Drive encrypted, only new photos are copied next time, a missing photo is put back, a revoked token keeps the backup on CarVolf and records the error, pruning keeps 3 server copies, the cron picks only garages that are due, and the OAuth state rejects tampering and expiry.
+- `tests/integration/garage-backup-drive.test.ts` (Google faked at the fetch layer): the backup and photos go to Drive encrypted, only new photos are copied next time, a missing photo is put back, a revoked token keeps the backup on CarVolf and records the error, only the last 3 backups stay on CarVolf and in Drive (older Drive files trashed, photos untouched), deleting a backup removes it from both and is logged, another garage's backup and support mode are refused, and only a tagged backup in the garage's folder can be deleted from Drive, the cron picks only garages that are due, and the OAuth state rejects tampering and expiry.
 - `tests/integration/garage-backup-seeded.test.ts` (opt-in): every garage in a seeded database round-trips exactly.
 - `tests/guardrails/backup-tables.test.ts`: every table is classified, child tables sit under a backed-up parent, restore order follows foreign keys, and no table outside a restore can block its deletes.
 

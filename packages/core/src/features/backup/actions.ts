@@ -16,17 +16,18 @@ import type { ActionResult } from "../../lib/action";
 import type { Right } from "@bms-carvolf/config/modules";
 import { decryptSecret } from "../../server/backup/crypto";
 import { BackupFileError } from "../../server/backup/format";
-import { authUrl, DriveError, downloadFile, fileInfo, listFiles, makeState, revoke } from "../../server/backup/google-drive";
+import { authUrl, DriveError, downloadFile, fileInfo, listFiles, makeState, revoke, trashFile } from "../../server/backup/google-drive";
 import { restoreMissingPhotos, type PhotoRestoreResult } from "../../server/backup/photos";
 import { openBackupFor, previewRestore, restoreBackup, RestoreError, type RestorePreview, type RestoreResult } from "../../server/backup/restore";
 import { BACKUP_SETTING_KEY, backupFileName, driveSession, FREQUENCIES, runBackup, type Frequency, type RunResult } from "../../server/backup/service";
 import { createBackup } from "../../server/backup/create";
+import { formatDateTime } from "@bms-carvolf/utils/format";
 import { DRIVE_STATE_COOKIE } from "./constants";
 
 /*
  * Settings → Backups (docs/architecture/garage-backup-and-caching.md; RBAC: docs/security/rbac-permission-matrix.md).
  *   settings:settings  see backups, Back Up Now, schedule, connect or disconnect Google Drive
- *   settings:delete    restore (with the person's password and the typed garage code)
+ *   settings:delete    restore (with the person's password and the typed garage code), delete a backup
  * CarVolf support mode may look, never change or restore: the garage's own admin decides.
  */
 
@@ -229,6 +230,72 @@ export async function restorePhotosFromDrive(): Promise<ActionResult<PhotoRestor
     if (r.storageOff) return { ok: false, message: "Photo storage isn't switched on yet, so photos can't be put back. Ask CarVolf support." };
     const more = r.remaining ? ` ${r.remaining} more to check: run it again.` : "";
     return { ok: true, data: r, message: r.restored ? `${r.restored} photos put back from Google Drive.${more}` : `No missing photos found in Google Drive.${more}` };
+  } catch (err) {
+    const p = problem(err);
+    if (p) return p;
+    throw err;
+  }
+}
+
+/**
+ * Deletes one backup: CarVolf's copy and, when there is one, its Google Drive copy (moved to the
+ * owner's Drive trash, recoverable there for 30 days). CarVolf's copy goes even if Drive can't be
+ * reached; the message says so. A file already saved to This Computer is the garage's own and stays.
+ */
+export async function deleteBackup(raw: { backupId: string }): Promise<ActionResult> {
+  const ctx = await guard("delete");
+  if (failed(ctx)) return ctx;
+  const parsed = z.object({ backupId: z.uuid() }).safeParse(raw);
+  if (!parsed.success) return { ok: false, message: "Choose a backup to delete." };
+  const [row] = await db
+    .select({ id: garageBackup.id, kind: garageBackup.kind, createdAt: garageBackup.createdAt, driveFileId: garageBackup.driveFileId })
+    .from(garageBackup)
+    .where(and(eq(garageBackup.garageId, ctx.garage.id), eq(garageBackup.id, parsed.data.backupId)));
+  if (!row) return { ok: false, message: "That backup isn't there any more. It may have been deleted already." };
+
+  let driveNote = "";
+  if (row.driveFileId) {
+    try {
+      const drive = await driveSession(ctx.garage.id);
+      if (drive) await trashFile(drive.token, row.driveFileId);
+      else driveNote = " Google Drive isn't connected, so its copy there wasn't touched.";
+    } catch (err) {
+      if (!(err instanceof DriveError)) throw err;
+      driveNote = ` Its Google Drive copy couldn't be deleted: ${err.message}`;
+    }
+  }
+  const when = formatDateTime(row.createdAt);
+  await db.transaction(async (tx) => {
+    await tx.delete(garageBackup).where(and(eq(garageBackup.garageId, ctx.garage.id), eq(garageBackup.id, row.id)));
+    await logActivity(tx, ctx, { action: "delete", entityType: "garage_backup", entityId: row.id, summary: `Deleted the ${row.kind.replace("_", "-")} backup from ${when}`, before: { kind: row.kind, createdAt: row.createdAt.toISOString(), inDrive: Boolean(row.driveFileId) } });
+  });
+  return { ok: true, data: undefined, message: `Backup from ${when} deleted.${driveNote}` };
+}
+
+/**
+ * Deletes a backup file from the garage's Google Drive folder (to the owner's Drive trash). Only a
+ * file in this garage's backup folder that the app tagged as a backup, never any other Drive file.
+ * CarVolf's own copy of the same backup, if any, stays: delete it from the backups list.
+ */
+export async function deleteDriveBackup(raw: { driveFileId: string }): Promise<ActionResult> {
+  const ctx = await guard("delete");
+  if (failed(ctx)) return ctx;
+  const parsed = source.safeParse(raw);
+  if (!parsed.success || !("driveFileId" in parsed.data)) return { ok: false, message: "Choose a backup to delete." };
+  const fileId = parsed.data.driveFileId;
+  try {
+    const drive = await driveSession(ctx.garage.id);
+    if (!drive) return { ok: false, message: "Google Drive isn't connected." };
+    const info = await fileInfo(drive.token, fileId);
+    if (!info.parents?.includes(drive.folderId) || info.appProperties?.carvolf !== "backup") {
+      return { ok: false, message: "That file isn't a backup in this garage's backup folder." };
+    }
+    await trashFile(drive.token, fileId);
+    await db.transaction(async (tx) => {
+      await tx.update(garageBackup).set({ driveFileId: null, driveSyncedAt: null }).where(and(eq(garageBackup.garageId, ctx.garage.id), eq(garageBackup.driveFileId, fileId)));
+      await logActivity(tx, ctx, { action: "delete", entityType: "garage_backup", summary: `Deleted ${info.name} from Google Drive` });
+    });
+    return { ok: true, data: undefined, message: `${info.name} moved to your Google Drive trash.` };
   } catch (err) {
     const p = problem(err);
     if (p) return p;

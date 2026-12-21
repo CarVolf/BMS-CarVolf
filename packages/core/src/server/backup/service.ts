@@ -6,10 +6,10 @@ import { googleDriveEnabled } from "../../env";
 import { db } from "../db";
 import { log } from "../observability/logger";
 import { createBackup, recordFailedBackup } from "./create";
-import { BACKUP_EXT } from "../../features/backup/constants";
+import { BACKUP_EXT, KEEP_BACKUPS } from "../../features/backup/constants";
 import { decryptSecret } from "./crypto";
 import type { BackupKind } from "./format";
-import { accessToken, createFolder, DriveError, folderExists, uploadFile } from "./google-drive";
+import { accessToken, createFolder, DriveError, folderExists, listFiles, trashFile, uploadFile } from "./google-drive";
 import { syncPhotos, type PhotoSyncResult } from "./photos";
 
 /*
@@ -23,8 +23,6 @@ export const BACKUP_SETTING_KEY = "backup";
 
 const scheduleSchema = z.object({ frequency: z.enum(FREQUENCIES).catch("manual") }).catch({ frequency: "manual" as Frequency });
 
-/** Server copies kept per garage: the newest manual or scheduled backups, plus the newest safety backup. */
-export const KEEP_ON_SERVER = 3;
 /** A due garage's last backup is at least this old. A little under a day or a week, so the daily cron's drift never skips one. */
 const DUE_AFTER_MS: Record<Exclude<Frequency, "manual">, number> = { daily: 20 * 3600_000, weekly: (6 * 24 + 20) * 3600_000 };
 const USABLE_GARAGE = ["trial", "active"] as const;
@@ -112,6 +110,8 @@ export async function runBackup(opts: { garageId: string; kind: BackupKind; user
         .set({ driveFileId: uploaded.id, driveSyncedAt: new Date() })
         .where(and(eq(garageBackup.garageId, opts.garageId), eq(garageBackup.id, created.id)));
       result.drive = "saved";
+      // Before the photos, so a long photo copy can't use up the time for it.
+      await pruneDrive(opts.garageId, drive);
       result.photos = await syncPhotos({ garageId: opts.garageId, token: drive.token, photosFolderId: drive.photosFolderId, deadline: opts.deadline });
     }
   } catch (err) {
@@ -123,27 +123,50 @@ export async function runBackup(opts: { garageId: string; kind: BackupKind; user
   return result;
 }
 
+/** The ones to remove from a newest-first list: all but the newest KEEP_BACKUPS regular and the newest safety backup. */
+export function beyondKeep<T>(newestFirst: T[], isSafety: (t: T) => boolean): T[] {
+  const regular = newestFirst.filter((t) => !isSafety(t));
+  const safety = newestFirst.filter(isSafety);
+  return [...regular.slice(KEEP_BACKUPS), ...safety.slice(1)];
+}
+
 /**
- * Keeps the server's copies few: the newest KEEP_ON_SERVER manual or scheduled backups and the newest
- * safety backup keep their file; an older one already in Drive keeps its row (to restore from Drive)
- * without the file; the rest are deleted. Failed attempts go after 30 days.
+ * Keeps CarVolf's copies to the newest KEEP_BACKUPS backups plus the newest safety backup; older
+ * ones are deleted. (Drive is kept the same way by pruneDrive.) Failed attempts go after 30 days.
  */
 export async function pruneBackups(garageId: string): Promise<void> {
   const rows = await db
-    .select({ id: garageBackup.id, kind: garageBackup.kind, driveFileId: garageBackup.driveFileId, hasData: sql<boolean>`${garageBackup.data} is not null` })
+    .select({ id: garageBackup.id, kind: garageBackup.kind })
     .from(garageBackup)
     .where(and(eq(garageBackup.garageId, garageId), eq(garageBackup.status, "ready")))
     .orderBy(desc(garageBackup.createdAt));
-  const regular = rows.filter((r) => r.kind !== "pre_restore");
-  const safety = rows.filter((r) => r.kind === "pre_restore");
-  const old = [...regular.slice(KEEP_ON_SERVER), ...safety.slice(1)];
-  const strip = old.filter((r) => r.driveFileId && r.hasData).map((r) => r.id);
-  const drop = old.filter((r) => !r.driveFileId).map((r) => r.id);
-  if (strip.length) await db.update(garageBackup).set({ data: null }).where(and(eq(garageBackup.garageId, garageId), inArray(garageBackup.id, strip)));
+  const drop = beyondKeep(rows, (r) => r.kind === "pre_restore").map((r) => r.id);
   if (drop.length) await db.delete(garageBackup).where(and(eq(garageBackup.garageId, garageId), inArray(garageBackup.id, drop)));
   await db
     .delete(garageBackup)
     .where(and(eq(garageBackup.garageId, garageId), eq(garageBackup.status, "failed"), lt(garageBackup.createdAt, new Date(Date.now() - 30 * 864e5))));
+}
+
+/**
+ * Keeps the garage's Drive folder to the newest KEEP_BACKUPS backups plus the newest safety backup,
+ * by what is in Drive now (the owner may have moved or deleted files). Only files the app tagged as
+ * backups are touched; never the Photos folder. Older ones go to the owner's Drive trash. Best
+ * effort: the backup already succeeded, so a failure here is logged and tried again next time.
+ */
+export async function pruneDrive(garageId: string, drive: DriveSession): Promise<number> {
+  try {
+    const files = (await listFiles(drive.token, drive.folderId)).filter((f) => f.appProperties?.carvolf === "backup");
+    const old = beyondKeep(files, (f) => f.appProperties?.kind === "pre_restore");
+    for (const f of old) await trashFile(drive.token, f.id);
+    if (old.length) {
+      const ids = old.map((f) => f.id);
+      await db.update(garageBackup).set({ driveFileId: null, driveSyncedAt: null }).where(and(eq(garageBackup.garageId, garageId), inArray(garageBackup.driveFileId, ids)));
+    }
+    return old.length;
+  } catch (err) {
+    log.error("backup.drive_prune_failed", { garageId, error: err instanceof Error ? err.name : "unknown" });
+    return 0;
+  }
 }
 
 /** Garages whose schedule says a backup is due: daily or weekly, usable, and last backed up long enough ago. */
