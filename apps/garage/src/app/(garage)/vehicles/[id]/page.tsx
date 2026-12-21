@@ -9,7 +9,8 @@ import { EmptyState } from "@/components/layout/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { StatCard } from "@/components/layout/stat-card";
 import { StatusBadge } from "@/components/carvolf/status-badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@bms-carvolf/ui/card";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@bms-carvolf/ui/card";
+import { CallButton } from "@/components/carvolf/call-button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@bms-carvolf/ui/table";
 import { Tabs, TabsContent } from "@bms-carvolf/ui/tabs";
 import { getVehicleMaster } from "@bms-carvolf/core/features/master/vehicle-master";
@@ -162,6 +163,9 @@ export default async function VehicleProfilePage({ params, searchParams }: PageP
             <Card>
               <CardHeader>
                 <CardTitle>Owner</CardTitle>
+                <CardAction>
+                  <CallButton phone={data.owner.phone} name={data.owner.name} />
+                </CardAction>
               </CardHeader>
               <CardContent>
                 <DetailList
