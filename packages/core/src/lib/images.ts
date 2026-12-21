@@ -13,6 +13,8 @@ export const UPLOAD_MAX_BYTES = 3 * 1024 * 1024;
 /** Null when the file is fine, otherwise a message for the person. */
 export function imageProblem(file: { type: string; size: number } | null | undefined, opts: { maxBytes: number; types: readonly string[] }): string | null {
   if (!file || file.size === 0) return "Choose an image to upload.";
+  // iPhone photos: the browser converts them to JPEG first; HEVC can't be decoded here to fit or check.
+  if (/^image\/hei[cf]/i.test(file.type)) return "HEIC photos can't be stored. Send the photo as JPG, PNG or WebP.";
   if (!opts.types.includes(file.type)) return opts.types.includes("image/svg+xml") ? "Use a PNG, JPG, WebP or SVG image." : "Use a PNG, JPG or WebP image.";
   if (file.size > opts.maxBytes) return `Keep the image under ${Math.round(opts.maxBytes / (1024 * 1024))} MB.`;
   return null;
