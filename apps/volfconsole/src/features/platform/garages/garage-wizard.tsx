@@ -44,13 +44,18 @@ export function GarageWizard({ plans, services, locations }: Props) {
   const [created, setCreated] = useState<{ id: string; name: string; code: string; invites: InviteLink[] } | null>(null);
 
   const firstPlan = plans.find((p) => p.code === "professional") ?? plans[0];
+  /** Every category the plan offers: a new garage starts with all of them ticked. */
+  const planCategoryIds = (id: string) => {
+    const ids = new Set(services.byPlan[id] ?? []);
+    return [...new Set(services.services.filter((s) => ids.has(s.id)).map((s) => s.categoryId))];
+  };
   const form = useForm<ProvisionInput>({
     resolver: zodResolver(provisionSchema, undefined, { raw: true }) as never,
     mode: "onTouched",
     defaultValues: {
       basic: { name: "", code: "", type: "independent", gstin: "", email: "", phone: "", addressLine1: "", addressLine2: "", stateId: "", cityId: "", pincode: "" },
       team: { owner: { name: "", email: "", phone: "" }, members: [] },
-      plan: { planId: firstPlan?.id ?? "", cycle: "monthly", startTrial: true, serviceIds: firstPlan ? (services.byPlan[firstPlan.id] ?? []) : [] },
+      plan: { planId: firstPlan?.id ?? "", cycle: "monthly", startTrial: true, categoryIds: firstPlan ? planCategoryIds(firstPlan.id) : [] },
       preferences: { requiresApproval: false },
     },
   });
@@ -77,20 +82,30 @@ export function GarageWizard({ plans, services, locations }: Props) {
   }, [ownerSameAsGarage, garageEmail, garagePhone]);
   const planId = useWatch({ control, name: "plan.planId" });
   const cycle = useWatch({ control, name: "plan.cycle" }) as BillingCycle;
-  const serviceIds = useWatch({ control, name: "plan.serviceIds" });
   const stateOptions = useMemo(() => locations.states.map((s) => ({ value: s.id, label: s.name })), [locations.states]);
   const cityOptions = useMemo(() => locations.cities.filter((c) => c.stateId === stateId).map((c) => ({ value: c.id, label: c.name })), [locations.cities, stateId]);
   const selectedPlan = plans.find((p) => p.id === planId);
   const offered = useMemo(() => new Set(services.byPlan[planId] ?? []), [services.byPlan, planId]);
   const categories = useMemo(() => {
-    const out = new Map<string, WizardServiceOptions["services"]>();
-    for (const s of services.services) if (offered.has(s.id)) out.set(s.category, [...(out.get(s.category) ?? []), s]);
-    return [...out.entries()];
+    const out = new Map<string, { name: string; list: WizardServiceOptions["services"] }>();
+    for (const s of services.services) {
+      if (!offered.has(s.id)) continue;
+      const c = out.get(s.categoryId) ?? { name: s.category, list: [] };
+      c.list.push(s);
+      out.set(s.categoryId, c);
+    }
+    return [...out.entries()].map(([id, c]) => ({ id, ...c }));
   }, [services.services, offered]);
-  const selectedCategories = categories.filter(([, list]) => list.every((s) => serviceIds.includes(s.id))).length;
+  const categoryIds = useWatch({ control, name: "plan.categoryIds" }) ?? [];
+  const tickedCategories = categories.filter((c) => categoryIds.includes(c.id));
+  const tickedServiceCount = tickedCategories.reduce((n, c) => n + c.list.length, 0);
 
   /** Client-side checks the schema can't do alone (GSTIN state prefix needs the state list). */
   function extraChecks(key: StepKey): boolean {
+    if (key === "plan" && categories.length > 0 && tickedCategories.length === 0) {
+      setError("plan.categoryIds", { message: "Tick at least one service category." });
+      return false;
+    }
     if (key !== "basic") return true;
     const { gstin, stateId: sid } = getValues("basic");
     const st = locations.states.find((s) => s.id === sid);
@@ -128,16 +143,16 @@ export function GarageWizard({ plans, services, locations }: Props) {
 
   function pickPlan(id: string) {
     setValue("plan.planId", id, { shouldDirty: true, shouldValidate: true });
-    setValue("plan.serviceIds", services.byPlan[id] ?? [], { shouldDirty: true });
+    setValue("plan.categoryIds", planCategoryIds(id), { shouldDirty: true });
   }
 
-  function toggleServices(ids: string[], on: boolean) {
-    const current = new Set(getValues("plan.serviceIds"));
+  function tickCategories(ids: string[], on: boolean) {
+    const current = new Set(getValues("plan.categoryIds") ?? []);
     for (const id of ids) {
       if (on) current.add(id);
       else current.delete(id);
     }
-    setValue("plan.serviceIds", [...current], { shouldDirty: true });
+    setValue("plan.categoryIds", [...current], { shouldDirty: true, shouldValidate: formState.isSubmitted });
   }
 
   // Created: the one-time links are shown inline (not in a dismissible dialog) until the admin
@@ -414,36 +429,34 @@ export function GarageWizard({ plans, services, locations }: Props) {
                 <div>
                   <h2 className="text-sm font-medium text-foreground">Services Offered</h2>
                   <p className="text-sm text-muted-foreground">
-                    {selectedCategories} of {categories.length} categories ({serviceIds.length} master services). Every service in a selected category is copied into the garage&apos;s catalogue with default prices.
+                    {tickedCategories.length} of {categories.length} categories ({tickedServiceCount} {tickedServiceCount === 1 ? "service" : "services"}). Every service in a ticked category goes into the garage&apos;s catalogue at Service Master prices. Unticked categories stay out, including services added to them later.
                   </p>
-                  {errors.plan?.serviceIds?.message && <p className="text-sm text-destructive">{errors.plan.serviceIds.message}</p>}
+                  {errors.plan?.categoryIds?.message && <p className="text-sm text-destructive">{errors.plan.categoryIds.message}</p>}
                 </div>
-                <div className="flex gap-2">
-                  <Button type="button" size="sm" variant="ghost" onClick={() => toggleServices([...offered], true)}>
-                    Select All
-                  </Button>
-                  <Button type="button" size="sm" variant="ghost" onClick={() => toggleServices([...offered], false)}>
-                    Clear
-                  </Button>
-                </div>
+                {categories.length > 0 && (
+                  <div className="flex gap-2">
+                    <Button type="button" size="sm" variant="ghost" onClick={() => tickCategories(categories.map((c) => c.id), true)}>
+                      Select All
+                    </Button>
+                    <Button type="button" size="sm" variant="ghost" onClick={() => tickCategories(categories.map((c) => c.id), false)}>
+                      Clear
+                    </Button>
+                  </div>
+                )}
               </div>
               {categories.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No active master services for this plan. Add them in Service Master.</p>
               ) : (
                 <div className="grid max-h-96 gap-2 overflow-y-auto rounded-md border border-border p-4 sm:grid-cols-2">
-                  {categories.map(([category, list]) => {
-                    const ids = list.map((s) => s.id);
-                    const checked = ids.every((id) => serviceIds.includes(id));
-                    return (
-                      <label key={category} className="flex items-center gap-2 text-sm text-foreground">
-                        <Checkbox checked={checked} onCheckedChange={(c) => toggleServices(ids, Boolean(c))} />
-                        <span className="min-w-0 truncate">{category}</span>
-                        <span className="ml-auto tabular-nums text-muted-foreground">
-                          {list.length} {list.length === 1 ? "service" : "services"}
-                        </span>
-                      </label>
-                    );
-                  })}
+                  {categories.map((c) => (
+                    <label key={c.id} className="flex items-center gap-2 text-sm text-foreground">
+                      <Checkbox checked={categoryIds.includes(c.id)} onCheckedChange={(on) => tickCategories([c.id], Boolean(on))} />
+                      <span className="min-w-0 truncate">{c.name}</span>
+                      <span className="ml-auto tabular-nums text-muted-foreground">
+                        {c.list.length} {c.list.length === 1 ? "service" : "services"}
+                      </span>
+                    </label>
+                  ))}
                 </div>
               )}
             </>
@@ -512,7 +525,7 @@ export function GarageWizard({ plans, services, locations }: Props) {
                     ["Plan", selectedPlan?.name],
                     ["Price", selectedPlan ? planPriceText(selectedPlan, cycle) : null],
                     ["Start", selectedPlan && v.plan.startTrial && selectedPlan.trialDays > 0 ? `${selectedPlan.trialDays}-day trial` : "Paid from today"],
-                    ["Services", `${v.plan.serviceIds.length} master services`],
+                    ["Services", `${tickedCategories.length} of ${categories.length} categories, ${tickedServiceCount} ${tickedServiceCount === 1 ? "service" : "services"}`],
                   ]}
                 />
               </ReviewSection>

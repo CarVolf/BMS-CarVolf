@@ -6,6 +6,7 @@ import {
   city,
   garage,
   garageService,
+  garageServiceCategoryExclusion,
   garageSubscription,
   plan,
   planService,
@@ -144,6 +145,7 @@ export async function activeMasterServices(conn: DbOrTx) {
     .select({
       id: serviceMaster.id,
       name: serviceMaster.name,
+      categoryId: serviceCategory.id,
       category: serviceCategory.name,
       price: serviceMaster.defaultPrice,
       minutes: serviceMaster.defaultMinutes,
@@ -207,10 +209,17 @@ export async function provisionGarage(tx: Tx, ctx: PlatformContext, input: Provi
   if (p && limitBreaches({ branches: 1, staff: headcount, vehicles: 0, customers: 0, vehiclesThisMonth: 0, jobSheetsThisMonth: 0 }, p).length) {
     errors["team.members"] = [`${p.name} allows ${p.maxStaff} staff including the owner. Remove someone or choose a larger plan.`];
   }
+  // Every service the plan offers in the ticked categories (all of them when none are sent).
+  // Unticked categories are stored so the Service Master sync (garage-sync.ts) never adds them.
   const offered = p ? await servicesForPlan(tx, p.id) : [];
-  const offeredIds = new Set(offered.map((s) => s.id));
-  const chosen = [...new Set(planStep.serviceIds)];
-  if (p && chosen.some((id) => !offeredIds.has(id))) errors["plan.serviceIds"] = ["Some selected services aren't offered on this plan. Review the list."];
+  const offeredCategories = [...new Set(offered.map((s) => s.categoryId))];
+  const ticked = new Set(planStep.categoryIds ?? offeredCategories);
+  if (p && [...ticked].some((id) => !offeredCategories.includes(id))) {
+    errors["plan.categoryIds"] = ["Some ticked categories aren't offered on this plan. Review the list."];
+  } else if (p && offeredCategories.length > 0 && ticked.size === 0) {
+    errors["plan.categoryIds"] = ["Tick at least one service category."];
+  }
+  const excludedCategories = offeredCategories.filter((id) => !ticked.has(id));
 
   const missingLogin = loginPeople(input).find((person) => !logins.some((l) => l.email === person.email));
   if (missingLogin) throw new Error(`provisionGarage: no prepared login for ${missingLogin.field}`);
@@ -313,7 +322,10 @@ export async function provisionGarage(tx: Tx, ctx: PlatformContext, input: Provi
     currentPeriodEnd: trialEndsAt ?? periodEnd(now, planStep.cycle),
   });
 
-  const services = offered.filter((s) => chosen.includes(s.id));
+  const services = offered.filter((s) => ticked.has(s.categoryId));
+  if (excludedCategories.length) {
+    await tx.insert(garageServiceCategoryExclusion).values(excludedCategories.map((categoryId) => ({ garageId, categoryId })));
+  }
   if (services.length) {
     await tx.insert(garageService).values(
       services.map((s) => ({ garageId, serviceMasterId: s.id, name: s.name, category: s.category, sacCode: s.sac, price: s.price, minutes: s.minutes, taxRate: s.taxRate })),
@@ -326,7 +338,7 @@ export async function provisionGarage(tx: Tx, ctx: PlatformContext, input: Provi
     entityType: "garage",
     entityId: garageId,
     summary: `Created ${basic.name} (${code}) on ${p!.name}, ${status === "pending" ? "waiting for approval" : status}`,
-    after: { code, status, planId: p!.id, plan: p!.name, cycle: planStep.cycle, trial, staff: headcount, services: services.length },
+    after: { code, status, planId: p!.id, plan: p!.name, cycle: planStep.cycle, trial, staff: headcount, services: services.length, excludedCategories },
   });
 
   return { garageId, code: code!, name: basic.name, status, invites };

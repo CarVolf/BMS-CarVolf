@@ -750,6 +750,23 @@ describe.skipIf(!url)("platform garages (integration)", () => {
       });
       expect(await catalogueOf(garageId)).toEqual(["Clutch Overhaul:true"]);
 
+      // Services tab → Edit Categories: re-ticking brings the category's services in; unticking
+      // switches the garage's copies off without deleting them. Each change is in the history.
+      await db.transaction((tx) => service.setGarageServiceCategories(tx as never, ctx, garageId, [mech.id, detail.id, categoryId]));
+      expect(await catalogueOf(garageId)).toEqual(["Clutch Overhaul:true", "Interior Deep Clean:true", "Paint Protection:true"]);
+      await expect(db.transaction((tx) => service.setGarageServiceCategories(tx as never, ctx, garageId, [mech.id, detail.id, categoryId]))).rejects.toThrow(/Nothing changed/);
+      const allIds = (await db.select({ id: schema.serviceCategory.id }).from(schema.serviceCategory)).map((c) => c.id);
+      await db.transaction((tx) => service.setGarageServiceCategories(tx as never, ctx, garageId, allIds.filter((cid) => cid !== mech.id)));
+      expect(await catalogueOf(garageId)).toEqual(["Clutch Overhaul:false", "Interior Deep Clean:true", "Paint Protection:true"]);
+      await db.transaction((tx) => sync.syncAllGarageCopies(tx as never));
+      expect(await catalogueOf(garageId)).toEqual(["Clutch Overhaul:false", "Interior Deep Clean:true", "Paint Protection:true"]);
+      await expect(db.transaction((tx) => service.setGarageServiceCategories(tx as never, ctx, garageId, [randomUUID()]))).rejects.toThrow(/no longer exist/);
+      const history = await db
+        .select({ summary: schema.activityLog.summary })
+        .from(schema.activityLog)
+        .where(and(eq(schema.activityLog.garageId, garageId), like(schema.activityLog.summary, "Service categories:%")));
+      expect(history.map((h) => h.summary)).toEqual(expect.arrayContaining([expect.stringContaining(`removed ${mech.name}`)]));
+
       // A garage created with every category ticked still gets everything.
       const all = await create({ ...input({ owner: "cats-all" }), plan: { ...base.plan, planId: p!.id, startTrial: false } });
       if (!all.ok) throw new Error(JSON.stringify(all));

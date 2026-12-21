@@ -209,3 +209,9 @@ export const garageBranchSchema = z.object({
 });
 export type GarageBranchInput = z.input<typeof garageBranchSchema>;
 export type GarageBranchValues = z.output<typeof garageBranchSchema>;
+
+/** Services tab: the service categories the garage offers (the rest stay out of its catalogue). */
+export const garageServiceCategoriesSchema = z.object({
+  categoryIds: z.array(z.uuid()).min(1, "Tick at least one service category.").max(500),
+});
+export type GarageServiceCategoriesInput = z.input<typeof garageServiceCategoriesSchema>;
