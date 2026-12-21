@@ -1,9 +1,10 @@
 import { Suspense } from "react";
-import { Boxes, Building2, CircleGauge, ClipboardCheck, Database, Layers, Mail, Settings, ToggleRight, UserCog } from "lucide-react";
+import { BookUser, Boxes, Building2, CircleGauge, ClipboardCheck, Database, Layers, Mail, Settings, ToggleRight, UserCog } from "lucide-react";
 import { AppShell, type NavGroup } from "@/components/layout/app-shell";
 import { ShellFallback } from "@/components/layout/shell-fallback";
 import { PLATFORM_AREAS, type PlatformArea } from "@bms-carvolf/config/modules";
 import { requirePlatform } from "@bms-carvolf/core/server/auth/session";
+import { directoryEnabled } from "@bms-carvolf/core/env";
 import { MASTER_TABS, PART_INVENTORY_TABS } from "@/features/platform/masters/master-tabs";
 import { SuperAdminProvider } from "@/features/platform/console-role";
 
@@ -60,6 +61,11 @@ async function ConsoleShell({ children }: { children: React.ReactNode }) {
     });
   }
   if (masterItems.length) groups.splice(2, 0, { label: "Master Data", items: masterItems });
+  // Directory (every garage's vehicles and customers): Super Admins only, and only while switched on.
+  if (ctx.platform.role === "super_admin" && directoryEnabled()) {
+    const garagesGroup = groups.find((g) => g.label === "Garages");
+    garagesGroup?.items.push({ key: "directory", label: "Directory", href: "/admin/directory", icon: <BookUser /> });
+  }
   // Console Settings: Super Admins only.
   if (ctx.platform.role === "super_admin") {
     const platform = groups.find((g) => g.label === "Platform");

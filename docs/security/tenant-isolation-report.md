@@ -18,8 +18,13 @@ platform (CarVolf console staff). Reviewed 3 Dec 2026.
 4. **App separation.** Each app accepts only sessions it made (`session.app`), signs in only people
    provisioned for it, and never loads the other context: the garage app never reads console roles,
    the console never loads garage memberships (except a support grant).
-5. **Support mode** is the only bridge: a Super Admin, a reason, one garage, 60 minutes, revocable,
-   audited (G2).
+5. **Support mode** is the bridge for working inside a garage: a Super Admin, a reason, one garage,
+   60 minutes, revocable, audited (G2).
+6. **The customer directory** (since 21 Dec 2026, off unless `CONSOLE_DIRECTORY_ENABLED=true`) is the
+   one read-only view across garages: a Super Admin, a reason, 60 minutes (`directory_grant`), every
+   list and profile view logged, and each profile view also written to that garage's activity log.
+   Its queries are cross-tenant by design (`tenant-scope-file` in
+   `packages/core/src/features/platform/directory/queries.ts`) and each one re-checks the grant.
 
 ## Verified
 

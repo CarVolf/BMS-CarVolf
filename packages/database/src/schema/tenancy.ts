@@ -514,6 +514,28 @@ export const supportGrant = pgTable(
 );
 
 /**
+ * Customer directory access: a Super Admin looking at the vehicles and customers every garage
+ * added, from the console (Directory). Unlike support_grant it covers every garage, so it is
+ * Super Admin only, needs a reason, and lasts a fixed time. The directory cookie carries only this
+ * row's id; every request re-checks the row, so ending it (Exit, a newer grant) or reaching
+ * expires_at ends access at once. Each list and profile view is logged in security_event.
+ */
+export const directoryGrant = pgTable(
+  "directory_grant",
+  {
+    id: pk(),
+    adminUserId: text().references(() => user.id, { onDelete: "set null" }),
+    reason: text().notNull(),
+    createdAt: tstz().notNull().defaultNow(),
+    expiresAt: tstz().notNull(),
+    endedAt: tstz(),
+    /** exited, replaced (a newer grant) */
+    endReason: text(),
+  },
+  (t) => [index("directory_grant_admin_open_idx").on(t.adminUserId, t.endedAt)],
+);
+
+/**
  * Support code: a one-time 6-digit code a Garage Admin issues so CarVolf support can open their
  * garage (Open Garage needs it). Only an HMAC of the code is kept, bound to the row id. One live
  * code per garage: issuing a new one revokes the old. Used once, expires, and locks after
