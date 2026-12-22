@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { and, eq, inArray } from "drizzle-orm";
 import { Pool } from "pg";
@@ -20,6 +20,17 @@ import {
 } from "@bms-carvolf/core/features/inventory/stock-counts/service";
 
 /* Stock counts: differences, not totals, and what a shortage does to job cards. */
+
+/** The screens' queries and actions run as this person; the rights are what the test sets. */
+const session = vi.hoisted(() => ({ ctx: null as unknown, rights: [] as string[] }));
+vi.mock("@bms-carvolf/core/server/auth/session", () => {
+  class ForbiddenError extends Error {}
+  const check = async (module: string, right = "view") => {
+    if (module !== "inventory" || !session.rights.includes(right)) throw new ForbiddenError("You don't have permission to do that.");
+    return session.ctx;
+  };
+  return { ForbiddenError, requireModule: check, assertCan: check };
+});
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -308,5 +319,109 @@ describe.skipIf(!url)("stock counts (integration)", () => {
     await approve(c.id);
     const sent = await db.select().from(schema.notification).where(eq(schema.notification.garageId, garageId));
     expect(sent.map((n) => [n.userId, n.type, n.title])).toEqual([[watcherId, "stock_updated", `Stock count ${c.number} approved`]]);
+  });
+
+  describe("screens", () => {
+    beforeEach(() => {
+      session.rights = ["view", "create", "edit"];
+      session.ctx = { ...ctx, branch: { id: mainId, name: "Main", code: "MAIN" }, access: { modules: ["inventory"], permissions: { inventory: ["view"] } } };
+    });
+    const load = async (id: string) => {
+      const q = await import("@bms-carvolf/core/features/inventory/stock-counts/queries");
+      const data = (await q.getStockCount(id))!;
+      const page = { page: 1, size: 50, sort: undefined };
+      return { ...data, lines: (view: "left" | "counted" | "differences" | null, search?: string) => q.countLines(data.count, { ...page, q: search }, view), impact: () => q.countImpact(data.count) };
+    };
+
+    it("warns before replacing someone else's figure, then lets it through", async () => {
+      const { enterCountAction, clearCountAction } = await import("@bms-carvolf/core/features/inventory/stock-counts/actions");
+      const partId = await newPart("5");
+      const c = await start();
+      await enter(c.id, partId, "4"); // by the owner
+      session.ctx = { ...(session.ctx as object), user: { id: watcherId, name: "Watcher", email: "w@example.test" } };
+      const first = await enterCountAction(c.id, { partId, counted: "3", seen: null });
+      expect(first).toMatchObject({ ok: true, data: { other: { counted: "4", by: userId } } });
+      const again = await enterCountAction(c.id, { partId, counted: "3.50", seen: "4" });
+      expect(again).toMatchObject({ ok: true, data: { counted: "3.5", onHand: "5", difference: "-1.5" } });
+      expect(await enterCountAction(c.id, { partId, counted: "2", seen: "3.5" })).toMatchObject({ ok: true, data: { counted: "2" } });
+      expect(await enterCountAction(c.id, { partId, counted: "-2", seen: "2" })).toMatchObject({ ok: false, message: expect.stringMatching(/Enter a quantity/) });
+      expect(await clearCountAction(c.id, partId)).toMatchObject({ ok: true });
+      expect((await load(c.id)).totals.counted).toBe(0);
+      // Changing or clearing one's own figure isn't logged; changing or clearing someone else's is.
+      await enter(c.id, partId, "4");
+      expect(await clearCountAction(c.id, partId)).toMatchObject({ ok: true });
+      const logged = await db.select({ summary: schema.activityLog.summary, by: schema.activityLog.actorId }).from(schema.activityLog).where(and(eq(schema.activityLog.entityId, c.id), eq(schema.activityLog.action, "update")));
+      expect(logged).toHaveLength(2);
+      expect(logged.map((l) => l.by)).toEqual([watcherId, watcherId]);
+      expect(logged.map((l) => l.summary).sort()).toEqual([expect.stringMatching(/^Cleared .*: 4$/), expect.stringMatching(/^Replaced .*: 4 to 3\.5$/)]);
+    });
+
+    it("needs the settings right to approve or send back, and edit to count", async () => {
+      const a = await import("@bms-carvolf/core/features/inventory/stock-counts/actions");
+      const partId = await newPart("5");
+      const c = await start();
+      await enter(c.id, partId, "4");
+      expect(await a.submitCountAction(c.id)).toMatchObject({ ok: true });
+      expect(await a.approveCountAction(c.id)).toMatchObject({ ok: false, message: expect.stringMatching(/permission/) });
+      expect(await a.sendBackCountAction(c.id, { reason: "Check again" })).toMatchObject({ ok: false });
+      expect((await level(partId)).onHand).toBe(5);
+      session.rights = ["view"];
+      expect(await a.startCountAction({ scope: "all", categories: [] })).toMatchObject({ ok: false });
+      expect(await a.enterCountAction(c.id, { partId, counted: "1", seen: null })).toMatchObject({ ok: false });
+      expect(await a.cancelCountAction(c.id)).toMatchObject({ ok: false });
+      session.rights = ["view", "edit", "settings"];
+      expect(await a.approveCountAction(c.id)).toMatchObject({ ok: true, message: `${c.number} approved. 1 part corrected.` });
+      expect((await level(partId)).onHand).toBe(4);
+    });
+
+    it("lists what is left and what differs, and previews exactly what approving does", async () => {
+      const held = await newPart("4", { purchasePrice: 50_00 });
+      const plain = await newPart("9", { purchasePrice: 10_00 });
+      const same = await newPart("2");
+      const older = await cardFor(held, "2");
+      const newer = await cardFor(held, "2");
+      const c = await start();
+      await enter(c.id, held, "1");
+      await enter(c.id, plain, "10");
+      await enter(c.id, same, "2");
+      await submit(c.id);
+      const data = await load(c.id);
+      expect(data.totals).toMatchObject({ counted: 3, more: 1, fewer: 1, value: -140_00 });
+      const differences = await data.lines("differences");
+      expect(differences.rows.map((r) => [r.partId, r.entry!.difference, r.value])).toEqual([[held, "-3", -150_00], [plain, "1", 10_00]]);
+      expect((await data.lines("counted")).total).toBe(3);
+      const left = await data.lines("left");
+      expect(left.total).toBe(data.totals.left);
+      expect(left.rows.some((r) => [held, plain, same].includes(r.partId))).toBe(false);
+      const [{ number: partNumber }] = (await db.select({ number: schema.part.partNumber }).from(schema.part).where(eq(schema.part.id, plain))) as [{ number: string }];
+      expect((await data.lines(null, partNumber)).rows.some((r) => r.partId === plain)).toBe(true);
+      const impact = await data.impact();
+      expect(impact.recount).toEqual([]);
+      const r = await approve(c.id);
+      expect(impact.cards.map((x) => x.number).sort()).toEqual(r.shortCards);
+      expect(r.shortCards).toEqual([older.number, newer.number].sort());
+    });
+
+    it("flags parts to count again before anyone approves, and hides other branches' counts", async () => {
+      const partId = await newPart("5");
+      const c = await start();
+      await enter(c.id, partId, "1");
+      await move(partId, "-3");
+      await submit(c.id);
+      expect((await (await load(c.id)).impact()).recount).toHaveLength(1);
+      const { getStockCount, listStockCounts } = await import("@bms-carvolf/core/features/inventory/stock-counts/queries");
+      const list = await listStockCounts({ page: 1, size: 50, sort: undefined }, {});
+      expect(list.open).toMatchObject({ number: c.number });
+      expect(list.rows.find((x) => x.id === c.id)).toMatchObject({ counted: 1, differences: 1, status: "submitted" });
+      session.ctx = { ...(session.ctx as object), branch: { id: shopId }, branches: ctx.branches!.filter((b) => b.id === shopId) };
+      expect(await getStockCount(c.id)).toBeNull();
+      expect((await listStockCounts({ page: 1, size: 50, sort: undefined }, {})).rows.some((x) => x.id === c.id)).toBe(false);
+    });
+
+    it("can't be started where stock isn't counted", async () => {
+      const { startCountAction } = await import("@bms-carvolf/core/features/inventory/stock-counts/actions");
+      await track(false);
+      expect(await startCountAction({ scope: "all", categories: [] })).toMatchObject({ ok: false, message: expect.stringMatching(/Track Inventory/) });
+    });
   });
 });

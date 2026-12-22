@@ -96,6 +96,13 @@ export const stockStatus = {
   out_of_stock: { label: "Out of Stock", color: "error" },
 } as const satisfies Record<string, { label: string; color: TagColor }>;
 
+export const stockCountStatus = {
+  counting: { label: "Counting", color: "info" },
+  submitted: { label: "Awaiting Approval", color: "warning" },
+  approved: { label: "Approved", color: "success" },
+  cancelled: { label: "Cancelled", color: "neutral" },
+} as const satisfies Record<string, { label: string; color: TagColor }>;
+
 export const purchaseOrderStatus = {
   draft: { label: "Draft", color: "neutral" },
   pending: { label: "Pending", color: "info" },

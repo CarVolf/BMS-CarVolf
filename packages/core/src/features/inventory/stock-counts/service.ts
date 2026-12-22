@@ -1,6 +1,6 @@
 import "server-only";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
-import { branch, part, stockCount, stockCountLine, workOrderLine } from "@bms-carvolf/database/schema";
+import { branch, part, stockCount, stockCountLine, user, workOrderLine } from "@bms-carvolf/database/schema";
 import type { Tx } from "../../../server/db/types";
 import type { GarageContext } from "../../../server/auth/session";
 import { logActivity } from "../../../server/audit";
@@ -35,6 +35,17 @@ export class StockCountError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "StockCountError";
+  }
+}
+
+/** Someone else has counted this part since the person's screen loaded; entering it again replaces theirs. */
+export class CountedByOtherError extends StockCountError {
+  constructor(
+    readonly counted: string,
+    readonly by: string,
+  ) {
+    super(`${by} counted ${counted}. Enter your figure again to replace it.`);
+    this.name = "CountedByOtherError";
   }
 }
 
@@ -96,11 +107,25 @@ export async function startStockCount(tx: Tx, ctx: CountActor, input: { branchId
   return { id: row!.id, number, kind };
 }
 
+/** What someone other than this person has entered for the part, if anything. */
+async function otherPersonsEntry(tx: Tx, ctx: CountActor, countId: string, partId: string): Promise<{ counted: string; by: string; part: string } | null> {
+  const [row] = await tx
+    .select({ counted: stockCountLine.counted, byId: stockCountLine.countedBy, by: user.name, part: part.name })
+    .from(stockCountLine)
+    .innerJoin(part, eq(part.id, stockCountLine.partId))
+    .leftJoin(user, eq(user.id, stockCountLine.countedBy))
+    .where(and(eq(stockCountLine.countId, countId), eq(stockCountLine.garageId, ctx.garage.id), eq(stockCountLine.partId, partId)));
+  if (!row || row.byId === ctx.user.id) return null;
+  return { counted: fromMilli(toMilli(row.counted)), by: row.by ?? "Someone else", part: row.part };
+}
+
 /**
  * Enter, or enter again, what is on the shelf for one part. Counting it again takes a fresh figure
- * from the system too. Not logged one by one: the line keeps who counted it and when.
+ * from the system too. The line keeps who counted it and when, so only replacing someone else's
+ * figure is logged. With `seen`
+ * (what the person's screen showed), a figure someone else entered meanwhile isn't replaced unseen.
  */
-export async function enterCount(tx: Tx, ctx: CountActor, countId: string, line: { partId: string; counted: string; note?: string | null }): Promise<{ onHand: string; difference: string }> {
+export async function enterCount(tx: Tx, ctx: CountActor, countId: string, line: { partId: string; counted: string; note?: string | null; seen?: string | null }): Promise<{ onHand: string; difference: string }> {
   const g = ctx.garage.id;
   // Shared: people count side by side, while submitting waits for entries in progress.
   const c = await lockCount(tx, ctx, countId, "share");
@@ -115,6 +140,11 @@ export async function enterCount(tx: Tx, ctx: CountActor, countId: string, line:
   const [p] = await tx.select({ id: part.id, name: part.name, category: part.category }).from(part).where(and(eq(part.id, line.partId), eq(part.garageId, g), isNull(part.deletedAt)));
   if (!p) throw new StockCountError("This part is no longer in the catalogue.");
   if (c.categories && !c.categories.includes(p.category ?? "")) throw new StockCountError(`${p.name} isn't in the categories of this count.`);
+  const other = await otherPersonsEntry(tx, ctx, c.id, p.id);
+  if (line.seen !== undefined && other) {
+    const shown = line.seen === null ? null : toMilli(line.seen);
+    if (toMilli(other.counted) !== shown && toMilli(other.counted) !== counted) throw new CountedByOtherError(other.counted, other.by);
+  }
   // An opening count has nothing to compare with: what is stored from before isn't trusted.
   const onHand = c.kind === "opening" ? "0" : (await readLevel(tx, { garageId: g, branchId: c.branchId, partId: p.id })).onHand;
   const values = { counted: fromMilli(counted), onHandWhenCounted: onHand, countedBy: ctx.user.id, countedAt: sql`clock_timestamp()`, note: line.note?.trim() || null };
@@ -122,14 +152,35 @@ export async function enterCount(tx: Tx, ctx: CountActor, countId: string, line:
     .insert(stockCountLine)
     .values({ garageId: g, countId: c.id, partId: p.id, ...values })
     .onConflictDoUpdate({ target: [stockCountLine.countId, stockCountLine.partId], set: values });
+  if (other && toMilli(other.counted) !== counted) {
+    await logActivity(tx, ctx, {
+      action: "update",
+      entityType: "stock_count",
+      entityId: c.id,
+      summary: `Replaced ${other.by}'s figure for ${p.name} in ${c.number}: ${other.counted} to ${fromMilli(counted)}`,
+      before: { partId: p.id, counted: other.counted },
+      after: { partId: p.id, counted: fromMilli(counted) },
+    });
+  }
   return { onHand, difference: fromMilli(counted - toMilli(onHand)) };
 }
 
-/** Take a part back out of the count, as if it hadn't been entered. */
+/** Take a part back out of the count, as if it hadn't been entered. Logged when someone else entered it. */
 export async function removeCountLine(tx: Tx, ctx: CountActor, countId: string, partId: string): Promise<void> {
   const c = await lockCount(tx, ctx, countId, "share");
   expectStatus(c, "counting");
+  const other = await otherPersonsEntry(tx, ctx, c.id, partId);
   await tx.delete(stockCountLine).where(and(eq(stockCountLine.countId, c.id), eq(stockCountLine.garageId, ctx.garage.id), eq(stockCountLine.partId, partId)));
+  if (other) {
+    await logActivity(tx, ctx, {
+      action: "update",
+      entityType: "stock_count",
+      entityId: c.id,
+      summary: `Cleared ${other.by}'s figure for ${other.part} in ${c.number}: ${other.counted}`,
+      before: { partId, counted: other.counted },
+      after: { partId, counted: null },
+    });
+  }
 }
 
 /** Finished counting: nothing more can be entered until it is sent back. */
@@ -257,8 +308,8 @@ export async function approveStockCount(tx: Tx, ctx: CountActor, countId: string
       severity: shortCards.length ? "warning" : "info",
       title: `Stock count ${c.number} approved`,
       body: `${summary}${shortCards.length ? `. Waiting for parts again: ${shortCards.join(", ")}` : ""}`,
-      entityType: "stock",
-      entityId: c.branchId,
+      entityType: "stock_count",
+      entityId: c.id,
     });
   }
   return { number: c.number, more: more.length, fewer: fewer.length, shortCards, filled };

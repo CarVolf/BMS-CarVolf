@@ -291,7 +291,7 @@ export type LedgerRow = {
   note: string | null;
   unitCost: number | null;
   by: string | null;
-  ref: { kind: "purchase_order"; id: string; label: string } | { kind: "work_order"; label: string } | { kind: "other"; label: string } | null;
+  ref: { kind: "purchase_order" | "stock_count"; id: string; label: string } | { kind: "work_order"; label: string } | { kind: "other"; label: string } | null;
   balance: string;
 };
 
@@ -339,6 +339,7 @@ export async function getPart(id: string) {
         note: stockMovement.note,
         unitCost: stockMovement.unitCost,
         refType: stockMovement.refType,
+        refId: stockMovement.refId,
         by: user.name,
         poId: purchaseOrder.id,
         poNumber: purchaseOrder.number,
@@ -378,9 +379,11 @@ export async function getPart(id: string) {
   };
 }
 
-function refOf(m: { refType: string | null; poId: string | null; poNumber: string | null; woNumber: string | null }): LedgerRow["ref"] {
+function refOf(m: { refType: string | null; refId: string | null; note: string | null; poId: string | null; poNumber: string | null; woNumber: string | null }): LedgerRow["ref"] {
   if (m.refType === "purchase_order_line") return m.poId ? { kind: "purchase_order", id: m.poId, label: m.poNumber ?? "Purchase order" } : { kind: "other", label: "Purchase order" };
   if (m.refType === "work_order_line") return { kind: "work_order", label: m.woNumber ?? "Job card" };
+  // The note is the count's number (stock-counts/service.ts).
+  if (m.refType === "stock_count" && m.refId) return { kind: "stock_count", id: m.refId, label: m.note ?? "Stock count" };
   if (m.refType) return { kind: "other", label: m.refType.replace(/_/g, " ") };
   return null;
 }

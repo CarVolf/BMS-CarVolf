@@ -212,8 +212,8 @@ export default async function PartPage({ params }: PageProps<"/inventory/parts/[
                       {m.note && m.note !== m.ref?.label && <p className="text-xs text-muted-foreground">{m.note}</p>}
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
-                      {m.ref?.kind === "purchase_order" ? (
-                        <Link href={`/inventory/purchase-orders/${m.ref.id}`} {...NEW_TAB} className="font-mono text-primary hover:underline">
+                      {m.ref?.kind === "purchase_order" || m.ref?.kind === "stock_count" ? (
+                        <Link href={`/inventory/${m.ref.kind === "stock_count" ? "counts" : "purchase-orders"}/${m.ref.id}`} {...NEW_TAB} className="font-mono text-primary hover:underline">
                           {m.ref.label}
                         </Link>
                       ) : m.ref ? (

@@ -84,6 +84,8 @@ export function notificationHref(n: { type: string; entityType: string | null; e
       return `/inventory/purchase-orders/${id}`;
     case "stock":
       return "/inventory/part-in";
+    case "stock_count":
+      return `/inventory/counts/${id}`;
     default:
       return null;
   }
@@ -106,6 +108,7 @@ export function notificationModule(n: { type: string; entityType: string | null 
     case "part":
     case "purchase_order":
     case "stock":
+    case "stock_count":
       return "inventory";
     default:
       return null;

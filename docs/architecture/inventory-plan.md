@@ -1,6 +1,6 @@
 # Stage 2: Inventory Management plan
 
-- **Status:** approved, 22 Dec 2026. Step 2.1 in progress: the count tables and rules are built (branch `Sufiyan/stock-counts`); the screens and the opening count are next.
+- **Status:** approved, 22 Dec 2026. Step 2.1 in progress: the count tables, rules and screens are built (branch `Sufiyan/stock-counts`); the opening count is next.
 - **Part of:** [product-lines-plan.md](product-lines-plan.md), section 7. Checked against `Sufiyan/product-lines` at `5cb14ab`.
 - **Covers:** the "Inventory Management plan" in the product lines handoff: stock counts, reorder list, supplier returns, branch transfers, stock value, batches and expiry, supplier bills.
 
