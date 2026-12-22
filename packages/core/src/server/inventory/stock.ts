@@ -98,12 +98,13 @@ async function alertOnCrossing(tx: Tx, s: Scope, before: Locked, onHand: number,
   });
 }
 
-async function writeLevel(tx: Tx, s: Scope, onHand: number, reserved: number, before: Locked): Promise<Level> {
+/** `alert` false: the caller tells people once for the whole document (a stock count), not per part. */
+async function writeLevel(tx: Tx, s: Scope, onHand: number, reserved: number, before: Locked, alert = true): Promise<Level> {
   await tx
     .update(stockLevel)
     .set({ onHand: fromMilli(onHand), reserved: fromMilli(reserved), updatedAt: sql`now()` })
     .where(and(eq(stockLevel.garageId, s.garageId), eq(stockLevel.partId, s.partId), eq(stockLevel.branchId, s.branchId)));
-  await alertOnCrossing(tx, s, before, onHand, reserved);
+  if (alert) await alertOnCrossing(tx, s, before, onHand, reserved);
   return { onHand: fromMilli(onHand), reserved: fromMilli(reserved), available: fromMilli(onHand - reserved) };
 }
 
@@ -231,6 +232,34 @@ export async function issueShortStock(
   // What the free stock couldn't cover: the line's own reservation plus whatever was free.
   const short = Math.max(qty - held - coveredBefore, 0);
   return { ...result, issuedShort: fromMilli(short) };
+}
+
+/** Locks a part's stock at a branch for the rest of the transaction and returns it. Job cards are locked before this, never after. */
+export async function lockStock(tx: Tx, s: Scope): Promise<Level> {
+  const { onHand, reserved } = await lockLevel(tx, s);
+  return { onHand: fromMilli(onHand), reserved: fromMilli(reserved), available: fromMilli(onHand - reserved) };
+}
+
+/**
+ * Correct a part to what a stock count found (ledger: correction). `difference` is counted minus
+ * what the system had when it was counted, so moves made since then stay. When fewer are left than
+ * job cards hold, `release` gives back that many reservations; the caller has already put those
+ * lines back to pending. Sends no low-stock alert: approving a count sends one summary.
+ */
+export async function applyCount(tx: Tx, s: Scope, c: { difference: string; release?: string; countId: string; note: string }): Promise<Level> {
+  const diff = toMilli(c.difference);
+  const release = toMilli(c.release ?? "0");
+  if (diff === 0) throw new StockError("This part was counted as the system had it.");
+  if (!(await isStockTracked(tx, s.garageId))) throw new StockError("This garage doesn't count stock.");
+  const level = await lockLevel(tx, s);
+  const onHand = level.onHand + diff;
+  const reserved = level.reserved - release;
+  if (release < 0 || reserved < 0) throw new StockError(`Can't release ${fromMilli(release)}; ${fromMilli(level.reserved)} is reserved.`);
+  // Only a removal can break these: an addition to stock already below zero is still a step up.
+  if (diff < 0 && onHand < 0) throw new StockError(`${level.part.name}: stock moved since it was counted. Count it again.`);
+  if (diff < 0 && onHand < reserved) throw new StockError(`${level.part.name}: ${fromMilli(reserved)} is held for job cards, more than the count found.`);
+  await insertMovement(tx, s, diff, "correction", { refType: "stock_count", refId: c.countId, note: c.note });
+  return writeLevel(tx, s, onHand, reserved, level, false);
 }
 
 /** Current level without locking (for display). */

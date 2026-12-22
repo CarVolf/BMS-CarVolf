@@ -12,6 +12,7 @@ export const NUMBERING_SERIES: { kind: SequenceKind; label: string }[] = [
   { kind: "receipt", label: "Receipt" },
   { kind: "gate_pass", label: "Gate Pass" },
   { kind: "purchase_order", label: "Purchase Order" },
+  { kind: "stock_count", label: "Stock Count" },
   { kind: "customer", label: "Customer Code" },
   { kind: "employee", label: "Employee Code" },
 ];

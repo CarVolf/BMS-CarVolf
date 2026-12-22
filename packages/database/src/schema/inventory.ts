@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { boolean, check, date, index, integer, jsonb, pgTable, primaryKey, smallint, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { partType, purchaseOrderStatus, stockReason } from "./enums";
+import { partType, purchaseOrderStatus, stockCountKind, stockCountStatus, stockReason } from "./enums";
 import { idempotencyKey, money, pk, qty, rateBp, rowVersion, softDelete, timestamps, tstz } from "./_columns";
 import { user } from "./auth";
 import { inventoryMaster, partBrandMaster, partCategoryMaster, serviceMasterPart, vehicleModel } from "./platform";
@@ -157,6 +157,66 @@ export const stockMovement = pgTable(
     index("stock_movement_garage_created_idx").on(t.garageId, t.createdAt),
     index("stock_movement_ref_idx").on(t.refType, t.refId),
     check("stock_movement_nonzero", sql`${t.quantity} <> 0`),
+  ],
+);
+
+/**
+ * A physical count of a branch's store. People enter what is on the shelf while stock keeps moving;
+ * approving applies each line's difference, never its total (features/inventory/stock-counts).
+ */
+export const stockCount = pgTable(
+  "stock_count",
+  {
+    id: pk(),
+    garageId: garageId(),
+    branchId: uuid()
+      .notNull()
+      .references(() => branch.id, { onDelete: "cascade" }),
+    number: text().notNull(), // SC-0001
+    kind: stockCountKind().notNull(),
+    status: stockCountStatus().notNull().default("counting"),
+    /** partial: the part categories to count, by name as on part.category. */
+    categories: text().array(),
+    note: text(),
+    createdBy: text().references(() => user.id, { onDelete: "set null" }),
+    submittedBy: text().references(() => user.id, { onDelete: "set null" }),
+    submittedAt: tstz(),
+    /** Who approved or cancelled it, and when. */
+    closedBy: text().references(() => user.id, { onDelete: "set null" }),
+    closedAt: tstz(),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("stock_count_garage_number_uq").on(t.garageId, t.number),
+    // One open count per branch, so two counts can't both correct the same part.
+    uniqueIndex("stock_count_branch_open_uq").on(t.branchId).where(sql`${t.status} in ('counting','submitted')`),
+    index("stock_count_garage_branch_idx").on(t.garageId, t.branchId, t.createdAt),
+  ],
+);
+
+export const stockCountLine = pgTable(
+  "stock_count_line",
+  {
+    id: pk(),
+    garageId: garageId(),
+    countId: uuid()
+      .notNull()
+      .references(() => stockCount.id, { onDelete: "cascade" }),
+    partId: uuid()
+      .notNull()
+      .references(() => part.id, { onDelete: "cascade" }),
+    /** Everything on the shelf, parts held for job cards included. */
+    counted: qty().notNull(),
+    /** What the system had when this was entered: the difference is worked out against it. */
+    onHandWhenCounted: qty().notNull(),
+    countedBy: text().references(() => user.id, { onDelete: "set null" }),
+    countedAt: tstz().notNull().defaultNow(),
+    note: text(),
+  },
+  (t) => [
+    uniqueIndex("stock_count_line_part_uq").on(t.countId, t.partId),
+    index("stock_count_line_part_idx").on(t.partId),
+    check("stock_count_line_counted_nonneg", sql`${t.counted} >= 0`),
   ],
 );
 

@@ -126,6 +126,12 @@ export const purchaseOrderStatus = pgEnum("purchase_order_status", [
   "cancelled",
 ]);
 
+// ---------- Stock counts ----------
+
+/** opening: the first count, applied when CarVolf turns on Track Inventory. partial: chosen categories. */
+export const stockCountKind = pgEnum("stock_count_kind", ["opening", "full", "partial"]);
+export const stockCountStatus = pgEnum("stock_count_status", ["counting", "submitted", "approved", "cancelled"]);
+
 // ---------- Payments to CarVolf ----------
 export const platformPaymentPurpose = pgEnum("platform_payment_purpose", ["plan", "service_history", "other"]);
 export const platformPaymentPayer = pgEnum("platform_payment_payer", ["garage", "customer", "other"]);

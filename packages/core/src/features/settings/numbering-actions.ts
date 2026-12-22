@@ -37,6 +37,7 @@ const STORE: Record<SequenceKind, { table: string; column: string; where?: strin
   receipt: { table: "payment", column: "receipt_number" },
   gate_pass: { table: "gate_pass", column: "number" },
   purchase_order: { table: "purchase_order", column: "number" },
+  stock_count: { table: "stock_count", column: "number" },
   customer: { table: "customer", column: "code" },
   employee: { table: "staff", column: "employee_code" },
 };

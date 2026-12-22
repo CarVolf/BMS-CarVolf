@@ -1,6 +1,6 @@
 import "server-only";
 import { requestPoints } from "./requests";
-import { and, asc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, notInArray, or, sql } from "drizzle-orm";
 import { bay, garageService, job, part, workOrder, workOrderLine, workOrderTask } from "@bms-carvolf/database/schema";
 
 import { allocateNumber } from "../../server/db/sequence";
@@ -591,6 +591,64 @@ export async function lockSheetsWaitingFor(
   return locked
     .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime() || a.id.localeCompare(b.id))
     .map(({ id, number, jobId }) => ({ id, number, jobId }));
+}
+
+/** A part line on a job card that holds stock, newest card first: the first to give it up. */
+export type HoldingLine = { id: string; workOrderId: string; partId: string; quantity: string; reservedQuantity: string };
+
+/**
+ * For a stock count: the job cards it can touch at a branch, locked in one statement in id order
+ * (before any stock row, as everywhere else). `waiting`, oldest first, wait for parts the count
+ * found more of; `holding` are lines that reserve parts it found fewer of, newest card first.
+ */
+export async function lockSheetsForCount(
+  tx: Tx,
+  garageId: string,
+  branchId: string,
+  parts: { more: string[]; fewer: string[] },
+): Promise<{ waiting: { id: string; number: string; jobId: string }[]; sheets: Map<string, { number: string; jobId: string }>; holding: HoldingLine[] }> {
+  const wants = parts.more.length ? and(eq(workOrderLine.availability, "pending"), inArray(workOrderLine.partId, parts.more), inArray(workOrder.status, OPEN_WO_STATUSES)) : undefined;
+  const holds = parts.fewer.length ? and(sql`${workOrderLine.reservedQuantity} > 0`, inArray(workOrderLine.partId, parts.fewer)) : undefined;
+  if (!wants && !holds) return { waiting: [], sheets: new Map(), holding: [] };
+  const atBranch = and(eq(workOrder.garageId, garageId), eq(job.branchId, branchId));
+  const touched = await tx
+    .selectDistinct({ id: workOrder.id })
+    .from(workOrder)
+    .innerJoin(job, eq(job.id, workOrder.jobId))
+    .innerJoin(workOrderLine, eq(workOrderLine.workOrderId, workOrder.id))
+    .where(and(atBranch, or(wants, holds)));
+  if (touched.length === 0) return { waiting: [], sheets: new Map(), holding: [] };
+  const locked = await tx
+    .select({ id: workOrder.id, number: workOrder.number, jobId: workOrder.jobId, createdAt: workOrder.createdAt })
+    .from(workOrder)
+    .where(and(eq(workOrder.garageId, garageId), inArray(workOrder.id, touched.map((t) => t.id))))
+    .orderBy(asc(workOrder.id))
+    .for("update");
+  // Read the lines only now: they can't change while their card is locked.
+  const lines = await tx
+    .select({
+      id: workOrderLine.id,
+      workOrderId: workOrderLine.workOrderId,
+      partId: workOrderLine.partId,
+      quantity: workOrderLine.quantity,
+      reservedQuantity: workOrderLine.reservedQuantity,
+      availability: workOrderLine.availability,
+    })
+    .from(workOrderLine)
+    .where(and(inArray(workOrderLine.workOrderId, locked.map((l) => l.id)), inArray(workOrderLine.partId, [...parts.more, ...parts.fewer])));
+  const byAge = [...locked].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime() || a.id.localeCompare(b.id));
+  const rank = new Map(byAge.map((s, i) => [s.id, i]));
+  const more = new Set(parts.more);
+  const fewer = new Set(parts.fewer);
+  const waitingIds = new Set(lines.filter((l) => l.availability === "pending" && more.has(l.partId!)).map((l) => l.workOrderId));
+  return {
+    waiting: byAge.filter((s) => waitingIds.has(s.id)).map(({ id, number, jobId }) => ({ id, number, jobId })),
+    sheets: new Map(locked.map((s) => [s.id, { number: s.number, jobId: s.jobId }])),
+    holding: lines
+      .filter((l) => fewer.has(l.partId!) && toMilli(l.reservedQuantity) > 0)
+      .sort((a, b) => rank.get(b.workOrderId)! - rank.get(a.workOrderId)! || b.id.localeCompare(a.id))
+      .map((l) => ({ id: l.id, workOrderId: l.workOrderId, partId: l.partId!, quantity: l.quantity, reservedQuantity: l.reservedQuantity })),
+  };
 }
 
 /**

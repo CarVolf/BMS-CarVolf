@@ -1,6 +1,6 @@
 # Stage 2: Inventory Management plan
 
-- **Status:** proposal, 22 Dec 2026. Nothing built.
+- **Status:** approved, 22 Dec 2026. Step 2.1 in progress: the count tables and rules are built (branch `Sufiyan/stock-counts`); the screens and the opening count are next.
 - **Part of:** [product-lines-plan.md](product-lines-plan.md), section 7. Checked against `Sufiyan/product-lines` at `5cb14ab`.
 - **Covers:** the "Inventory Management plan" in the product lines handoff: stock counts, reorder list, supplier returns, branch transfers, stock value, batches and expiry, supplier bills.
 
@@ -212,4 +212,17 @@ Counting on a phone is where this is most useful. The web screens will work at p
 
 ## 14. First step
 
-Step 2.1 in four changes: tables and `applyCount` with tests; the count screens; approval with the job card effects; then the opening count behind Track Inventory. It needs the first two answers in section 12 and nothing from the API.
+Step 2.1 in three changes. It needs nothing from the API.
+
+1. **Built:** tables, `applyCount`, and the rules for entering, submitting, sending back, cancelling and approving, job card effects included.
+2. The count screens and their actions, with the rights in the RBAC matrix.
+3. The opening count behind Track Inventory.
+
+Decided: Garage Admins approve, through the Inventory settings right, and CarVolf keeps the Track Inventory switch.
+
+Settled while building:
+
+- Approving is all or nothing. If more left the store after counting than the shelf held, the parts are named and nothing changes.
+- An opening count covers every part. A part left out would start at zero without anyone looking.
+- Approving sends one notification, not a low-stock alert per part.
+- A part that has been counted is archived when deleted, like any part with history.
