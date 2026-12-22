@@ -102,7 +102,7 @@ async function CustomersTable({ sp, filtered }: { sp: SP; filtered: boolean }) {
             <TableHead>Customer</TableHead>
             <TableHead>Mobile</TableHead>
             <TableHead>Garage</TableHead>
-            <TableHead className="text-right">Vehicles</TableHead>
+            <TableHead>Vehicles</TableHead>
             <TableHead>Last Visit</TableHead>
             <TableHead>Added</TableHead>
           </TableRow>
@@ -123,7 +123,26 @@ async function CustomersTable({ sp, filtered }: { sp: SP; filtered: boolean }) {
                 </Link>
                 <div className="font-mono text-xs text-muted-foreground">{c.garage.code}</div>
               </TableCell>
-              <TableCell className="text-right tabular-nums">{c.vehicles}</TableCell>
+              <TableCell>
+                {c.linkedVehicles.length === 0 ? (
+                  <span className="text-muted-foreground">No vehicles</span>
+                ) : (
+                  <ul className="flex flex-col gap-1">
+                    {c.linkedVehicles.map((v) => (
+                      <li key={v.id} className="whitespace-nowrap">
+                        <span className="font-mono">{v.registrationNo}</span> <span className="text-xs text-muted-foreground">{v.vehicle}</span>
+                      </li>
+                    ))}
+                    {c.vehicles > c.linkedVehicles.length && (
+                      <li>
+                        <Link href={`/admin/directory/customers/${c.id}`} className="text-xs text-primary hover:underline">
+                          {c.vehicles - c.linkedVehicles.length} more
+                        </Link>
+                      </li>
+                    )}
+                  </ul>
+                )}
+              </TableCell>
               <TableCell className="whitespace-nowrap">{c.lastVisit ? formatDate(c.lastVisit) : "—"}</TableCell>
               <TableCell className="whitespace-nowrap">{formatDate(c.addedAt)}</TableCell>
             </TableRow>

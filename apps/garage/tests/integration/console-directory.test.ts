@@ -120,6 +120,26 @@ describe.skipIf(!url)("console directory (integration)", () => {
     expect(views.map((v) => (v.detail as { searched?: boolean }).searched)).toContain(true);
   });
 
+  it("names each customer's newest linked vehicles, never a deleted one or another customer's", async () => {
+    as(superId);
+    const [other] = await db.insert(schema.customer).values({ garageId, code: "CU-0002", name: `Meena Joshi ${stamp}`, phone: "+919829010008" }).returning({ id: schema.customer.id });
+    const add = (n: number, owner: string, deletedAt: Date | null = null) => {
+      const reg = `RJ14LV${stamp.slice(-3)}${n}`;
+      return { garageId, customerId: owner, make: "Hyundai", model: `i${n}0`, registrationNo: reg, registrationKey: registrationKey(reg), qrToken: `dir-${stamp}-${n}`, createdAt: new Date(Date.now() + n * 60_000), deletedAt };
+    };
+    const extra = await db.insert(schema.vehicle).values([add(1, customerId), add(2, customerId), add(3, customerId), add(4, customerId, new Date())]).returning({ id: schema.vehicle.id });
+    try {
+      const { rows } = await queries.listDirectoryCustomers(params, { garageId });
+      const ravi = rows.find((r) => r.id === customerId)!;
+      expect(ravi.vehicles).toBe(4);
+      expect(ravi.linkedVehicles.map((v) => v.vehicle)).toEqual(["Hyundai i30", "Hyundai i20", "Hyundai i10"]);
+      expect(rows.find((r) => r.id === other!.id)).toMatchObject({ vehicles: 0, linkedVehicles: [] });
+    } finally {
+      await db.delete(schema.vehicle).where(inArray(schema.vehicle.id, extra.map((v) => v.id)));
+      await db.delete(schema.customer).where(eq(schema.customer.id, other!.id));
+    }
+  });
+
   it("a profile shows full details and lands in the garage's own activity log", async () => {
     as(superId);
     const profile = await queries.getDirectoryCustomer(customerId);

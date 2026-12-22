@@ -25,6 +25,9 @@ test.describe("console directory", () => {
       // "+919829010007" shows as "98•••••007": never the full number in a list.
       await expect(row.getByText(/^98•+\d{3}$/)).toBeVisible();
       await expect(page.getByText(/98290\s?1000/)).toHaveCount(0);
+      // The customer's linked vehicle is named in the row.
+      await expect(row.getByText(/^RJ-14-EE-/)).toBeVisible();
+      await expect(row.getByText("Maruti Suzuki Swift")).toBeVisible();
     });
 
     await test.step("a profile shows the full contact details", async () => {

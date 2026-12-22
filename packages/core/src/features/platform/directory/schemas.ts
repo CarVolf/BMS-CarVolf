@@ -12,6 +12,9 @@ export const DIRECTORY_GRANT_MINUTES = 60;
 /** The directory lists never show more than this many rows a page (no bulk copying). */
 export const DIRECTORY_MAX_PAGE_SIZE = 50;
 
+/** Vehicles named beside each customer in the list; the profile has the rest. */
+export const DIRECTORY_LINKED_VEHICLES = 3;
+
 export const DIRECTORY_TABS = ["customers", "vehicles"] as const;
 export type DirectoryTab = (typeof DIRECTORY_TABS)[number];
 
