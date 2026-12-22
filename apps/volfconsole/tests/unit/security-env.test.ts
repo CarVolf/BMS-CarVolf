@@ -12,7 +12,7 @@ async function load(vars: Record<string, string | undefined>) {
   vi.resetModules();
   // The module validates process.env on import; give it a clean production environment
   // (a developer's .env.local may hold development-only flags).
-  const clean = { DEV_LOGIN_AUTOFILL: "", SEED_DEMO_USERS: "", GARAGE_APP_URL: "", TRUSTED_IP_HEADERS: "", SENTRY_DSN: "", NEXT_PUBLIC_SENTRY_DSN: "", SENTRY_TRACES_SAMPLE_RATE: "" };
+  const clean = { DEV_SKIP_MFA: "", DEV_LOGIN_AUTOFILL: "", SEED_DEMO_USERS: "", GARAGE_APP_URL: "", TRUSTED_IP_HEADERS: "", SENTRY_DSN: "", NEXT_PUBLIC_SENTRY_DSN: "", SENTRY_TRACES_SAMPLE_RATE: "" };
   for (const [k, v] of Object.entries({ ...clean, ...base, ...vars })) vi.stubEnv(k, v as string);
   const { parseEnv } = await import("@/env");
   return (overrides: Record<string, string | undefined> = {}) => parseEnv({ ...base, ...vars, ...overrides });
@@ -46,6 +46,7 @@ describe("environment hardening", () => {
   it("refuses development helpers in production but allows them locally", async () => {
     const parse = await load({});
     expect(() => parse({ DEV_LOGIN_AUTOFILL: "true" })).toThrow(/DEV_LOGIN_AUTOFILL: Development only/);
+    expect(() => parse({ DEV_SKIP_MFA: "true" })).toThrow(/DEV_SKIP_MFA: Development only/);
     expect(() => parse({ SEED_DEMO_USERS: "true" })).toThrow(/SEED_DEMO_USERS/);
     expect(parse({ NODE_ENV: "development", DEV_LOGIN_AUTOFILL: "true", SEED_DEMO_USERS: "true", BETTER_AUTH_URL: "http://localhost:3000" })).toMatchObject({ NODE_ENV: "development" });
   });

@@ -56,6 +56,8 @@ export const envSchema = z
      */
     CONSOLE_API_ENABLED: optional.pipe(z.enum(["true", "false"], { message: 'Use "true" or "false".' }).optional()),
     DEV_LOGIN_AUTOFILL: optional,
+    /** "true" signs in to the console without the one-time code under `next dev` (session-policy.ts). */
+    DEV_SKIP_MFA: optional,
     SEED_DEMO_USERS: optional,
   })
   .superRefine((e, ctx) => {
@@ -73,6 +75,9 @@ export const envSchema = z
     }
     if (e.APP_SURFACE === "console" && !e.GARAGE_APP_URL) {
       ctx.addIssue({ code: "custom", path: ["GARAGE_APP_URL"], message: "The console needs the garage app's address for garage links, e.g. https://garage.carvolf.com" });
+    }
+    if (e.DEV_SKIP_MFA === "true") {
+      ctx.addIssue({ code: "custom", path: ["DEV_SKIP_MFA"], message: "Development only. Remove it from the production environment." });
     }
     if (e.DEV_LOGIN_AUTOFILL === "true") {
       ctx.addIssue({ code: "custom", path: ["DEV_LOGIN_AUTOFILL"], message: "Development only. Remove it from the production environment." });

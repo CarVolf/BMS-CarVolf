@@ -256,6 +256,8 @@ Separate from `activity_log`, which is per garage and shown in the app.
 
 ### G11: two-step sign-in for console accounts (done, 2026-12-02)
 
+Local testing: `DEV_SKIP_MFA=true` in `apps/volfconsole/.env.local` signs in without the code, only under `next dev` (`sessionPolicy`). Builds ignore it, and both apps' `env.ts` refuse it in production.
+
 Better Auth's `twoFactor` plugin (TOTP + backup codes), enabled only where the session policy says
 `mfa: "required"`: VolfConsole. The garage app does not load the plugin and stays password-only,
 even for someone who also has a console account (each app encrypts the TOTP secret with its own
