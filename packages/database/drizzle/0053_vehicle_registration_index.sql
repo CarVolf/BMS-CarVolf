@@ -1,0 +1,1 @@
+CREATE INDEX "vehicle_registration_key_idx" ON "vehicle" USING btree ("registration_key") WHERE "vehicle"."deleted_at" is null;

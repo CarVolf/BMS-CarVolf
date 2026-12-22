@@ -1,13 +1,12 @@
 import "server-only";
 import { and, asc, count, desc, eq, gt, ilike, inArray, isNull, max, ne, or, sql, type SQL } from "drizzle-orm";
 import { db } from "../../server/db";
-import { activityLog, customer, garage, job, vehicle, vehicleOwnership } from "@bms-carvolf/database/schema";
+import { activityLog, customer, job, vehicle, vehicleOwnership } from "@bms-carvolf/database/schema";
 import { liveInGarage } from "@bms-carvolf/database/scope";
 import { requireModule, type GarageContext } from "../../server/auth/session";
 import { registrationKey } from "../../lib/numbering";
 import { offsetOf, type ListParams } from "../../lib/list-params";
 import { DUE_SOON_DAYS } from "./reminders";
-import { isQrToken } from "./qr-token";
 import { displayStatus, type OwnerOption, type VehicleDisplayStatus } from "./schemas";
 import { RECENT_ACTIVITY_LIMIT } from "../../lib/activity";
 
@@ -245,34 +244,4 @@ export async function findVehicleByRegistration(garageId: string, registration: 
     .where(liveInGarage(vehicle, garageId, eq(vehicle.registrationKey, key), excludeId ? ne(vehicle.id, excludeId) : undefined))
     .limit(1);
   return row ?? null;
-}
-
-/**
- * Public sticker page. No session: the random token is the only key. Returns no owner data
- * and no prices, only what the windscreen sticker promises.
- */
-export async function getPublicVehicle(token: string) {
-  if (!isQrToken(token)) return null;
-  const [row] = await db
-    .select({
-      id: vehicle.id,
-      garageId: vehicle.garageId,
-      garageName: garage.name,
-      registrationNo: vehicle.registrationNo,
-      make: vehicle.make,
-      model: vehicle.model,
-      variant: vehicle.variant,
-      nextServiceDue: vehicle.nextServiceDue,
-    })
-    .from(vehicle)
-    .innerJoin(garage, eq(vehicle.garageId, garage.id))
-    .where(and(eq(vehicle.qrToken, token), isNull(vehicle.deletedAt), isNull(garage.deletedAt)));
-  if (!row) return null;
-  const visits = await db
-    .select({ id: job.id, jobNumber: job.jobNumber, checkedInAt: job.checkedInAt })
-    .from(job)
-    .where(and(eq(job.garageId, row.garageId), eq(job.vehicleId, row.id), ne(job.stage, "cancelled")))
-    .orderBy(desc(job.checkedInAt))
-    .limit(5);
-  return { ...row, visits };
 }

@@ -3,14 +3,17 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { Skeleton } from "@bms-carvolf/ui/skeleton";
-import { getPublicVehicle } from "@bms-carvolf/core/features/vehicles/queries";
+import { FULL_HISTORY_PRICE, getPublicVehicle } from "@bms-carvolf/core/features/vehicles/history";
 import { vehicleTitle } from "@bms-carvolf/core/features/vehicles/schemas";
-import { formatDate } from "@bms-carvolf/utils/format";
+import { formatDate, formatKm, formatNumber, formatPricePaise } from "@bms-carvolf/utils/format";
 import { limitByIp, RATE_LIMITS, tooManyMessage } from "@bms-carvolf/core/server/rate-limit";
 
 export const metadata: Metadata = { title: "Service History", robots: { index: false, follow: false } };
 
-/** Public page behind the windscreen QR sticker. No login; no prices, owner name or phone. */
+/**
+ * Public page behind the windscreen QR sticker. No login; no prices, owner name or phone.
+ * Free: the last visit at any garage. The earlier visits and parts used are the paid full history.
+ */
 export default function PublicVehiclePage({ params }: PageProps<"/v/[token]">) {
   return (
     <div className="flex flex-1 flex-col bg-background">
@@ -52,21 +55,59 @@ async function VehicleHistory({ params }: { params: Promise<{ token: string }> }
       </section>
 
       <section className="rounded-xl border border-border bg-card">
-        <h2 className="px-4 pt-4 pb-2 text-sm font-medium text-foreground">Recent Visits</h2>
-        {v.visits.length === 0 ? (
+        <h2 className="px-4 pt-4 pb-2 text-sm font-medium text-foreground">Last Service</h2>
+        {!v.lastVisit ? (
           <p className="px-4 pb-4 text-sm text-muted-foreground">No visits recorded yet.</p>
         ) : (
-          <ol>
-            {v.visits.map((j) => (
-              <li key={j.id} className="flex items-center justify-between gap-3 border-t border-border px-4 py-2.5 text-sm">
-                <span className="text-foreground">{formatDate(j.checkedInAt)}</span>
-                <span className="font-mono text-muted-foreground">{j.jobNumber}</span>
-              </li>
-            ))}
-          </ol>
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border px-4 py-3 text-sm">
+            <div>
+              <dt className="text-xs text-muted-foreground">Date</dt>
+              <dd className="mt-0.5 text-foreground">{formatDate(v.lastVisit.checkedInAt)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">Odometer</dt>
+              <dd className="mt-0.5 tabular-nums text-foreground">{v.lastVisit.odometerIn != null ? formatKm(v.lastVisit.odometerIn) : "Not recorded"}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">Garage</dt>
+              <dd className="mt-0.5 text-foreground">{v.lastVisit.garageName}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">Job ID</dt>
+              <dd className="mt-0.5 font-mono text-foreground">{v.lastVisit.jobNumber}</dd>
+            </div>
+            {v.lastVisit.complaint ? (
+              <div className="col-span-2">
+                <dt className="text-xs text-muted-foreground">Complaint</dt>
+                <dd className="mt-0.5 text-foreground">{v.lastVisit.complaint}</dd>
+              </div>
+            ) : null}
+            {v.lastVisit.services.length > 0 ? (
+              <div className="col-span-2">
+                <dt className="text-xs text-muted-foreground">Work Done</dt>
+                <dd className="mt-0.5">
+                  <ul className="text-foreground">
+                    {v.lastVisit.services.map((s, i) => (
+                      <li key={i}>{s}</li>
+                    ))}
+                  </ul>
+                </dd>
+              </div>
+            ) : null}
+          </dl>
         )}
       </section>
-      <p className="text-xs text-muted-foreground">For invoices and service details, contact {v.garageName}.</p>
+
+      {v.lastVisit ? (
+        <section className="rounded-xl border border-border bg-card p-4">
+          <h2 className="text-sm font-medium text-foreground">Full Service History</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {v.earlierVisits === 0 ? "The parts used at this visit" : `${formatNumber(v.earlierVisits)} earlier ${v.earlierVisits === 1 ? "visit" : "visits"} and the parts used at each`}, from every garage on CarVolf.{" "}
+            <span className="tabular-nums text-foreground">{formatPricePaise(FULL_HISTORY_PRICE)}</span> including GST.
+          </p>
+          <p className="mt-2 text-sm text-muted-foreground">Online payment isn’t available yet. Ask {v.garageName} for your service records meanwhile.</p>
+        </section>
+      ) : null}
     </>
   );
 }
