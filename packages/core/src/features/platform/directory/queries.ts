@@ -1,5 +1,5 @@
 import "server-only";
-// tenant-scope-file: the customer directory lists every garage's vehicles and customers for a Super Admin with an open directory grant (assertDirectoryGrant), and logs each view
+// tenant-scope-file: the customer directory lists every garage's vehicles and customers for a Super Admin (assertDirectoryAccess), and logs each view
 import { and, asc, count, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import { db } from "../../../server/db";
 import { city, customer, garage, job, state, vehicle } from "@bms-carvolf/database/schema";
@@ -7,7 +7,7 @@ import { recordSecurityEvent } from "../../../server/auth/security-events";
 import { logPlatformActivity } from "../../../server/platform-audit";
 import { offsetOf, type ListParams } from "../../../lib/list-params";
 import { registrationKey } from "../../../lib/numbering";
-import { assertDirectoryGrant, type DirectoryGrant } from "./access";
+import { assertDirectoryAccess } from "./access";
 import { DIRECTORY_MAX_PAGE_SIZE, maskPhone, type DirectoryFilters, type DirectoryTab } from "./schemas";
 import type { PlatformContext } from "../../../server/auth/session";
 
@@ -19,17 +19,17 @@ function capped(params: ListParams): ListParams {
 }
 
 /** Which view, which page and filters, and how many rows came back. Never the search text. */
-async function logListView(ctx: PlatformContext, grant: DirectoryGrant, view: DirectoryTab, params: ListParams, filters: DirectoryFilters, rows: number) {
+async function logListView(ctx: PlatformContext, view: DirectoryTab, params: ListParams, filters: DirectoryFilters, rows: number) {
   await recordSecurityEvent(db, {
     event: "directory_viewed",
     userId: ctx.user.id,
-    detail: { grantId: grant.id, view, page: params.page, garageId: filters.garageId ?? null, searched: Boolean(params.q), rows },
+    detail: { view, page: params.page, garageId: filters.garageId ?? null, searched: Boolean(params.q), rows },
   });
 }
 
 /** Live garages for the Garage filter. */
 export async function directoryGarages() {
-  await assertDirectoryGrant();
+  await assertDirectoryAccess();
   return db.select({ id: garage.id, name: garage.name, code: garage.code }).from(garage).where(isNull(garage.deletedAt)).orderBy(asc(garage.name));
 }
 
@@ -47,7 +47,7 @@ export type DirectoryCustomerRow = {
 
 /** Customers every garage added, newest first. Phone numbers are masked here, on the server. */
 export async function listDirectoryCustomers(rawParams: ListParams, filters: DirectoryFilters) {
-  const { ctx, grant } = await assertDirectoryGrant();
+  const ctx = await assertDirectoryAccess();
   const params = capped(rawParams);
   const q = params.q?.trim();
   const digits = q?.replace(/\D/g, "") ?? "";
@@ -82,7 +82,7 @@ export async function listDirectoryCustomers(rawParams: ListParams, filters: Dir
       .offset(offsetOf(params)),
     db.select({ total: count() }).from(customer).innerJoin(garage, eq(garage.id, customer.garageId)).where(where),
   ]);
-  await logListView(ctx, grant, "customers", params, filters, rows.length);
+  await logListView(ctx, "customers", params, filters, rows.length);
   return {
     rows: rows.map(
       (r): DirectoryCustomerRow => ({
@@ -116,7 +116,7 @@ export type DirectoryVehicleRow = {
 
 /** Vehicles every garage added, newest first, with the owner's name (no contact details). */
 export async function listDirectoryVehicles(rawParams: ListParams, filters: DirectoryFilters) {
-  const { ctx, grant } = await assertDirectoryGrant();
+  const ctx = await assertDirectoryAccess();
   const params = capped(rawParams);
   const q = params.q?.trim();
   const reg = q ? registrationKey(q) : "";
@@ -166,7 +166,7 @@ export async function listDirectoryVehicles(rawParams: ListParams, filters: Dire
       .innerJoin(customer, and(eq(customer.id, vehicle.customerId), eq(customer.garageId, vehicle.garageId)))
       .where(where),
   ]);
-  await logListView(ctx, grant, "vehicles", params, filters, rows.length);
+  await logListView(ctx, "vehicles", params, filters, rows.length);
   return {
     rows: rows.map(
       (r): DirectoryVehicleRow => ({
@@ -192,7 +192,7 @@ export async function listDirectoryVehicles(rawParams: ListParams, filters: Dire
  * garage can see when CarVolf looked at its data.
  */
 export async function getDirectoryCustomer(id: string) {
-  const { ctx, grant } = await assertDirectoryGrant();
+  const ctx = await assertDirectoryAccess();
   if (!UUID.test(id)) return null;
   const [c] = await db
     .select({
@@ -239,7 +239,7 @@ export async function getDirectoryCustomer(id: string) {
 
   await db.transaction(async (tx) => {
     await logPlatformActivity(tx, ctx, c.garageId, { action: "view", entityType: "customer", entityId: c.id, summary: `CarVolf viewed customer ${c.code} in the directory` });
-    await recordSecurityEvent(tx, { event: "directory_viewed", userId: ctx.user.id, detail: { grantId: grant.id, view: "customer", customerId: c.id, garageId: c.garageId } });
+    await recordSecurityEvent(tx, { event: "directory_viewed", userId: ctx.user.id, detail: { view: "customer", customerId: c.id, garageId: c.garageId } });
   });
 
   return { customer: c, vehicles, visits };

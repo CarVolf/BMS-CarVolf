@@ -10,10 +10,10 @@ import { Pagination } from "@/components/data-table/pagination";
 import { TableToolbar } from "@/components/data-table/table-toolbar";
 import { EmptyState } from "@/components/layout/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
-import { PageTabs } from "@/components/layout/page-tabs";
 import { QueryTabs } from "@/components/layout/query-tabs";
 import { StatCard } from "@/components/layout/stat-card";
 import { TabsRow } from "@/components/layout/tabs-row";
+import { PaymentsTabs } from "@/features/platform/payments/payments-tabs";
 import { PaymentActions, RequestPaymentButton } from "@/features/platform/payments/payments-ui";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@bms-carvolf/ui/table";
 import { platformPaymentStatus } from "@bms-carvolf/core/config/status";
@@ -62,15 +62,13 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/admin/p
   return (
     <>
       <PageHeader title="Payments" description="Money garages, customers and others pay CarVolf." />
-      <PageTabs
-        tabs={[{ href: "/admin/payments", label: "Payments" }]}
-        label="Payments"
+      <PaymentsTabs
         actions={accepting ? <RequestPaymentButton garages={garages.map((g) => ({ value: g.id, label: `${g.name} (${g.code})` }))} /> : undefined}
       />
       {!accepting && (
         <p role="status" className="mb-4 rounded-md border border-warning/30 bg-warning-subtle p-3 text-sm text-warning-text">
           Nobody can pay CarVolf yet.{" "}
-          <Link href="/admin/settings/receiving-account" className="font-medium underline">
+          <Link href="/admin/payments/receiving-account" className="font-medium underline">
             Add a UPI ID or bank account
           </Link>{" "}
           to start.

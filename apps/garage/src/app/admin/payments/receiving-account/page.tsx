@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
+import { PaymentsTabs } from "@/features/platform/payments/payments-tabs";
 import { ReceivingAccountForm } from "@/features/platform/payments/receiving-account-form";
-import { SettingsTabs } from "@/features/platform/settings/settings-tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@bms-carvolf/ui/card";
 import { receivingAccountForConsole } from "@bms-carvolf/core/features/platform/payments/queries";
 import { requirePlatform } from "@bms-carvolf/core/server/auth/session";
@@ -21,7 +21,7 @@ export default async function ReceivingAccountPage() {
         title="Receiving Account"
         description={updatedAt ? `Last changed ${formatDateTime(updatedAt)}${updatedBy ? ` by ${updatedBy}` : ""}.` : "Where payments to CarVolf go. Super Admins only."}
       />
-      <SettingsTabs />
+      <PaymentsTabs />
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <ReceivingAccountForm
           key={updatedAt?.toISOString() ?? "new"}

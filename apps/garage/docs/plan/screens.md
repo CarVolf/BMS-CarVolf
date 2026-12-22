@@ -413,7 +413,7 @@ Feed of staff events (checked in, sent to QC, invoice raised, payment received, 
 Current plan, usage vs limits, monthly/yearly toggle (save 17%), plan cards with features, Switch Plan (creates a request or immediate change for downgrade within limits), add-ons list. While an upgrade request waits, Pay Now opens the payment page for it (8.8).
 
 ### 8.8 Payments to CarVolf
-*`/admin/payments`, `/admin/settings/receiving-account` · Super Admin; `/pay/[token]` · public*
+*`/admin/payments`, `/admin/payments/receiving-account` · Super Admin; `/pay/[token]` · public*
 
 - **Receiving Account:** account holder name, UPI ID, bank name, account number, IFSC. UPI, bank or both; clearing every field stops payments everywhere.
 - **Who pays:** a garage for its plan request (Plan Details → Pay Now), a car owner for the full service history (sticker page → Buy Full History), anyone through a link (Payments → Request Payment).

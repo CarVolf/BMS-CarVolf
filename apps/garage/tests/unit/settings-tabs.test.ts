@@ -14,6 +14,6 @@ describe("console Settings tabs", () => {
   });
 
   it("opens every tab to a Super Admin, Console Settings first", () => {
-    expect(hrefs("super_admin", ["branding"])).toEqual(["/admin/settings", "/admin/settings/branding", "/admin/settings/receiving-account"]);
+    expect(hrefs("super_admin", ["branding"])).toEqual(["/admin/settings", "/admin/settings/branding"]);
   });
 });

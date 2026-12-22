@@ -5,7 +5,6 @@ import { SECURITY_EVENTS } from "@bms-carvolf/authorization/security-event";
 import {
   DIRECTORY_MAX_PAGE_SIZE,
   maskPhone,
-  openDirectorySchema,
   parseDirectoryFilters,
   parseDirectoryTab,
 } from "@bms-carvolf/core/features/platform/directory/schemas";
@@ -21,12 +20,6 @@ describe("console directory", () => {
     expect(maskPhone(null)).toBe("");
   });
 
-  it("needs a real reason to open", () => {
-    expect(openDirectorySchema.safeParse({ reason: "abc" }).success).toBe(false);
-    expect(openDirectorySchema.safeParse({ reason: "Ticket 4821: missing customer" }).success).toBe(true);
-    expect(openDirectorySchema.safeParse({ reason: "x".repeat(501) }).success).toBe(false);
-  });
-
   it("reads the tab and garage filter from the URL, ignoring anything else", () => {
     expect(parseDirectoryTab({ tab: "vehicles" })).toBe("vehicles");
     expect(parseDirectoryTab({ tab: "anything" })).toBe("customers");
@@ -39,15 +32,15 @@ describe("console directory", () => {
     expect(DIRECTORY_MAX_PAGE_SIZE).toBeLessThanOrEqual(50);
   });
 
-  it("records its security events", () => {
-    for (const e of ["directory_opened", "directory_closed", "directory_viewed"]) expect(SECURITY_EVENTS).toContain(e);
+  it("records its security event", () => {
+    expect(SECURITY_EVENTS).toContain("directory_viewed");
   });
 
-  it("checks the directory grant in every exported query", () => {
+  it("checks for a Super Admin in every exported query", () => {
     const src = readFileSync(path.join(CORE, "queries.ts"), "utf8");
     const exported = [...src.matchAll(/export async function (\w+)\([^)]*\)[^{]*\{([\s\S]*?)\n\}/g)];
     expect(exported.length).toBeGreaterThanOrEqual(4);
-    for (const [, name, body] of exported) expect(body, `${name} must call assertDirectoryGrant`).toContain("await assertDirectoryGrant()");
+    for (const [, name, body] of exported) expect(body, `${name} must call assertDirectoryAccess`).toContain("await assertDirectoryAccess()");
   });
 
   it("logs every list and profile view", () => {

@@ -62,10 +62,10 @@ async function ConsoleShell({ children }: { children: React.ReactNode }) {
     });
   }
   if (masterItems.length) groups.splice(2, 0, { label: "Master Data", items: masterItems });
-  // Vehicles & Customers (every garage's, /admin/directory): Super Admins only, and only while switched on.
+  // Vehicles & Customers (every garage's, /admin/directory), first in its group: Super Admins only, and only while switched on.
   if (ctx.platform.role === "super_admin" && directoryEnabled()) {
     const garagesGroup = groups.find((g) => g.label === "Garages");
-    garagesGroup?.items.push({ key: "directory", label: "Vehicles & Customers", href: "/admin/directory", icon: <BookUser /> });
+    garagesGroup?.items.unshift({ key: "directory", label: "Vehicles & Customers", href: "/admin/directory", icon: <BookUser /> });
   }
   // Payments and Emails: Super Admins only. Settings: anyone who can open one of its tabs.
   const platformItems: NavGroup["items"] = [];
