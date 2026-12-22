@@ -9,6 +9,7 @@ import type { PlatformContext } from "@bms-carvolf/core/server/auth/session";
 import { can, enabledModules, landingPath, sanitizePermissions } from "@bms-carvolf/authorization/access";
 import { gstinChecksumValid } from "@bms-carvolf/core/lib/validation";
 import { PLAN_MODULE_DEFAULTS } from "@bms-carvolf/config/modules";
+import { DEFAULT_PRODUCTS } from "@bms-carvolf/config/products";
 import { ROLE_TEMPLATES } from "@bms-carvolf/config/role-templates";
 import { hashInviteToken, inviteIdentifier } from "@bms-carvolf/core/features/staff/invite-token";
 import { provisionSchema, type ProvisionInput } from "@bms-carvolf/core/features/platform/garages/schemas";
@@ -232,6 +233,12 @@ describe.skipIf(!url)("platform garages (integration)", () => {
     expect(subs[0]!.price).toBe(2999_00);
     const trialDays = Math.round((subs[0]!.trialEndsAt!.getTime() - subs[0]!.currentPeriodStart.getTime()) / 864e5);
     expect(trialDays).toBe(14);
+
+    // The default product lines, stored in the same transaction; the branch isn't narrowed.
+    const lines = await db.select().from(schema.garageProduct).where(eq(schema.garageProduct.garageId, garageId));
+    expect(lines.map((l) => l.productKey).sort()).toEqual([...DEFAULT_PRODUCTS].sort());
+    expect(lines.every((l) => l.updatedBy === adminId)).toBe(true);
+    expect(await db.select().from(schema.branchProduct).where(eq(schema.branchProduct.garageId, garageId))).toHaveLength(0);
 
     const catalogue = await db.select().from(schema.garageService).where(eq(schema.garageService.garageId, garageId));
     expect(catalogue.map((s) => s.name).sort()).toEqual(["Periodic Service", "Wheel Alignment"]);
@@ -502,6 +509,8 @@ describe.skipIf(!url)("platform garages (integration)", () => {
       .values({ garageId: id, customerId: c!.id, make: "Honda", model: "City", registrationNo: "RJ-14-AB-1122", registrationKey: `RJ14AB${stamp}`, qrToken: `qr-erase-${stamp}` })
       .returning();
     const [j] = await db.insert(schema.job).values({ garageId: id, branchId, customerId: c!.id, vehicleId: v!.id, jobNumber: `${code}_0001` }).returning();
+    expect(j!.productKey).toBe("garage"); // a visit is a Garage job unless it says otherwise
+    await db.insert(schema.branchProduct).values({ garageId: id, branchId, productKey: "garage" });
     const [inv] = await db.insert(schema.invoice).values({ garageId: id, branchId, jobId: j!.id, customerId: c!.id, customerName: "Rahul Sharma", status: "issued" }).returning();
     const [pay] = await db.insert(schema.payment).values({ garageId: id, branchId, customerId: c!.id, receiptNumber: `RCT-${stamp}`, method: "cash", amount: 1000_00 }).returning();
     await db.insert(schema.paymentAllocation).values({ paymentId: pay!.id, invoiceId: inv!.id, amount: 1000_00 });
@@ -513,7 +522,7 @@ describe.skipIf(!url)("platform garages (integration)", () => {
     const erased = await db.transaction((tx) => service.eraseGarage(tx, ctx, id, code));
     expect(erased.logins).toBe(1); // the owner; Ravi works elsewhere too
 
-    for (const t of [schema.garage, schema.branch, schema.customer, schema.vehicle, schema.job, schema.invoice, schema.payment, schema.part, schema.stockMovement, schema.staff] as const) {
+    for (const t of [schema.garage, schema.branch, schema.customer, schema.vehicle, schema.job, schema.invoice, schema.payment, schema.part, schema.stockMovement, schema.staff, schema.garageProduct, schema.branchProduct] as const) {
       const rows = await db.select().from(t as typeof schema.customer).where(eq((t as typeof schema.customer).garageId ?? (t as typeof schema.garage).id, id));
       expect(rows).toHaveLength(0);
     }

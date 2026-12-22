@@ -163,6 +163,41 @@ export const garageModuleOverride = pgTable(
 );
 
 /**
+ * Product lines a garage has (keys in @bms-carvolf/config/products), switched by CarVolf. No rows
+ * means the defaults, never "none": read them through `productLines`.
+ */
+export const garageProduct = pgTable(
+  "garage_product",
+  {
+    garageId: uuid()
+      .notNull()
+      .references(() => garage.id, { onDelete: "cascade" }),
+    productKey: text().notNull(),
+    enabledAt: tstz().notNull().defaultNow(),
+    updatedBy: text().references(() => user.id, { onDelete: "set null" }),
+  },
+  (t) => [primaryKey({ columns: [t.garageId, t.productKey] })],
+);
+
+/**
+ * Product lines a branch is narrowed to, chosen by the garage from the lines it has. No rows means
+ * the branch uses every line the garage has.
+ */
+export const branchProduct = pgTable(
+  "branch_product",
+  {
+    garageId: uuid()
+      .notNull()
+      .references(() => garage.id, { onDelete: "cascade" }),
+    branchId: uuid()
+      .notNull()
+      .references(() => branch.id, { onDelete: "cascade" }),
+    productKey: text().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.branchId, t.productKey] })],
+);
+
+/**
  * Service categories left unticked for a garage in the Add Garage wizard. Their services are never
  * added to the garage's catalogue (garage-sync.ts). No row means the garage offers the category, so
  * categories added to Service Master later reach every garage.

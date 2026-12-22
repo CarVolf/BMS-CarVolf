@@ -5,6 +5,7 @@ import {
   branch,
   city,
   garage,
+  garageProduct,
   garageService,
   garageServiceCategoryExclusion,
   garageSubscription,
@@ -26,6 +27,7 @@ import { allocateNumber } from "@/server/db/sequence";
 import { logPlatformActivity } from "@/server/platform-audit";
 import type { PlatformContext } from "@/server/auth/session";
 import { defaultGarageCode } from "@/lib/numbering";
+import { DEFAULT_PRODUCTS } from "@bms-carvolf/config/products";
 import { ROLE_TEMPLATES } from "@bms-carvolf/config/role-templates";
 import { hashInviteToken, INVITE_TTL_MS, inviteIdentifier, newInviteToken } from "@/features/staff/invite-token";
 import { limitBreaches, periodEnd, periodPrice, trialEnd } from "@/features/subscription/rules";
@@ -245,6 +247,7 @@ export async function provisionGarage(tx: Tx, ctx: PlatformContext, input: Provi
     })
     .returning({ id: garage.id });
   const garageId = g!.id;
+  await tx.insert(garageProduct).values(DEFAULT_PRODUCTS.map((productKey) => ({ garageId, productKey, updatedBy: ctx.user.id })));
 
   const [main] = await tx
     .insert(branch)

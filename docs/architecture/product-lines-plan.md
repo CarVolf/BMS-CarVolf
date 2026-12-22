@@ -1,6 +1,6 @@
 # Product lines: project plan
 
-- **Status:** accepted, 22 Dec 2026. Stage 1 in progress: change 1 (registry) is built.
+- **Status:** accepted, 22 Dec 2026. Stage 1 in progress: changes 1 (registry) and 2 (data) are built.
 - **Source:** "Product lines plan: handoff" (18 Dec 2026), checked against `main` at `032cc8e2`.
 - **Covers:** what to build, in what order, and what must be true before each step. The handoff still describes each product line's screens and records; this plan doesn't repeat them.
 
@@ -253,4 +253,4 @@ The handoff asks whether `job.product_key` should go in before the pilot. It doe
 
 ## 10. Next step
 
-Change 2: the tables and the backfill. No access check reads them until change 3.
+Change 3: the access rule. It is the first change that reads the tables, so save the sidebar snapshots before starting it.

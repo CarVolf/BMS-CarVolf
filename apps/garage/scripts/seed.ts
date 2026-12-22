@@ -16,6 +16,7 @@ async function main() {
   const s = await import("@bms-carvolf/database/schema");
   const { auth } = await import("@bms-carvolf/core/server/auth/auth");
   const { ROLE_TEMPLATES } = await import("@bms-carvolf/config/role-templates");
+  const { DEFAULT_PRODUCTS } = await import("@bms-carvolf/config/products");
   const { loadMasters, loadSeedFile } = await import("./lib/masters");
 
   await loadMasters(db);
@@ -59,6 +60,9 @@ async function main() {
     .onConflictDoNothing();
   const [g] = await db.select({ id: s.garage.id }).from(s.garage).where(eq(s.garage.code, "CVG001"));
   const garageId = g!.id;
+  // Only when it has none, so running the seed again never switches a line back on.
+  const productRows = await db.select({ key: s.garageProduct.productKey }).from(s.garageProduct).where(eq(s.garageProduct.garageId, garageId));
+  if (productRows.length === 0) await db.insert(s.garageProduct).values(DEFAULT_PRODUCTS.map((productKey) => ({ garageId, productKey, updatedBy: superId })));
 
   await db
     .insert(s.branch)

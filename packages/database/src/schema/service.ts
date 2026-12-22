@@ -49,6 +49,8 @@ export const job = pgTable(
       .notNull()
       .references(() => branch.id, { onDelete: "restrict" }),
     jobNumber: text().notNull(), // CVG001_0142
+    /** Product line this visit is for (@bms-carvolf/config/products). One line per job. */
+    productKey: text().notNull().default("garage"),
     customerId: uuid()
       .notNull()
       .references(() => customer.id, { onDelete: "restrict" }),

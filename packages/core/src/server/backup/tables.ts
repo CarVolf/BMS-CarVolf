@@ -83,12 +83,14 @@ export const BACKUP_TABLES: Record<string, Entry> = {
   role: { mode: "reference", scope: G },
   staff: { mode: "reference", scope: G },
   staff_branch: { mode: "reference", scope: child("staff_id", "staff") },
+  branch_product: { mode: "reference", scope: G },
   activity_log: { mode: "reference", scope: G },
 
   // Platform-controlled: a garage must never restore its way back to an old plan or trial.
   garage_subscription: { mode: "skip", why: "platform" },
   garage_addon: { mode: "skip", why: "platform" },
   garage_module_override: { mode: "skip", why: "platform" },
+  garage_product: { mode: "skip", why: "platform" },
   garage_service_category_exclusion: { mode: "skip", why: "platform" },
   garage_change_request: { mode: "skip", why: "platform" },
   change_request_file: { mode: "skip", why: "platform" },
