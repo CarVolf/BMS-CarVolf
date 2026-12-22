@@ -67,17 +67,16 @@ async function ConsoleShell({ children }: { children: React.ReactNode }) {
     const garagesGroup = groups.find((g) => g.label === "Garages");
     garagesGroup?.items.unshift({ key: "directory", label: "Vehicles & Customers", href: "/admin/directory", icon: <BookUser /> });
   }
-  // Payments and Emails: Super Admins only. Settings: anyone who can open one of its tabs.
+  // Payments (first in its group) and Emails: Super Admins only. Settings: anyone who can open one of its tabs.
+  const platformGroup = groups.find((g) => g.label === "Platform")!;
   const platformItems: NavGroup["items"] = [];
   if (ctx.platform.role === "super_admin") {
-    platformItems.push(
-      { key: "platform_payments", label: "Payments", href: "/admin/payments", icon: <IndianRupee /> },
-      { key: "owner_emails", label: "Emails", href: "/admin/emails", icon: <Mail /> },
-    );
+    platformGroup.items.unshift({ key: "platform_payments", label: "Payments", href: "/admin/payments", icon: <IndianRupee /> });
+    platformItems.push({ key: "owner_emails", label: "Emails", href: "/admin/emails", icon: <Mail /> });
   }
   const settings = settingsTabsFor(ctx.platform);
   if (settings.length) platformItems.push({ key: "console_settings", label: "Settings", href: settings[0]!.href, icon: <Settings />, match: ["/admin/settings"] });
-  groups.find((g) => g.label === "Platform")!.items.push(...platformItems);
+  platformGroup.items.push(...platformItems);
   const visible = groups.filter((g) => g.items.length > 0);
 
   return (
