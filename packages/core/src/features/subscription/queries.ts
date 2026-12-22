@@ -6,6 +6,8 @@ import { requireModule } from "../../server/auth/session";
 import { ALWAYS_ON, CURRENT_RELEASE, MODULES, type ModuleKey } from "@bms-carvolf/config/modules";
 import { PLAN_REQUEST, type PlanRequestValue } from "../platform/subscriptions";
 import { garageUsage, liveSubscription } from "./usage";
+import { periodPrice } from "./rules";
+import { acceptsPayments, paymentsForPlanRequests } from "../platform/payments/queries";
 
 /** Everything the owner's /subscription screen shows, for the signed-in garage only. */
 export async function getSubscriptionOverview() {
@@ -52,6 +54,10 @@ export async function getSubscriptionOverview() {
       .limit(1),
   ]);
 
+  const pending = request[0] ? { id: request[0].id, ...(request[0].requestedValue as PlanRequestValue), createdAt: request[0].createdAt } : null;
+  const [payments, accepting] = pending ? await Promise.all([paymentsForPlanRequests([g], [pending.id]), acceptsPayments()]) : [[], false];
+  const wanted = pending && plans.find((p) => p.id === pending.planId);
+
   const shown = MODULES.filter((m) => m.release <= CURRENT_RELEASE && !ALWAYS_ON.includes(m.key));
   const modulesFor = (planId: string) => {
     const keys = new Set(modules.filter((m) => m.planId === planId).map((m) => m.key as ModuleKey));
@@ -66,7 +72,17 @@ export async function getSubscriptionOverview() {
     addons: addons
       .map((a) => ({ ...a, active: mine.filter((m) => m.addonId === a.id).reduce((n, m) => n + m.quantity, 0) }))
       .filter((a) => a.active > 0 || planAddons.some((pa) => pa.planId === live?.planId && pa.addonId === a.id)),
-    pendingRequest: request[0] ? { ...(request[0].requestedValue as PlanRequestValue), createdAt: request[0].createdAt } : null,
+    pendingRequest: pending
+      ? {
+          planName: pending.planName,
+          cycle: pending.cycle,
+          createdAt: pending.createdAt,
+          /** One billing period, in paise; null for contact-sales plans and while CarVolf has no receiving account. */
+          amountDue: accepting && wanted ? periodPrice(wanted, pending.cycle) : null,
+          /** Money already sent for this request, or a reference CarVolf turned down. */
+          payment: payments.find((p) => p.status === "submitted" || p.status === "confirmed") ?? payments.find((p) => p.status === "rejected") ?? null,
+        }
+      : null,
   };
 }
 export type SubscriptionOverview = Awaited<ReturnType<typeof getSubscriptionOverview>>;

@@ -514,11 +514,9 @@ export const supportGrant = pgTable(
 );
 
 /**
- * Customer directory access: a Super Admin looking at the vehicles and customers every garage
- * added, from the console (Directory). Unlike support_grant it covers every garage, so it is
- * Super Admin only, needs a reason, and lasts a fixed time. The directory cookie carries only this
- * row's id; every request re-checks the row, so ending it (Exit, a newer grant) or reaching
- * expires_at ends access at once. Each list and profile view is logged in security_event.
+ * No longer written (22 Dec 2026): Super Admins now open Vehicles & Customers directly, without a
+ * reason or time limit. Kept for the record of earlier access. Each list and profile view is
+ * still logged in security_event.
  */
 export const directoryGrant = pgTable(
   "directory_grant",

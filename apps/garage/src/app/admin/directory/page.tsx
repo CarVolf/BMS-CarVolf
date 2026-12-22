@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import Link from "next/link";
-import { BookUser, Car, Users } from "lucide-react";
+import { Car, Users } from "lucide-react";
 import { Pagination } from "@/components/data-table/pagination";
 import { TableToolbar } from "@/components/data-table/table-toolbar";
 import { UrlSelectFilter } from "@/components/data-table/url-select-filter";
@@ -12,43 +12,19 @@ import { PageTabs } from "@/components/layout/page-tabs";
 import { TabsRow } from "@/components/layout/tabs-row";
 import { Card } from "@bms-carvolf/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@bms-carvolf/ui/table";
-import { ExitDirectoryButton, OpenDirectoryForm } from "@/features/platform/directory/directory-ui";
 import { requireDirectoryPage } from "@bms-carvolf/core/features/platform/directory/access";
 import { directoryGarages, listDirectoryCustomers, listDirectoryVehicles } from "@bms-carvolf/core/features/platform/directory/queries";
-import { DIRECTORY_GRANT_MINUTES, parseDirectoryFilters, parseDirectoryTab } from "@bms-carvolf/core/features/platform/directory/schemas";
+import { parseDirectoryFilters, parseDirectoryTab } from "@bms-carvolf/core/features/platform/directory/schemas";
 import { parseListParams } from "@bms-carvolf/core/lib/list-params";
 import { NEW_TAB } from "@bms-carvolf/core/lib/new-tab";
-import { formatDate, formatDateTime } from "@bms-carvolf/utils/format";
+import { formatDate } from "@bms-carvolf/utils/format";
 
 export const metadata: Metadata = { title: "Vehicles & Customers" };
-
-const TITLE = "Vehicles & Customers";
-const DESCRIPTION = "Vehicles and customers added by every garage. Each view is logged.";
 
 export default async function DirectoryPage({ searchParams }: PageProps<"/admin/directory">) {
   // Request time only: every view writes an audit row (Cache Components must not prerender it).
   await connection();
-  const { grant } = await requireDirectoryPage();
-
-  if (!grant) {
-    return (
-      <>
-        <PageHeader title={TITLE} description={DESCRIPTION} />
-        <Card className="p-6">
-          <div className="mb-4 flex items-start gap-3">
-            <BookUser aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
-            <div>
-              <h2 className="text-base font-semibold">Give a reason to see vehicles and customers</h2>
-              <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-                This shows customer names, phone numbers and vehicles from every garage, without the garage&apos;s support code. Every list and profile you open is logged, and the garage&apos;s activity log shows each customer you view.
-              </p>
-            </div>
-          </div>
-          <OpenDirectoryForm minutes={DIRECTORY_GRANT_MINUTES} />
-        </Card>
-      </>
-    );
-  }
+  await requireDirectoryPage();
 
   const sp = await searchParams;
   const tab = parseDirectoryTab(sp);
@@ -59,14 +35,13 @@ export default async function DirectoryPage({ searchParams }: PageProps<"/admin/
 
   return (
     <>
-      <PageHeader title={TITLE} description={`${DESCRIPTION} Open until ${formatDateTime(grant.expiresAt)}.`} />
+      <PageHeader title="Vehicles & Customers" description="Vehicles and customers added by every garage. Each view is logged." />
       <PageTabs
         label="Vehicles & Customers"
         tabs={[
-          { href: "/admin/directory", label: "Customers" },
-          { href: "/admin/directory?tab=vehicles", label: "Vehicles" },
+          { href: "/admin/directory", label: "Vehicles" },
+          { href: "/admin/directory?tab=customers", label: "Customers" },
         ]}
-        actions={<ExitDirectoryButton />}
       />
       <TabsRow
         filters={

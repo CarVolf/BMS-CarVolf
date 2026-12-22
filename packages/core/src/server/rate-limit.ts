@@ -171,6 +171,10 @@ export const RATE_LIMITS = {
   ratingEmail: { max: 3, windowSec: 60 * 60 },
   /** Public vehicle history page behind the windscreen QR. */
   publicVehicleIp: { max: 60, windowSec: 60 },
+  /** Payments to CarVolf: new service-history payments per IP; reference numbers sent, per IP and per payment link. */
+  paymentCreateIp: { max: 10, windowSec: 15 * 60 },
+  paymentReferenceIp: { max: 20, windowSec: 15 * 60 },
+  paymentReferenceToken: { max: 10, windowSec: 15 * 60 },
   /** Gate OTP, on top of the 5-wrong-attempts lock per pass. */
   gateVerifyUser: { max: 30, windowSec: 10 * 60 },
   gateVerifyPass: { max: 10, windowSec: 10 * 60 },

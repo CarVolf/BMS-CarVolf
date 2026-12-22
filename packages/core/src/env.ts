@@ -112,6 +112,8 @@ export const envSchema = z
     GOOGLE_OAUTH_CLIENT_SECRET: optional,
     // Development helpers, read here only so production can refuse them.
     DEV_LOGIN_AUTOFILL: optional,
+    /** "true" signs in to the console without the one-time code under `next dev` (session-policy.ts). */
+    DEV_SKIP_MFA: optional,
     SEED_DEMO_USERS: optional,
   })
   .superRefine((e, ctx) => {
@@ -138,6 +140,9 @@ export const envSchema = z
       else if (consoleUrl.protocol !== "https:" && !LOCAL_HOSTS.has(consoleUrl.hostname)) ctx.addIssue({ code: "custom", path: ["CONSOLE_APP_URL"], message: "Must be an https:// URL in production (session cookies are Secure)." });
       // Links one surface makes and the other checks can't fall back to a per-surface secret.
       if (!e.LINK_SIGNING_SECRET) ctx.addIssue({ code: "custom", path: ["LINK_SIGNING_SECRET"], message: "CarVolf-API needs LINK_SIGNING_SECRET (the same value as both web deployments)." });
+    }
+    if (e.DEV_SKIP_MFA === "true") {
+      ctx.addIssue({ code: "custom", path: ["DEV_SKIP_MFA"], message: "Development only. Remove it from the production environment." });
     }
     if (e.DEV_LOGIN_AUTOFILL === "true") {
       ctx.addIssue({ code: "custom", path: ["DEV_LOGIN_AUTOFILL"], message: "Development only. Remove it from the production environment." });

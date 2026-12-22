@@ -3,20 +3,14 @@ import { asRole, expect, test } from "../support/test";
 test.describe("console directory", () => {
   asRole("superadmin");
 
-  test("asks for a reason, lists every garage's customers and vehicles, and closes", async ({ page }) => {
+  test("lists every garage's customers and vehicles", async ({ page }) => {
     await page.goto("/admin");
     await page.getByRole("link", { name: "Vehicles & Customers" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Vehicles & Customers" })).toBeVisible();
 
-    await test.step("a reason opens it", async () => {
-      await page.getByRole("button", { name: "Open Vehicles & Customers" }).click();
-      await expect(page.getByText("Say why you need the directory")).toBeVisible();
-      await page.getByLabel("Reason").fill("E2E check of the customer directory");
-      await page.getByRole("button", { name: "Open Vehicles & Customers" }).click();
-      await expect(page.getByRole("button", { name: "Close", exact: true })).toBeVisible();
-    });
-
     await test.step("customers list masks the mobile", async () => {
+      await page.getByRole("link", { name: "Customers", exact: true }).click();
+      await expect(page).toHaveURL(/tab=customers/);
       await page.getByRole("textbox", { name: "Search" }).fill("E2E Customer 1");
       // The search applies after a short pause; wait for it so the next click isn't overtaken.
       await expect(page).toHaveURL(/[?&]q=E2E/);
@@ -38,17 +32,9 @@ test.describe("console directory", () => {
     });
 
     await test.step("vehicles list", async () => {
-      await page.goto("/admin/directory?tab=vehicles");
+      await page.goto("/admin/directory");
       await expect(page.getByRole("columnheader", { name: "Registration" })).toBeVisible();
       await expect(page.getByRole("cell", { name: /^RJ-14-EE-/ }).first()).toBeVisible();
-    });
-
-    await test.step("closing ends access", async () => {
-      await page.getByRole("button", { name: "Close", exact: true }).click();
-      await expect(page.getByRole("button", { name: "Open Vehicles & Customers" })).toBeVisible();
-      await page.goto("/admin/directory?tab=vehicles");
-      await expect(page.getByRole("button", { name: "Open Vehicles & Customers" })).toBeVisible();
-      await expect(page.getByRole("cell", { name: /^RJ-14-EE-/ })).toHaveCount(0);
     });
   });
 });

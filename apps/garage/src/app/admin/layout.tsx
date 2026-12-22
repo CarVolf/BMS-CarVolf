@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { BookUser, Boxes, Building2, CircleGauge, ClipboardCheck, Database, Layers, Mail, Settings, ToggleRight, UserCog } from "lucide-react";
+import { BookUser, Boxes, Building2, CircleGauge, ClipboardCheck, Database, IndianRupee, Layers, Mail, Settings, ToggleRight, UserCog } from "lucide-react";
 import { AppShell, type NavGroup } from "@/components/layout/app-shell";
 import { ShellFallback } from "@/components/layout/shell-fallback";
 import { PLATFORM_AREAS, type PlatformArea } from "@bms-carvolf/config/modules";
@@ -62,17 +62,21 @@ async function ConsoleShell({ children }: { children: React.ReactNode }) {
     });
   }
   if (masterItems.length) groups.splice(2, 0, { label: "Master Data", items: masterItems });
-  // Vehicles & Customers (every garage's, /admin/directory): Super Admins only, and only while switched on.
+  // Vehicles & Customers (every garage's, /admin/directory), first in its group: Super Admins only, and only while switched on.
   if (ctx.platform.role === "super_admin" && directoryEnabled()) {
     const garagesGroup = groups.find((g) => g.label === "Garages");
-    garagesGroup?.items.push({ key: "directory", label: "Vehicles & Customers", href: "/admin/directory", icon: <BookUser /> });
+    garagesGroup?.items.unshift({ key: "directory", label: "Vehicles & Customers", href: "/admin/directory", icon: <BookUser /> });
   }
-  // Emails: Super Admins only. Settings: anyone who can open one of its tabs.
+  // Payments (first in its group) and Emails: Super Admins only. Settings: anyone who can open one of its tabs.
+  const platformGroup = groups.find((g) => g.label === "Platform")!;
   const platformItems: NavGroup["items"] = [];
-  if (ctx.platform.role === "super_admin") platformItems.push({ key: "owner_emails", label: "Emails", href: "/admin/emails", icon: <Mail /> });
+  if (ctx.platform.role === "super_admin") {
+    platformGroup.items.unshift({ key: "platform_payments", label: "Payments", href: "/admin/payments", icon: <IndianRupee /> });
+    platformItems.push({ key: "owner_emails", label: "Emails", href: "/admin/emails", icon: <Mail /> });
+  }
   const settings = settingsTabsFor(ctx.platform);
   if (settings.length) platformItems.push({ key: "console_settings", label: "Settings", href: settings[0]!.href, icon: <Settings />, match: ["/admin/settings"] });
-  groups.find((g) => g.label === "Platform")!.items.push(...platformItems);
+  platformGroup.items.push(...platformItems);
   const visible = groups.filter((g) => g.items.length > 0);
 
   return (

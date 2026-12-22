@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { Car, History } from "lucide-react";
 import { DetailList } from "@/components/layout/detail-list";
 import { EmptyState } from "@/components/layout/empty-state";
@@ -15,7 +15,7 @@ import { CUSTOMER_TYPE_LABELS } from "@bms-carvolf/core/features/customers/schem
 import { jobStage } from "@bms-carvolf/core/config/status";
 import { formatMobile } from "@bms-carvolf/core/lib/validation";
 import { NEW_TAB } from "@bms-carvolf/core/lib/new-tab";
-import { formatDate, formatDateTime, formatKm } from "@bms-carvolf/utils/format";
+import { formatDate, formatKm } from "@bms-carvolf/utils/format";
 
 export const metadata: Metadata = { title: "Customer · Directory" };
 
@@ -23,8 +23,7 @@ export const metadata: Metadata = { title: "Customer · Directory" };
 export default async function DirectoryCustomerPage({ params }: PageProps<"/admin/directory/customers/[id]">) {
   // Request time only: every view writes an audit row (Cache Components must not prerender it).
   await connection();
-  const { grant } = await requireDirectoryPage();
-  if (!grant) redirect("/admin/directory");
+  await requireDirectoryPage();
   const { id } = await params;
   const data = await getDirectoryCustomer(id);
   if (!data) notFound();
@@ -34,7 +33,7 @@ export default async function DirectoryCustomerPage({ params }: PageProps<"/admi
   return (
     <>
       <PageHeader
-        back="/admin/directory"
+        back="/admin/directory?tab=customers"
         title={c.name}
         description={
           <>
@@ -130,7 +129,7 @@ export default async function DirectoryCustomerPage({ params }: PageProps<"/admi
           )}
         </Card>
         <p className="text-xs text-muted-foreground">
-          Read-only. To change this customer, open {c.garageName} from Garages with its support code. Directory access ends at {formatDateTime(grant.expiresAt)}.
+          Read-only. To change this customer, open {c.garageName} from Garages with its support code.
         </p>
       </div>
     </>

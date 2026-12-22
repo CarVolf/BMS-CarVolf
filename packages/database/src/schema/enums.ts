@@ -125,3 +125,8 @@ export const purchaseOrderStatus = pgEnum("purchase_order_status", [
   "received",
   "cancelled",
 ]);
+
+// ---------- Payments to CarVolf ----------
+export const platformPaymentPurpose = pgEnum("platform_payment_purpose", ["plan", "service_history", "other"]);
+export const platformPaymentPayer = pgEnum("platform_payment_payer", ["garage", "customer", "other"]);
+export const platformPaymentStatus = pgEnum("platform_payment_status", ["awaiting", "submitted", "confirmed", "rejected", "cancelled"]);
