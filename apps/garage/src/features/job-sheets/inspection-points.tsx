@@ -21,7 +21,7 @@ import { cn } from "@bms-carvolf/ui/utils";
 import { addInspectionPointToSheet, removeInspectionPoint } from "@bms-carvolf/core/features/job-sheets/actions";
 import { INSPECTION_RESULTS } from "@bms-carvolf/core/features/job-sheets/schemas";
 import { canPrepareImage, compressImage, HeicNotReadableError } from "@bms-carvolf/utils/image-compress";
-import { PHOTO_MAX_BYTES } from "@bms-carvolf/utils/image-fit";
+import { IMAGE_MAX_BYTES } from "@bms-carvolf/utils/image-fit";
 
 export type InspectionPoint = {
   id: string;
@@ -335,7 +335,7 @@ export function InspectionPointForm({ woId, onSaved, large }: { woId: string; on
  * converted too, since the server takes only JPG, PNG and WebP. The server re-checks it.
  */
 async function shrink(file: File): Promise<File> {
-  const opts = { maxBytes: PHOTO_MAX_BYTES, sendLimit: UPLOAD_MAX_BYTES, convertTo: "image/jpeg" as const };
+  const opts = { maxBytes: IMAGE_MAX_BYTES, sendLimit: UPLOAD_MAX_BYTES, convertTo: "image/jpeg" as const };
   if (!canPrepareImage(file, opts)) throw new Error("not a supported image");
   return compressImage(file, opts);
 }

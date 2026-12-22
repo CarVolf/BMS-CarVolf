@@ -15,7 +15,6 @@ import { IMAGE_TYPES, imageProblem, UPLOAD_MAX_BYTES } from "../../lib/images";
 import { deletePublicImage, ImageContentError, putPublicImage, StorageNotConfiguredError, ImageTooLargeError } from "../../server/storage";
 import { passwordChangeSchema, profileSchema, SAME_AS_SIGN_IN, type PasswordChangeInput, type ProfileInput } from "./schemas";
 import { forgetTrustedDevices } from "../../server/auth/revoke";
-import { PHOTO_MAX_BYTES } from "@bms-carvolf/utils/image-fit";
 
 /** Any signed-in person may edit their own profile; a temporary password only opens Change Password. */
 async function me(): Promise<AppContext | ActionResult<never>> {
@@ -128,7 +127,7 @@ export async function uploadMyPhoto(form: FormData): Promise<ActionResult<{ url:
   if (problem || !isFile) return { ok: false, message: problem ?? "Choose an image to upload." };
   let url: string;
   try {
-    url = await putPublicImage(`users/${ctx.user.id}`, file, PHOTO_MAX_BYTES);
+    url = await putPublicImage(`users/${ctx.user.id}`, file);
   } catch (err) {
     if (err instanceof StorageNotConfiguredError || err instanceof ImageContentError || err instanceof ImageTooLargeError) return { ok: false, message: err.message };
     throw err;

@@ -7,6 +7,8 @@ import { FormField } from "@/components/forms/form-field";
 import { Button } from "@bms-carvolf/ui/button";
 import { Textarea } from "@bms-carvolf/ui/textarea";
 import { UPLOAD_MAX_BYTES } from "@bms-carvolf/core/lib/images";
+import { compressImage } from "@bms-carvolf/utils/image-compress";
+import { IMAGE_MAX_BYTES } from "@bms-carvolf/utils/image-fit";
 import { cn } from "@bms-carvolf/ui/utils";
 import { shownSize } from "@bms-carvolf/core/features/platform/owner-emails/schemas";
 import { deleteSignature, removeSignatureImage, saveSignature, uploadSignatureImage } from "@bms-carvolf/core/features/platform/owner-emails/signature-actions";
@@ -66,7 +68,9 @@ export function SignatureBox({
     });
   }
 
-  function upload(f: File) {
+  async function upload(picked: File) {
+    // A large photo of a signature is made smaller first; SVG goes as it is.
+    const f = await compressImage(picked, { maxBytes: IMAGE_MAX_BYTES, sendLimit: UPLOAD_MAX_BYTES }).catch(() => picked);
     if (f.size > UPLOAD_MAX_BYTES) {
       setProblem(`Keep the image under ${Math.round(UPLOAD_MAX_BYTES / (1024 * 1024))} MB.`);
       return;
@@ -149,10 +153,10 @@ export function SignatureBox({
           onChange={(e) => {
             const f = e.target.files?.[0];
             e.target.value = "";
-            if (f) upload(f);
+            if (f) void upload(f);
           }}
         />
-        <p className="text-xs text-muted-foreground">PNG or SVG (JPG and WebP work too), up to 3 MB. SVGs are turned into a PNG so every email app shows them. Shown up to 240 px wide.</p>
+        <p className="text-xs text-muted-foreground">PNG or SVG (JPG and WebP work too). Images are stored at 256 KB or less. SVGs are turned into a PNG so every email app shows them. Shown up to 240 px wide.</p>
         {problem && (
           <p className="text-sm text-destructive" role="alert">
             {problem}

@@ -363,7 +363,7 @@ Full permission catalogue: document 03.
 | What is stored | Public images only: brand logos (console), garage icon and cover |
 | Access | Public URLs (`*.public.blob.vercel-storage.com`, allowed in CSP `img-src`); the URL is stored on the row |
 | Paths | Built from a fixed folder and a random name; nothing from the uploaded file name reaches the path |
-| Limits | Server-action body 4 MB; an image file up to 3 MB is accepted, then stored at most 256 KB (512 KB for the garage icon), re-encoded in its own format when larger (`@bms-carvolf/utils/image-fit`) |
+| Limits | Server-action body 4 MB. Every uploaded image is stored at most 256 KB, re-encoded in its own format when larger (`@bms-carvolf/utils/image-fit-server`); one that can't be decoded or fitted is refused. The browser shrinks large photos before sending. SVG (brand logos only) is never re-encoded and is refused over 256 KB. PDFs and other files are stored as sent |
 | Local | Without `BLOB_READ_WRITE_TOKEN`, files are written under `public/uploads`; production without a token refuses uploads |
 | Metadata table | `attachment` exists for future files (metadata only) |
 | Not built | Job card photos, inspection photos, vehicle documents (RC, insurance), PO bills, part images |

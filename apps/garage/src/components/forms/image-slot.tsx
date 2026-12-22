@@ -7,25 +7,24 @@ import { ImageIcon, RotateCcw, Upload } from "lucide-react";
 import { Button } from "@bms-carvolf/ui/button";
 import { cn } from "@bms-carvolf/ui/utils";
 import { compressImage } from "@bms-carvolf/utils/image-compress";
+import { IMAGE_MAX_BYTES } from "@bms-carvolf/utils/image-fit";
 import { imageProblem } from "@bms-carvolf/core/lib/images";
 import type { ActionResult } from "@bms-carvolf/core/lib/action";
 
 /**
  * Pick, shrink, check, upload and remove one image: the shared logic behind ImageSlot and brand
- * cards. `fitBytes` is the stored size (PHOTO_MAX_BYTES or LOGO_MAX_BYTES): a larger JPEG or WebP is
+ * cards. A JPEG or WebP over IMAGE_MAX_BYTES is
  * made smaller here before it is sent, and the server fits whatever arrives. `maxBytes` is the
  * largest file sent at all.
  */
 export function useImageUpload({
   types,
   maxBytes,
-  fitBytes,
   upload,
   remove,
 }: {
   types: readonly string[];
   maxBytes: number;
-  fitBytes: number;
   upload: (form: FormData) => Promise<ActionResult<unknown>>;
   remove: () => Promise<ActionResult<unknown>>;
 }) {
@@ -43,7 +42,7 @@ export function useImageUpload({
     }
     startTransition(async () => {
       // If the browser can't read it, send it as it is: the server re-checks and fits it.
-      const small = await compressImage(file, { maxBytes: fitBytes, sendLimit: maxBytes }).catch(() => file);
+      const small = await compressImage(file, { maxBytes: IMAGE_MAX_BYTES, sendLimit: maxBytes }).catch(() => file);
       const problem = imageProblem(small, { maxBytes, types });
       if (problem) {
         toast.error(problem);
@@ -90,7 +89,6 @@ export function ImageSlot({
   dark = false,
   types,
   maxBytes,
-  fitBytes,
   canEdit,
   removeLabel = "Remove",
   upload,
@@ -106,14 +104,12 @@ export function ImageSlot({
   dark?: boolean;
   types: readonly string[];
   maxBytes: number;
-  /** The stored size: PHOTO_MAX_BYTES, or LOGO_MAX_BYTES for the garage icon. */
-  fitBytes: number;
   canEdit: boolean;
   removeLabel?: string;
   upload: (form: FormData) => Promise<ActionResult<unknown>>;
   remove: () => Promise<ActionResult<unknown>>;
 }) {
-  const { input, pending, onPick, onRemove } = useImageUpload({ types, maxBytes, fitBytes, upload, remove });
+  const { input, pending, onPick, onRemove } = useImageUpload({ types, maxBytes, upload, remove });
 
   return (
     <div className="flex flex-col gap-3">

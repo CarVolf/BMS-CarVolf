@@ -16,13 +16,12 @@ import { IMAGE_TYPES, UPLOAD_MAX_BYTES } from "@bms-carvolf/core/lib/images";
 import { useUnsavedChanges } from "@/components/forms/use-unsaved-changes";
 import { changeMyPassword, removeMyPhoto, signOutOtherDevices, updateMyProfile, uploadMyPhoto } from "@bms-carvolf/core/features/account/profile-actions";
 import { GENDER_LABELS, GENDERS, passwordChangeSchema, profileSchema, type PasswordChangeInput, type ProfileInput } from "@bms-carvolf/core/features/account/schemas";
-import { PHOTO_MAX_BYTES } from "@bms-carvolf/utils/image-fit";
 
 export const GENDER_OPTIONS = [{ value: "", label: "Not set" }, ...GENDERS.map((g) => ({ value: g, label: GENDER_LABELS[g] }))];
 
 /** Square photo with Upload/Replace and Remove; initials when there's none. */
 export function ProfilePhoto({ name, image }: { name: string; image: string | null }) {
-  const { input, pending, onPick, onRemove } = useImageUpload({ types: IMAGE_TYPES, maxBytes: UPLOAD_MAX_BYTES, fitBytes: PHOTO_MAX_BYTES, upload: uploadMyPhoto, remove: removeMyPhoto });
+  const { input, pending, onPick, onRemove } = useImageUpload({ types: IMAGE_TYPES, maxBytes: UPLOAD_MAX_BYTES, upload: uploadMyPhoto, remove: removeMyPhoto });
   const initials = name
     .split(/\s+/)
     .filter(Boolean)

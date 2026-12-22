@@ -7,6 +7,7 @@ import { approveSchema, rejectSchema, type ApproveInput, type RejectInput } from
 import { changePlan, SubscriptionError } from "../subscriptions";
 import { approveChangeRequest, ApprovalError, attachDecisionFile, rejectChangeRequest, type DecisionFile, type PlanChanger } from "./service";
 import { attachmentMatchesType, attachmentProblem, cleanFileName } from "../../../lib/attachments";
+import { fitImageBytes, ImageContentError, ImageTooLargeError } from "@bms-carvolf/utils/image-fit-server";
 
 function refused(err: unknown): ActionResult<never> {
   if (err instanceof ForbiddenError) return { ok: false, message: err.message };
@@ -22,7 +23,15 @@ async function readDecisionFile(form: FormData | undefined): Promise<DecisionFil
   if (problem) return problem;
   const bytes = Buffer.from(await file.arrayBuffer());
   if (!attachmentMatchesType(bytes, file.type)) return "That file isn't a valid PDF or image of its type. Save it again and attach it.";
-  return { fileName: cleanFileName(file.name), contentType: file.type, bytes };
+  const named = { fileName: cleanFileName(file.name), contentType: file.type };
+  if (!file.type.startsWith("image/")) return { ...named, bytes };
+  // An image is stored within the shared image limit; a PDF is kept exactly as sent.
+  try {
+    return { ...named, bytes: await fitImageBytes(bytes, file.type) };
+  } catch (err) {
+    if (err instanceof ImageContentError || err instanceof ImageTooLargeError) return err.message;
+    throw err;
+  }
 }
 
 /** `form` carries the optional supporting file ("file"). */

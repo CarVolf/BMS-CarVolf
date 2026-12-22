@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import sharp from "sharp";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -31,7 +32,8 @@ vi.mock("@bms-carvolf/core/server/auth/session", () => {
 });
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined, updateTag: () => undefined, cacheLife: () => undefined, cacheTag: () => undefined }));
 
-const png = (name = "a.png") => new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], name, { type: "image/png" });
+const PIXEL = await sharp({ create: { width: 1, height: 1, channels: 4, background: "#1c70d4" } }).png().toBuffer();
+const png = (name = "a.png") => new File([new Uint8Array(PIXEL)], name, { type: "image/png" });
 
 describe.skipIf(!url)("brand and garage images (integration)", () => {
   const pool = new Pool({ connectionString: url, max: 1 });

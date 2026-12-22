@@ -42,7 +42,6 @@ import {
   updateInstructions,
   type TaskStatus,
 } from "./workflow";
-import { PHOTO_MAX_BYTES } from "@bms-carvolf/utils/image-fit";
 import {
   addLineSchema,
   assignSchema,
@@ -505,7 +504,7 @@ export async function addInspectionPointToSheet(id: string, form: FormData): Pro
     const problem = imageProblem(file, { maxBytes: UPLOAD_MAX_BYTES, types: IMAGE_TYPES });
     if (problem) return { ok: false, message: problem, fieldErrors: { photo: [problem] } };
     try {
-      photoUrl = await putPublicImage(`garages/${g.ctx.garage.id}/inspection`, file, PHOTO_MAX_BYTES);
+      photoUrl = await putPublicImage(`garages/${g.ctx.garage.id}/inspection`, file);
     } catch (err) {
       if (err instanceof StorageNotConfiguredError || err instanceof ImageContentError || err instanceof ImageTooLargeError) return { ok: false, message: err.message, fieldErrors: { photo: [err.message] } };
       throw err;
