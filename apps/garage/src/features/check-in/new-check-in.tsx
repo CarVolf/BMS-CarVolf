@@ -14,6 +14,7 @@ import { Textarea } from "@bms-carvolf/ui/textarea";
 import { FormField } from "@/components/forms/form-field";
 import { useUnsavedChanges } from "@/components/forms/use-unsaved-changes";
 import { FormSelect } from "@/components/forms/fields";
+import { productDef, type ProductKey } from "@bms-carvolf/config/products";
 import { JOB_SOURCES } from "@bms-carvolf/core/config/checklists";
 import { CustomerVehicleSheet } from "@/features/customers/customer-vehicle-shells";
 import { formatMobile } from "@bms-carvolf/core/lib/validation";
@@ -28,12 +29,15 @@ export function NewCheckInButton({
   staff,
   prefill,
   defaultAdvisorId,
+  lines,
   can,
   defaultOpen = false,
 }: {
   staff: Staff;
   prefill: CheckInVehicleOption | null;
   defaultAdvisorId: string | null;
+  /** Lines a job at this branch can be for; the picker shows only when there is a choice. */
+  lines: ProductKey[];
   can: Can;
   /** Open on arrival (?new=1 from Quick Operations). */
   defaultOpen?: boolean;
@@ -61,6 +65,7 @@ export function NewCheckInButton({
               staff={staff}
               prefill={prefill}
               defaultAdvisorId={defaultAdvisorId}
+              lines={lines}
               can={can}
               onDirtyChange={setDirty}
               onCancel={() => close(false)}
@@ -80,6 +85,7 @@ function CheckInForm({
   staff,
   prefill,
   defaultAdvisorId,
+  lines,
   can,
   onDirtyChange,
   onCancel,
@@ -88,6 +94,8 @@ function CheckInForm({
   staff: Staff;
   prefill: CheckInVehicleOption | null;
   defaultAdvisorId: string | null;
+  /** Lines a job at this branch can be for; the picker shows only when there is a choice. */
+  lines: ProductKey[];
   can: Can;
   /** A vehicle picked or anything typed, and not being saved: closing asks first. */
   onDirtyChange: (dirty: boolean) => void;
@@ -101,6 +109,7 @@ function CheckInForm({
   const form = useForm<CheckInInput>({
     resolver: zodResolver(checkInSchema, undefined, { raw: true }) as never,
     defaultValues: {
+      productKey: lines[0],
       vehicleId: prefill?.id ?? "",
       odometerIn: prefill?.lastOdometerKm != null ? String(prefill.lastOdometerKm) : "",
       source: "walk_in",
@@ -177,6 +186,11 @@ function CheckInForm({
 
       <fieldset className="flex flex-col gap-4">
         <legend className="mb-1 text-sm font-medium text-muted-foreground">Visit</legend>
+        {lines.length > 1 && (
+          <FormField label="Product Line" required error={errors.productKey?.message}>
+            {(p) => <FormSelect {...p} control={control} name="productKey" options={lines.map((k) => ({ value: k, label: productDef(k).label }))} />}
+          </FormField>
+        )}
         <div className="grid gap-5 sm:grid-cols-2">
           <FormField label="Odometer (km)" required error={errors.odometerIn?.message} help={picked?.lastOdometerKm != null ? `Last saved: ${picked.lastOdometerKm.toLocaleString("en-IN")} km` : undefined}>
             {(p) => <Input {...p} {...register("odometerIn")} inputMode="numeric" autoComplete="off" placeholder="45210" />}

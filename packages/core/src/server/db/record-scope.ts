@@ -32,9 +32,13 @@ export function inBranches(column: PgColumn, branchIds: readonly string[] | null
  * Never true for a system job, or where the branch's lines weren't loaded.
  */
 export function lineOffAt(scope: RecordScope, branchId: string, productKey: string): boolean {
-  if (typeof scope === "string") return false;
-  const products: readonly string[] | undefined = scope.branches?.find((b) => b.id === branchId)?.products;
+  const products: readonly string[] | undefined = linesAt(scope, branchId);
   return products !== undefined && !products.includes(productKey);
+}
+
+/** The lines a branch in the scope uses; undefined for a system job, or where they weren't loaded. */
+export function linesAt(scope: RecordScope, branchId: string): readonly ProductKey[] | undefined {
+  return typeof scope === "string" ? undefined : scope.branches?.find((b) => b.id === branchId)?.products;
 }
 
 /** Whether any branch in the scope leaves a line out: when none does, `lineOffAt` needs no lookup. */

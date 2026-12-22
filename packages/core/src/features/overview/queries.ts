@@ -1,9 +1,10 @@
 import "server-only";
-import { and, asc, count, desc, eq, gt, inArray, isNotNull, sql, type SQL, type SQLWrapper } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { db } from "../../server/db";
-import { activityLog, invoice, job, jobEvent, jobRating, payment, qcCheck, staff, workOrder } from "@bms-carvolf/database/schema";
+import { activityLog, invoice, job, jobEvent, jobRating, part, payment, purchaseOrder, qcCheck, staff, workOrder } from "@bms-carvolf/database/schema";
 import type { DbOrTx } from "../../server/db/types";
 import { lastMonths } from "../payments/periods";
+import { stockReport } from "../reports/queries";
 import type { EngineerRow } from "./periods";
 import { RECENT_ACTIVITY_LIMIT } from "../../lib/activity";
 
@@ -71,6 +72,32 @@ export async function headline(s: Scope, range: Range, today: string, q: DbOrTx 
     workshop: { value: stageCounts.reduce((t, r) => t + r.n, 0), ready: byStage.get("ready_for_delivery") ?? 0, byStage: stageCounts },
     pending: { value: Number(due?.value ?? 0), invoices: due?.n ?? 0, overdue: due?.overdue ?? 0 },
   };
+}
+
+// ---------- Inventory ----------
+
+/** `low`: parts to reorder. Garages that don't count stock have no levels or value: parts marked out of stock, and null. */
+export type InventoryFigures = { tracked: boolean; low: number; value: number | null; orders: number };
+
+/** Inventory's figures: parts at or below reorder level at any of the branches (the low-stock alert's rule), stock value as in Reports, and orders not fully received. */
+export async function inventoryFigures(s: Scope, tracked: boolean, q: DbOrTx = db): Promise<InventoryFigures> {
+  const branches = sql.join(s.branchIds.map((id) => sql`${id}::uuid`), sql`, `);
+  const lowAtBranch = sql`exists (
+    select 1 from unnest(array[${branches}]) as b(id)
+    left join stock_level sl on sl.part_id = "part"."id" and sl.branch_id = b.id and sl.garage_id = ${s.garageId}
+    where coalesce(sl.on_hand - sl.reserved, 0) <= coalesce("part"."reorder_level", 0))`;
+  const [[low], [orders], stock] = await Promise.all([
+    q
+      .select({ n: count() })
+      .from(part)
+      .where(and(eq(part.garageId, s.garageId), isNull(part.deletedAt), tracked ? lowAtBranch : eq(part.isAvailable, false))),
+    q
+      .select({ n: count() })
+      .from(purchaseOrder)
+      .where(and(eq(purchaseOrder.garageId, s.garageId), inArray(purchaseOrder.branchId, s.branchIds), inArray(purchaseOrder.status, ["pending", "partially_received"]))),
+    tracked ? stockReport(s, 1, q) : null,
+  ]);
+  return { tracked, low: low?.n ?? 0, value: stock ? stock.totals.value : null, orders: orders?.n ?? 0 };
 }
 
 // ---------- Customer ratings ----------

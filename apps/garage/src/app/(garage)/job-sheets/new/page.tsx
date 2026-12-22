@@ -6,6 +6,7 @@ import { getVehicleMaster } from "@bms-carvolf/core/features/master/vehicle-mast
 import { staffOptions } from "@bms-carvolf/core/features/inspections/queries";
 import { CreateServiceOrderForm } from "@/features/job-sheets/create-service-order-form";
 import { can } from "@bms-carvolf/authorization/access";
+import { branchJobLines } from "@bms-carvolf/core/features/jobs/lines";
 import { requireModule } from "@bms-carvolf/core/server/auth/session";
 
 export const metadata: Metadata = { title: "Create Job Card" };
@@ -34,6 +35,7 @@ export default async function NewServiceOrderPage({ searchParams }: PageProps<"/
         staff={staff}
         prefill={prefill}
         defaultAdvisorId={ctx.staff.id}
+        lines={branchJobLines(ctx)}
         master={master}
         locations={locations}
         can={{

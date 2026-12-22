@@ -12,6 +12,8 @@ import { QueryTabs } from "@/components/layout/query-tabs";
 import { EngineerFilter } from "@/features/job-sheets/list-controls";
 import { engineerOptions, JOB_SHEET_SORT, jobSheetStats, listJobSheets } from "@bms-carvolf/core/features/job-sheets/queries";
 import { DATE_FILTER_LABELS, DATE_FILTERS, JOB_SHEET_TAB_LABELS, JOB_SHEET_TABS, type JobSheetTab } from "@bms-carvolf/core/features/job-sheets/schemas";
+import { branchJobLines } from "@bms-carvolf/core/features/jobs/lines";
+import { productDef } from "@bms-carvolf/config/products";
 import { parseListParams } from "@bms-carvolf/core/lib/list-params";
 import { requireModule } from "@bms-carvolf/core/server/auth/session";
 import Link from "next/link";
@@ -35,14 +37,18 @@ export default async function JobSheetsPage({ searchParams }: PageProps<"/job-sh
   const tab: JobSheetTab = (tabKeys as readonly string[]).includes(str("tab") ?? "") ? (str("tab") as JobSheetTab) : tabKeys[0]!;
   const status = str("status");
   const date = str("date");
+  // Only a branch with two lines that use job cards has anything to tell apart.
+  const lines = branchJobLines(ctx);
+  const pickLine = lines.length > 1;
+  const product = pickLine ? str("line") : undefined;
 
   // People who are the engineer on an open sheet here start on My Jobs (from the staff link, not the role).
   const canCreate = can(ctx.access, "job_sheets", "create");
   const [engineers, stats] = await Promise.all([engineerOptions(), jobSheetStats()]);
   const engineer = str("engineer") ?? "all";
-  const { rows, total, tabCounts } = await listJobSheets(params, { tab, status, engineer, date });
+  const { rows, total, tabCounts } = await listJobSheets(params, { tab, status, engineer, date, product });
   const TABS = tabKeys.map((t) => ({ value: t, label: JOB_SHEET_TAB_LABELS[t], count: tabCounts[t] }));
-  const filtered = Boolean(params.q || status || date || engineer !== "all");
+  const filtered = Boolean(params.q || status || date || product || engineer !== "all");
 
   return (
     <>
@@ -69,6 +75,7 @@ export default async function JobSheetsPage({ searchParams }: PageProps<"/job-sh
         filters={
           <TableToolbar inline placeholder="job card number, Job ID, registration or customer">
             <EngineerFilter value={engineer} options={engineers} showMine />
+            {pickLine && <UrlSelectFilter param="line" label="Product Line" options={lines.map((k) => ({ value: k, label: productDef(k).label }))} />}
             <UrlSelectFilter param="date" label="Opened" options={DATE_OPTIONS} />
           </TableToolbar>
         }
@@ -76,7 +83,7 @@ export default async function JobSheetsPage({ searchParams }: PageProps<"/job-sh
         <QueryTabs param="tab" label="Job Card status" tabs={TABS} value={tab} className="mb-0" />
       </TabsRow>
       <Card className="gap-0 py-0">
-        <JobSheetsTable rows={rows} filtered={filtered} mine={engineer === "me"} canCreate={canCreate} />
+        <JobSheetsTable rows={rows} filtered={filtered} mine={engineer === "me"} canCreate={canCreate} showLine={pickLine} />
         <Pagination total={total} page={params.page} size={params.size} />
       </Card>
     </>

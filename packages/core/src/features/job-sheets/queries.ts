@@ -28,6 +28,7 @@ import {
   workOrderRecommendation,
   workOrderTask,
 } from "@bms-carvolf/database/schema";
+import { isProductKey } from "@bms-carvolf/config/products";
 import { requireModule, type GarageContext } from "../../server/auth/session";
 import { offsetOf, type ListParams } from "../../lib/list-params";
 import { getJobSummary, getJobTimeline } from "../jobs/queries";
@@ -60,6 +61,8 @@ export type JobSheetRow = {
   id: string;
   number: string;
   jobNumber: string;
+  /** The product line the visit is for (@bms-carvolf/config/products). */
+  productKey: string;
   customerName: string;
   customerPhone: string;
   vehicle: string;
@@ -73,7 +76,7 @@ export type JobSheetRow = {
   estimatedTotal: number;
 };
 
-export type JobSheetFilters = { tab: JobSheetTab; status?: string; engineer?: string; date?: string };
+export type JobSheetFilters = { tab: JobSheetTab; status?: string; engineer?: string; date?: string; product?: string };
 
 /** "me" resolves to the person's own staff record. */
 function engineerFilter(engineer: string | undefined, staffId: string): SQL | undefined {
@@ -104,6 +107,7 @@ export async function listJobSheets(params: ListParams, filters: JobSheetFilters
     status ? eq(workOrder.status, status) : undefined,
     engineerFilter(filters.engineer, ctx.staff.id),
     dateFilter(filters.date),
+    filters.product && isProductKey(filters.product) ? eq(job.productKey, filters.product) : undefined,
     q
       ? or(
           ilike(workOrder.number, `%${q}%`),
@@ -124,6 +128,7 @@ export async function listJobSheets(params: ListParams, filters: JobSheetFilters
       id: workOrder.id,
       number: workOrder.number,
       jobNumber: job.jobNumber,
+      productKey: job.productKey,
       customerName: customer.name,
       customerPhone: customer.phone,
       make: vehicle.make,
@@ -173,6 +178,7 @@ export async function listJobSheets(params: ListParams, filters: JobSheetFilters
         id: r.id,
         number: r.number,
         jobNumber: r.jobNumber,
+        productKey: r.productKey,
         customerName: r.customerName,
         customerPhone: r.customerPhone,
         vehicle: `${r.make} ${r.model}`,

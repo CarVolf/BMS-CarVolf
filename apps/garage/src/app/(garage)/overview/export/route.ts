@@ -1,9 +1,10 @@
 import { todayIST } from "@bms-carvolf/core/features/invoices/billing";
 import { overviewCsv } from "@bms-carvolf/core/features/overview/export";
 import { ALL_BRANCHES, OVERVIEW_PERIOD_LABELS, overviewRange, parseOverviewFilters } from "@bms-carvolf/core/features/overview/periods";
-import { headline, revenueSeries } from "@bms-carvolf/core/features/overview/queries";
+import { headline, inventoryFigures, revenueSeries } from "@bms-carvolf/core/features/overview/queries";
 import type { GarageContext } from "@bms-carvolf/core/server/auth/session";
-import { hasModule } from "@bms-carvolf/authorization/access";
+import { can, hasModule } from "@bms-carvolf/authorization/access";
+import { getInventorySettings } from "@bms-carvolf/core/features/settings/settings-store";
 import { exportCsv } from "@bms-carvolf/core/server/export";
 
 /**
@@ -30,10 +31,15 @@ export function GET(request: Request) {
       const { f, name } = branchOf(sp, ctx);
       const range = overviewRange(f.period, today);
       const scope = { garageId: ctx.garage.id, branchIds: f.branchIds };
-      const [h, series] = await Promise.all([headline(scope, range, today), revenueSeries(scope, today)]);
+      const hasJobs = hasModule(ctx.access, "job_sheets");
+      const [h, series, inventory] = await Promise.all([
+        headline(scope, range, today),
+        revenueSeries(scope, today),
+        !hasJobs && can(ctx.access, "inventory", "view") ? getInventorySettings(ctx.garage.id).then((i) => inventoryFigures(scope, i.trackQuantity)) : null,
+      ]);
       const period = OVERVIEW_PERIOD_LABELS[f.period];
       return {
-        csv: overviewCsv({ garage: ctx.garage.name, branch: name, period, range, headline: h, series, hasJobs: hasModule(ctx.access, "job_sheets") }),
+        csv: overviewCsv({ garage: ctx.garage.name, branch: name, period, range, headline: h, series, hasJobs, inventory }),
         audit: { entityType: "dashboard", summary: `Exported the overview (${name}, ${period.toLowerCase()})` },
       };
     },

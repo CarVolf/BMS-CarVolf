@@ -15,6 +15,7 @@ import { Textarea } from "@bms-carvolf/ui/textarea";
 import { FormField } from "@/components/forms/form-field";
 import { PointsInput } from "@/components/forms/points-input";
 import { FormDatePicker, FormSelect } from "@/components/forms/fields";
+import { productDef, type ProductKey } from "@bms-carvolf/config/products";
 import { useUnsavedChanges } from "@/components/forms/use-unsaved-changes";
 import { SOURCE_OPTIONS, VehiclePicker, VehicleSearch, type Can } from "@/features/check-in/new-check-in";
 import { CustomerVehicleForm } from "@/features/customers/customer-vehicle-form";
@@ -58,6 +59,7 @@ export function CreateServiceOrderForm({
   staff,
   prefill,
   defaultAdvisorId,
+  lines,
   can,
   master,
   locations,
@@ -65,6 +67,8 @@ export function CreateServiceOrderForm({
   staff: Staff;
   prefill: CheckInVehicleOption | null;
   defaultAdvisorId: string | null;
+  /** Lines a job at this branch can be for; the picker shows only when there is a choice. */
+  lines: ProductKey[];
   can: Can & { changeOwner: boolean };
   /** For Register New Vehicle; null without the Vehicles create right. */
   master: VehicleMasterOptions | null;
@@ -83,6 +87,7 @@ export function CreateServiceOrderForm({
   const form = useForm<CreateServiceOrderInput>({
     resolver: zodResolver(createServiceOrderSchema, undefined, { raw: true }) as never,
     defaultValues: {
+      productKey: lines[0],
       vehicleId: prefill?.id ?? "",
       expectedOwnerId: prefill?.customerId ?? "",
       partyCustomerId: "",
@@ -283,6 +288,11 @@ export function CreateServiceOrderForm({
               <CardTitle>Visit</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-5">
+              {lines.length > 1 && (
+                <FormField label="Product Line" required error={errors.productKey?.message}>
+                  {(p) => <FormSelect {...p} control={control} name="productKey" options={lines.map((k) => ({ value: k, label: productDef(k).label }))} />}
+                </FormField>
+              )}
               <div className="grid gap-5 sm:grid-cols-2">
                 <FormField label="Odometer (km)" required error={errors.odometerIn?.message} help={picked?.lastOdometerKm != null ? `Last saved: ${picked.lastOdometerKm.toLocaleString("en-IN")} km` : undefined}>
                   {(p) => <Input {...p} {...register("odometerIn")} inputMode="numeric" autoComplete="off" placeholder="45210" className="tabular-nums" />}

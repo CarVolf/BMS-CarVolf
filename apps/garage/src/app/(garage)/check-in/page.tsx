@@ -16,6 +16,7 @@ import { ListDetailWorkspace } from "@/components/layout/list-detail-workspace";
 import { staffOptions } from "@bms-carvolf/core/features/inspections/queries";
 import { can } from "@bms-carvolf/authorization/access";
 import { parseListParams } from "@bms-carvolf/core/lib/list-params";
+import { branchJobLines } from "@bms-carvolf/core/features/jobs/lines";
 import { requireModule } from "@bms-carvolf/core/server/auth/session";
 import { TabsRow } from "@/components/layout/tabs-row";
 
@@ -55,6 +56,7 @@ export default async function CheckInPage({ searchParams }: { searchParams: Prom
               staff={staff}
               prefill={prefill}
               defaultAdvisorId={ctx.staff.id}
+              lines={branchJobLines(ctx)}
               defaultOpen={sp.new === "1"}
               can={{ createCustomer: can(ctx.access, "customers", "create"), createVehicle: can(ctx.access, "vehicles", "create") }}
             />

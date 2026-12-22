@@ -227,6 +227,12 @@ describe.skipIf(!url)("product lines in access (integration)", () => {
       await expect(arrive(shopId)).rejects.toThrow(/doesn't take jobs/);
       const atMain = await arrive(mainId);
       await expect(lock(atMain.id)).resolves.toBeTruthy();
+      // The line is stored, and only one this branch takes can be chosen.
+      expect((await lock(atMain.id)).productKey).toBe("garage");
+      const choose = (productKey: "body_shop" | "inventory") =>
+        db.transaction((tx) => checkInVehicle(tx, ctx, { branchId: mainId, productKey, customerId: c!.id, vehicleId: v!.id, source: "walk_in", complaint: "", odometerIn: 100, allowSecondOpenJob: true }));
+      await expect(choose("body_shop")).rejects.toThrow(/doesn't take Body Shop jobs/);
+      await expect(choose("inventory")).rejects.toThrow(/doesn't take Inventory Management jobs/);
       // A system job isn't limited.
       await expect(db.transaction((tx) => lockJob(tx, garageId, visit.id))).resolves.toBeTruthy();
 
@@ -235,6 +241,53 @@ describe.skipIf(!url)("product lines in access (integration)", () => {
       expect(await send(shopId)).toBe(0);
       expect(await send(mainId)).toBe(1);
       await db.delete(schema.job).where(eq(schema.job.garageId, garageId));
+    });
+
+    it("filters job cards by line", async () => {
+      const { listJobSheets } = await import("@bms-carvolf/core/features/job-sheets/queries");
+      const ctx = (await (await guards()).getContext())! as NonNullable<Parameters<typeof listJobSheets>[2]>;
+      const [c] = await db.insert(schema.customer).values({ garageId, code: `CF-${stamp}`, name: "Ravi", phone: "+919820125511" }).returning({ id: schema.customer.id });
+      const [v] = await db
+        .insert(schema.vehicle)
+        .values({ garageId, customerId: c!.id, make: "Honda", model: "City", registrationNo: "RJ-14-PL-0002", registrationKey: `RJ14PF${stamp}`, qrToken: `pf-${stamp}` })
+        .returning({ id: schema.vehicle.id });
+      for (const [i, productKey] of ["garage", "body_shop"].entries()) {
+        const [j] = await db.insert(schema.job).values({ garageId, branchId: mainId, customerId: c!.id, vehicleId: v!.id, jobNumber: `F${stamp}_${i}`, productKey }).returning({ id: schema.job.id });
+        await db.insert(schema.workOrder).values({ garageId, jobId: j!.id, number: `JF-${i}-${stamp}` });
+      }
+      const list = async (product?: string) => {
+        const r = await listJobSheets({ page: 1, size: 50, sort: undefined }, { tab: "all", product }, ctx);
+        return { lines: r.rows.map((x) => x.productKey).sort(), total: r.total, tab: r.tabCounts.all };
+      };
+      expect(await list()).toEqual({ lines: ["body_shop", "garage"], total: 2, tab: 2 });
+      expect(await list("body_shop")).toEqual({ lines: ["body_shop"], total: 1, tab: 1 });
+      expect((await list("tyres")).total).toBe(2); // an unknown value filters nothing
+      await db.delete(schema.job).where(eq(schema.job.garageId, garageId));
+    });
+
+    it("adds up Inventory's Overview figures for the chosen branches only", async () => {
+      const { inventoryFigures } = await import("@bms-carvolf/core/features/overview/queries");
+      const none = await inventoryFigures({ garageId, branchIds: [mainId, shopId] }, true, db);
+      expect(none).toEqual({ tracked: true, low: 0, value: 0, orders: 0 });
+      const parts = await db
+        .insert(schema.part)
+        .values([
+          { garageId, partNumber: "OK", name: "Enough", sellingPrice: 200_00, purchasePrice: 100_00, reorderLevel: "2", taxRate: 1800 },
+          { garageId, partNumber: "LOW", name: "Low at the shop", sellingPrice: 100_00, purchasePrice: 50_00, reorderLevel: "5", taxRate: 1800, isAvailable: false },
+        ])
+        .returning({ id: schema.part.id });
+      const level = (i: number, branchId: string, onHand: string) => ({ garageId, partId: parts[i]!.id, branchId, onHand });
+      await db.insert(schema.stockLevel).values([level(0, mainId, "10"), level(0, shopId, "3"), level(1, mainId, "9"), level(1, shopId, "4")]);
+      const [sup] = await db.insert(schema.supplier).values({ garageId, name: "Supplier" }).returning({ id: schema.supplier.id });
+      await db.insert(schema.purchaseOrder).values(
+        (["pending", "partially_received", "received", "draft"] as const).map((status, i) => ({ garageId, branchId: i ? shopId : mainId, supplierId: sup!.id, number: `PO-${i}-${stamp}`, status })),
+      );
+      expect(await inventoryFigures({ garageId, branchIds: [mainId] }, true, db)).toEqual({ tracked: true, low: 0, value: 1450_00, orders: 1 });
+      expect(await inventoryFigures({ garageId, branchIds: [shopId] }, true, db)).toEqual({ tracked: true, low: 1, value: 500_00, orders: 1 });
+      expect(await inventoryFigures({ garageId, branchIds: [mainId, shopId] }, true, db)).toEqual({ tracked: true, low: 1, value: 1950_00, orders: 2 });
+      expect(await inventoryFigures({ garageId, branchIds: [mainId] }, false, db)).toEqual({ tracked: false, low: 1, value: null, orders: 1 });
+      await db.delete(schema.purchaseOrder).where(eq(schema.purchaseOrder.garageId, garageId));
+      await db.delete(schema.part).where(eq(schema.part.garageId, garageId));
     });
   });
 });

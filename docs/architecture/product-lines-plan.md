@@ -1,6 +1,6 @@
 # Product lines: project plan
 
-- **Status:** accepted, 22 Dec 2026. Stage 1 in progress: changes 1 (registry), 2 (data), 3 (access rule), 4 (Inventory without Garage), 5 (console) and 6 (branch narrowing) are built.
+- **Status:** accepted, 22 Dec 2026. Stage 1 is built in this repository: all seven changes. Both gates (section 5) are still closed, and nothing is released.
 - **Source:** "Product lines plan: handoff" (18 Dec 2026), checked against `main` at `032cc8e2`.
 - **Covers:** what to build, in what order, and what must be true before each step. The handoff still describes each product line's screens and records; this plan doesn't repeat them.
 
@@ -253,7 +253,12 @@ The handoff asks whether `job.product_key` should go in before the pilot. It doe
 
 ## 10. Next step
 
-- **Change 7** here, the last of stage 1: jobs and Overview by line.
-- **CarVolf-API**, in its own project: copy the packages as of change 6 or later, apply the rule, deploy, then open both gates here. It doesn't depend on change 7.
+1. **CarVolf-API**, in its own project: copy the packages, apply the rule, deploy, then open both gates here.
+2. **Stage 2**, Inventory Management, with its own detailed plan.
 
-Kept on purpose: vehicle and customer profiles show Service History without Garage, because old visits are still the record. Lists open records from any of the person's branches, as before; only changes check the job's own branch.
+Decided while building stage 1:
+
+- **Inventory's Overview figures** (parts to reorder, stock value, orders awaiting delivery) show only at a branch without job cards. Everyone has Inventory today, so showing them always would change every business's Overview. Whether to add them there too is the owner's call.
+- **Overview's job figures** add up every line that uses job cards. Stage 3 gives Body Shop its own row, and Garage's then counts Garage jobs only.
+- **The product line picker, filter and column** appear only where a branch has two lines with job cards. A job's line can't be changed afterwards; stage 3 decides whether it should be.
+- **Service History** stays on vehicle and customer profiles without Garage, because old visits are still the record. Lists open records from any of the person's branches, as before; only changes check the job's own branch.

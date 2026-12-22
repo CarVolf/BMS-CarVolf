@@ -106,6 +106,12 @@ export function branchLines(garageLines: readonly ProductKey[], stored: readonly
   return stored.length === 0 ? [...garageLines] : garageLines.filter((k) => stored.includes(k));
 }
 
+/** The lines, of these, whose work is done on job cards: the ones a new job can be for. */
+export function jobLines(lines: readonly ProductKey[]): ProductKey[] {
+  const owners = ownersOf("job_sheets");
+  return lines.filter((k) => owners.includes(k));
+}
+
 /** Whether a business with these lines (from `productLines`) can have this module at all. */
 export function moduleInLines(module: ModuleKey, lines: readonly ProductKey[]): boolean {
   return SHARED_MODULES.includes(module) || ownersOf(module).some((p) => lines.includes(p));

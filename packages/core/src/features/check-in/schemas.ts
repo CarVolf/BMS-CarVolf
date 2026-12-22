@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isProductKey, type ProductKey } from "@bms-carvolf/config/products";
 import { JOB_SOURCES, RWR_REASONS } from "../../config/checklists";
 
 /**
@@ -20,6 +21,12 @@ export const checkInSchema = z.object({
     .transform((v) => v.replace(/[,\s]/g, ""))
     .pipe(z.string().regex(/^\d{1,7}$/, "Enter the odometer reading in km.").transform(Number)),
   source: z.enum(SOURCE_KEYS),
+  /** Sent only where the branch has more than one line with job cards; checked against them on the server. */
+  productKey: z
+    .string()
+    .refine(isProductKey, "Choose a product line.")
+    .transform((k) => k as ProductKey)
+    .optional(),
   complaint: z.string().trim().min(1, "Enter the customer's complaint.").max(1000, "Keep the complaint under 1000 characters."),
   advisorStaffId: optionalUuid,
   /** Set only after the user confirms starting a second open job for the vehicle. */

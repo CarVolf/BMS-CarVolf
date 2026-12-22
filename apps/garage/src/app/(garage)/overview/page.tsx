@@ -40,6 +40,7 @@ import {
 import {
   engineerPerformance,
   headline,
+  inventoryFigures,
   pendingQueue,
   ratingSummary,
   recentActivity,
@@ -47,6 +48,8 @@ import {
   type Range,
   type Scope,
 } from "@bms-carvolf/core/features/overview/queries";
+import { LOW_LABEL } from "@bms-carvolf/core/features/overview/export";
+import { getInventorySettings } from "@bms-carvolf/core/features/settings/settings-store";
 import { RevenueChart } from "@/features/overview/revenue-chart";
 import { WorkshopStatus } from "@/features/overview/workshop-status";
 import { can, hasModule } from "@bms-carvolf/authorization/access";
@@ -200,6 +203,12 @@ function OverviewTab({
       <Suspense fallback={<StatsSkeleton hasJobs={hasJobs} />}>
         <Headlines scope={scope} range={range} today={today} period={period} hasJobs={hasJobs} />
       </Suspense>
+      {/* Inventory's own row, where it is the work: with job cards the Overview stays about jobs. */}
+      {!hasJobs && can(ctx.access, "inventory", "view") && (
+        <Suspense fallback={<StatsSkeleton hasJobs={false} />}>
+          <InventoryRow scope={scope} />
+        </Suspense>
+      )}
       <QuickOperations ctx={ctx} />
       <div className="mb-4 grid gap-4 xl:grid-cols-3">
         <Card className={hasJobs ? "xl:col-span-2" : "xl:col-span-3"}>
@@ -318,6 +327,18 @@ async function Headlines({
           }
         />
       </div>}
+    </div>
+  );
+}
+
+async function InventoryRow({ scope }: { scope: Scope }) {
+  const { trackQuantity } = await getInventorySettings(scope.garageId);
+  const f = await inventoryFigures(scope, trackQuantity);
+  return (
+    <div className={cn("mb-4 grid grid-cols-2 gap-4", f.value !== null && "lg:grid-cols-3")}>
+      <StatCard label={LOW_LABEL(f.tracked)} value={f.low} hint={f.tracked ? "At or below their reorder level" : "Marked by your store"} />
+      {f.value !== null && <StatCard label="Stock Value" value={formatINR(f.value / 100)} hint="At purchase price" />}
+      <StatCard label="Awaiting Delivery" value={f.orders} hint={f.orders === 1 ? "Purchase order not fully received" : "Purchase orders not fully received"} />
     </div>
   );
 }

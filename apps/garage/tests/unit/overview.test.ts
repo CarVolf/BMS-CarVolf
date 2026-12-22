@@ -114,5 +114,10 @@ describe("overview CSV", () => {
     const withoutJobs = overviewCsv({ ...input, hasJobs: false });
     expect(withoutJobs).not.toMatch(/Jobs|Awaiting Parts|Workshop|Delivery/);
     expect(withoutJobs).toContain("Pending Payments (now),15000.50");
+    const counted = overviewCsv({ ...input, hasJobs: false, inventory: { tracked: true, low: 4, value: 2500_00, orders: 2 } });
+    expect(counted).toContain("Parts to Reorder (now),4\r\nStock Value (now),2500.00\r\nPurchase Orders Awaiting Delivery (now),2");
+    const marked = overviewCsv({ ...input, hasJobs: false, inventory: { tracked: false, low: 1, value: null, orders: 0 } });
+    expect(marked).toContain("Parts Out of Stock (now),1");
+    expect(marked).not.toContain("Stock Value");
   });
 });

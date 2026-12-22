@@ -10,7 +10,9 @@ import { RWR_REASONS } from "../../config/checklists";
 import { releaseWorkOrderReservations } from "../job-sheets/service";
 import { notify } from "../notifications/notify";
 import { addJobEvent } from "./events";
-import { inBranches, LINE_OFF_AT_BRANCH, lineOffAt, scopeOf, type RecordScope } from "../../server/db/record-scope";
+import type { ProductKey } from "@bms-carvolf/config/products";
+import { newJobLine } from "./lines";
+import { inBranches, LINE_OFF_AT_BRANCH, lineOffAt, linesAt, scopeOf, type RecordScope } from "../../server/db/record-scope";
 
 /*
  * The visit. One job = one Job ID (CVG001_0142) from arrival to exit. Every function runs in
@@ -100,6 +102,8 @@ export async function findOpenJob(tx: DbOrTx, garageId: string, vehicleId: strin
 
 export type CheckInInput = {
   branchId: string;
+  /** Product line the visit is for; left out, the branch's first job line (newJobLine). */
+  productKey?: ProductKey;
   customerId: string;
   vehicleId: string;
   source: (typeof job.source.enumValues)[number];
@@ -141,7 +145,8 @@ export async function checkInVehicle(tx: Tx, ctx: ServiceActor, input: CheckInIn
     .from(branch)
     .where(and(eq(branch.id, input.branchId), eq(branch.garageId, g), eq(branch.status, "active"), sql`${branch.deletedAt} is null`));
   if (!b) throw new JobError("Branch not found.");
-  if (lineOffAt(ctx, b.id, "garage")) throw new JobError("This branch doesn't take jobs. Choose another branch.");
+  const line = newJobLine(linesAt(ctx, b.id), input.productKey);
+  if ("error" in line) throw new JobError(line.error);
   if (input.advisorStaffId) {
     const [s] = await tx.select({ id: staff.id }).from(staff).where(and(eq(staff.id, input.advisorStaffId), eq(staff.garageId, g)));
     if (!s) throw new JobError("Service advisor not found.");
@@ -177,6 +182,7 @@ export async function checkInVehicle(tx: Tx, ctx: ServiceActor, input: CheckInIn
       garageId: g,
       branchId: b.id,
       jobNumber,
+      productKey: line.line,
       customerId: c.id,
       vehicleId: v.id,
       source: input.source,

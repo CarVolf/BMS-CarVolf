@@ -205,6 +205,7 @@ export async function createServiceOrder(input: CreateServiceOrderInput): Promis
         broughtBy: resolved.broughtBy,
         vehicleId: veh.id,
         source: v.source,
+        productKey: v.productKey,
         complaint: v.complaint,
         odometerIn: v.odometerIn,
         advisorStaffId: v.advisorStaffId ?? null,
