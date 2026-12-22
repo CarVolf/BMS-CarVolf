@@ -214,7 +214,7 @@ const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () =>
 
 /**
  * The supporting file CarVolf attaches when it approves or rejects a change request (a GST
- * certificate, an ownership proof). Optional, one per request, up to 3 MB. Kept in the database,
+ * certificate, an ownership proof). Optional, one per request: a PDF up to 3 MB, or an image stored at most 256 KB. Kept in the database,
  * not public storage: it is served only to console users with the approvals area
  * (src/app/admin/approvals/[id]/file).
  */

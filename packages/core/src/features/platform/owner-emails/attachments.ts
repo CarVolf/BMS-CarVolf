@@ -29,6 +29,10 @@ export const ATTACHMENT_TYPES: Record<string, string> = {
   "text/plain": "Text",
 };
 export const ATTACHMENT_ACCEPT = Object.keys(ATTACHMENT_TYPES).join(",");
+/** Images are uploaded through the server, which holds them to the shared image limit. */
+export const isImageAttachment = (type: string) => type.startsWith("image/");
+/** The only types a browser may send straight to file storage. */
+export const DIRECT_UPLOAD_TYPES = Object.keys(ATTACHMENT_TYPES).filter((t) => !isImageAttachment(t));
 
 /** "2.4 MB", "820 KB". */
 export function fileSize(bytes: number): string {

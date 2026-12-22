@@ -4,7 +4,6 @@ import { ImageSlot } from "@/components/forms/image-slot";
 import { BRAND_IMAGE_TYPES, COVER_MAX_BYTES, ICON_MAX_BYTES, IMAGE_TYPES } from "@/lib/images";
 import { BRAND_ASSET_LABELS, BRAND_ASSET_SLOTS, type BrandAssets, type BrandAssetSlot } from "./assets";
 import { removeBrandAsset, uploadBrandAsset } from "./assets-actions";
-import { PHOTO_MAX_BYTES } from "@bms-carvolf/utils/image-fit";
 
 /** Built-in artwork shown when a slot has no upload. */
 const BUILT_IN: Record<BrandAssetSlot, string | null> = {
@@ -31,7 +30,6 @@ export function BrandAssetsPanel({ assets, canEdit }: { assets: BrandAssets; can
             dark={slot === "brandLogoDark"}
             types={brand ? BRAND_IMAGE_TYPES : IMAGE_TYPES}
             maxBytes={slot === "garageCover" ? COVER_MAX_BYTES : ICON_MAX_BYTES}
-            fitBytes={PHOTO_MAX_BYTES}
             canEdit={canEdit}
             removeLabel="Use Built-in"
             upload={(form) => {

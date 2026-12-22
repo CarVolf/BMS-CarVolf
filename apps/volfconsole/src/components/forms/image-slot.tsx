@@ -7,13 +7,14 @@ import { ImageIcon, RotateCcw, Upload } from "lucide-react";
 import { Button } from "@bms-carvolf/ui/button";
 import { cn } from "@bms-carvolf/ui/utils";
 import { compressImage } from "@bms-carvolf/utils/image-compress";
+import { IMAGE_MAX_BYTES } from "@bms-carvolf/utils/image-fit";
 import { imageProblem } from "@/lib/images";
 import type { ActionResult } from "@/lib/action";
 
 /**
  * One uploadable image: preview, Upload/Replace and Remove. `current` is the image in use
  * (custom or default); `custom` says whether it is this record's own upload. The server action
- * re-checks type and size and fits the image to `fitBytes`; this shrinks it first (JPEG and WebP)
+ * re-checks type and size and fits the image to IMAGE_MAX_BYTES; this shrinks it first (JPEG and WebP)
  * and stops obvious mistakes. `maxBytes` is the largest file sent at all.
  */
 export function ImageSlot({
@@ -25,7 +26,6 @@ export function ImageSlot({
   dark = false,
   types,
   maxBytes,
-  fitBytes,
   canEdit,
   removeLabel = "Remove",
   upload,
@@ -41,8 +41,6 @@ export function ImageSlot({
   dark?: boolean;
   types: readonly string[];
   maxBytes: number;
-  /** The stored size (PHOTO_MAX_BYTES). */
-  fitBytes: number;
   canEdit: boolean;
   removeLabel?: string;
   upload: (form: FormData) => Promise<ActionResult<unknown>>;
@@ -62,7 +60,7 @@ export function ImageSlot({
     }
     startTransition(async () => {
       // If the browser can't read it, send it as it is: the server re-checks and fits it.
-      const small = await compressImage(file, { maxBytes: fitBytes, sendLimit: maxBytes }).catch(() => file);
+      const small = await compressImage(file, { maxBytes: IMAGE_MAX_BYTES, sendLimit: maxBytes }).catch(() => file);
       const problem = imageProblem(small, { maxBytes, types });
       if (problem) {
         toast.error(problem);

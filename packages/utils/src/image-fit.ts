@@ -4,10 +4,8 @@
  * The mobile app's shared/images/ImageFit.kt runs the same search with the same numbers.
  */
 
-/** Every stored image except the garage's own icon: inspection photos, profile photos, covers, signatures, brand logos. */
-export const PHOTO_MAX_BYTES = 256 * 1024;
-/** The garage owner's logo (the garage icon printed on invoices and job cards). */
-export const LOGO_MAX_BYTES = 512 * 1024;
+/** The largest any uploaded image is stored at: photos, icons, logos, covers, signatures, image attachments. */
+export const IMAGE_MAX_BYTES = 256 * 1024;
 /** Photos start at this many pixels on the long side. */
 export const PHOTO_LONG_SIDE = 1600;
 
@@ -71,7 +69,7 @@ async function bestQualityThatFits<T>(side: number, low: number, high: number, m
   return found;
 }
 
-/** "256 KB", "512 KB", "3 MB": a limit as people read it. */
+/** "256 KB", "3 MB": a limit as people read it. */
 export function formatLimit(bytes: number): string {
   return bytes >= 1024 * 1024 ? `${Math.round(bytes / (1024 * 1024))} MB` : `${Math.round(bytes / 1024)} KB`;
 }

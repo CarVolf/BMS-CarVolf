@@ -4,22 +4,38 @@ import { useRef, useState } from "react";
 import { upload } from "@vercel/blob/client";
 import { FileText, Paperclip, X } from "lucide-react";
 import { Button } from "@bms-carvolf/ui/button";
-import { ATTACHMENT_ACCEPT, ATTACHMENT_FOLDER, ATTACHMENT_TYPES, attachmentProblem, fileSize, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS, safeFileName, type Attachment } from "@bms-carvolf/core/features/platform/owner-emails/attachments";
+import { ATTACHMENT_ACCEPT, ATTACHMENT_FOLDER, ATTACHMENT_TYPES, attachmentProblem, fileSize, isImageAttachment, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS, safeFileName, type Attachment } from "@bms-carvolf/core/features/platform/owner-emails/attachments";
+import { uploadImageAttachment } from "@bms-carvolf/core/features/platform/owner-emails/attachment-actions";
+import { UPLOAD_MAX_BYTES } from "@bms-carvolf/core/lib/images";
+import { compressImage } from "@bms-carvolf/utils/image-compress";
+import { IMAGE_MAX_BYTES } from "@bms-carvolf/utils/image-fit";
 
 const ROUTE = "/admin/emails/attachments";
 
-/** Send one file to storage: straight to Vercel Blob when it's on, else through the upload route. */
-async function store(file: File, blob: boolean): Promise<string> {
+/**
+ * Send one file to storage and return its URL and stored size. An image is made smaller here and
+ * goes through the server, which fits it to the image limit; other files go straight to Vercel
+ * Blob when it's on, else through the upload route.
+ */
+async function store(file: File, blob: boolean): Promise<{ url: string; size: number }> {
+  if (isImageAttachment(file.type)) {
+    const small = await compressImage(file, { maxBytes: IMAGE_MAX_BYTES, sendLimit: UPLOAD_MAX_BYTES }).catch(() => file);
+    const form = new FormData();
+    form.set("file", small);
+    const r = await uploadImageAttachment(form);
+    if (!r.ok) throw new Error(r.message ?? "The image couldn't be uploaded.");
+    return r.data;
+  }
   if (blob) {
     const r = await upload(`${ATTACHMENT_FOLDER}/${safeFileName(file.name)}`, file, { access: "public", handleUploadUrl: ROUTE, contentType: file.type });
-    return r.url;
+    return { url: r.url, size: file.size };
   }
   const form = new FormData();
   form.set("file", file);
   const res = await fetch(ROUTE, { method: "POST", body: form });
   const body = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
   if (!res.ok || !body.url) throw new Error(body.error ?? "The file couldn't be uploaded.");
-  return body.url;
+  return { url: body.url, size: file.size };
 }
 
 /**
@@ -34,14 +50,15 @@ export function AttachmentsBox({ value, onChange, blob, error }: { value: Attach
 
   async function add(picked: File[]) {
     setProblem(null);
-    const all = [...value, ...picked.map((f) => ({ name: f.name, type: f.type, size: f.size }))];
+    // An image is stored at most IMAGE_MAX_BYTES, whatever the size of the one picked.
+    const all = [...value, ...picked.map((f) => ({ name: f.name, type: f.type, size: isImageAttachment(f.type) ? Math.min(f.size, IMAGE_MAX_BYTES) : f.size }))];
     const bad = attachmentProblem(all);
     if (bad) return setProblem(bad);
     setUploading(picked.map((f) => f.name));
     const added: Attachment[] = [];
     for (const f of picked) {
       try {
-        added.push({ name: f.name, url: await store(f, blob), type: f.type, size: f.size });
+        added.push({ name: f.name, type: f.type, ...(await store(f, blob)) });
       } catch (err) {
         setProblem(`${f.name}: ${err instanceof Error ? err.message : "couldn't be uploaded."}`);
       }
@@ -96,7 +113,7 @@ export function AttachmentsBox({ value, onChange, blob, error }: { value: Attach
           if (picked.length) void add(picked);
         }}
       />
-      <p className="text-xs text-muted-foreground">PDF, images, Word, Excel, CSV or text. Up to {MAX_ATTACHMENTS} files, {fileSize(MAX_ATTACHMENT_BYTES)} together.</p>
+      <p className="text-xs text-muted-foreground">PDF, images, Word, Excel, CSV or text. Up to {MAX_ATTACHMENTS} files, {fileSize(MAX_ATTACHMENT_BYTES)} together. Images are reduced to 256 KB.</p>
       {(problem ?? error) && (
         <p className="text-sm text-destructive" role="alert">
           {problem ?? error}

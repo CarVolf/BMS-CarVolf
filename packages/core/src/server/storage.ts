@@ -3,10 +3,10 @@ import { randomUUID } from "node:crypto";
 import { copyFile, mkdir, readFile, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { copy, del, put } from "@vercel/blob";
-import { fitImageBytes } from "@bms-carvolf/utils/image-fit-server";
+import { fitImageBytes, ImageContentError } from "@bms-carvolf/utils/image-fit-server";
 import { contentMatchesType } from "../lib/images";
 
-export { ImageTooLargeError } from "@bms-carvolf/utils/image-fit-server";
+export { ImageContentError, ImageTooLargeError } from "@bms-carvolf/utils/image-fit-server";
 
 /*
  * Public file storage for images (brand logos, garage icons and covers). One module so the
@@ -25,12 +25,6 @@ export { ImageTooLargeError } from "@bms-carvolf/utils/image-fit-server";
 export class StorageNotConfiguredError extends Error {
   constructor() {
     super("File storage isn't set up yet. Ask CarVolf support to switch it on.");
-  }
-}
-
-export class ImageContentError extends Error {
-  constructor() {
-    super("That file isn't a valid image of the chosen type. Export it again as PNG, JPG or WebP.");
   }
 }
 
@@ -56,17 +50,18 @@ function localPath(rel: string): string {
 }
 
 /**
- * Store an image under `folder` (e.g. "garages/<id>/logo") and return its public URL. An image
- * over `maxBytes` (PHOTO_MAX_BYTES or LOGO_MAX_BYTES) is re-encoded to fit, in its own format;
- * one it can't fit throws ImageTooLargeError.
+ * Store an image under `folder` (e.g. "garages/<id>/logo") and return its public URL. Every image
+ * goes through fitImageBytes: one over IMAGE_MAX_BYTES is re-encoded to fit, in its own format.
+ * Throws ImageContentError for a file that isn't a readable image, ImageTooLargeError for one
+ * that can't fit.
  */
-export async function putPublicImage(folder: string, file: File, maxBytes: number): Promise<string> {
+export async function putPublicImage(folder: string, file: File): Promise<string> {
   const ext = EXT[file.type];
   if (!ext) throw new Error(`Unsupported image type ${file.type}`);
   // The declared type comes from the browser; check the bytes really are that image.
   const received = Buffer.from(await file.arrayBuffer());
   if (!contentMatchesType(received, file.type)) throw new ImageContentError();
-  const bytes = await fitImageBytes(received, file.type, maxBytes);
+  const bytes = await fitImageBytes(received, file.type);
   const safeFolder = folder.replace(/[^a-z0-9/_-]/gi, "");
   const name = `${safeFolder}/${randomUUID()}.${ext}`;
   const token = process.env.BLOB_READ_WRITE_TOKEN;

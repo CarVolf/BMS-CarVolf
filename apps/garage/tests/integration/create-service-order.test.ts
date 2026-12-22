@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import sharp from "sharp";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { asc, eq } from "drizzle-orm";
 import { Pool } from "pg";
@@ -273,7 +274,7 @@ describe.skipIf(!url)("create job card (integration)", () => {
         for (const [k, v] of Object.entries(fields)) f.set(k, v);
         return f;
       };
-      const png = new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], "pads.png", { type: "image/png" });
+      const png = new File([new Uint8Array(await sharp({ create: { width: 1, height: 1, channels: 4, background: "#1c70d4" } }).png().toBuffer())], "pads.png", { type: "image/png" });
 
       auth.rights = new Set(["job_sheets.view"]);
       expect((await addInspectionPointToSheet(wo!.id, form({ title: "Front brake pads", result: "issue" }))).ok).toBe(false);

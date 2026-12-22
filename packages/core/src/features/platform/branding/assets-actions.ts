@@ -10,7 +10,6 @@ import { deletePublicImage, ImageContentError, putPublicImage, StorageNotConfigu
 import { BRAND_IMAGE_TYPES, IMAGE_TYPES, UPLOAD_MAX_BYTES, imageProblem } from "../../../lib/images";
 import type { ActionResult } from "../../../lib/action";
 import { BRAND_ASSET_LABELS, BRAND_ASSETS_KEY, BRAND_ASSETS_TAG, isBrandAssetSlot, readBrandAssets, type BrandAssetSlot } from "./assets";
-import { PHOTO_MAX_BYTES } from "@bms-carvolf/utils/image-fit";
 
 /*
  * Console → Branding → Brand Assets. Super Admin only: the CarVolf logo and the default garage
@@ -65,7 +64,7 @@ export async function uploadBrandAsset(form: FormData): Promise<ActionResult<{ u
 
   let url: string;
   try {
-    url = await putPublicImage(`platform/${slot}`, file, PHOTO_MAX_BYTES);
+    url = await putPublicImage(`platform/${slot}`, file);
   } catch (err) {
     if (err instanceof StorageNotConfiguredError || err instanceof ImageContentError || err instanceof ImageTooLargeError) return { ok: false, message: err.message };
     throw err;

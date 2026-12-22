@@ -16,6 +16,9 @@ import { FormField } from "@/components/forms/form-field";
 import { formatDateTime } from "@bms-carvolf/utils/format";
 import { cn } from "@bms-carvolf/ui/utils";
 import { NEW_TAB } from "@bms-carvolf/core/lib/new-tab";
+import { UPLOAD_MAX_BYTES } from "@bms-carvolf/core/lib/images";
+import { compressImage } from "@bms-carvolf/utils/image-compress";
+import { IMAGE_MAX_BYTES } from "@bms-carvolf/utils/image-fit";
 import { ATTACHMENT_ACCEPT, attachmentProblem, formatFileSize } from "@bms-carvolf/core/lib/attachments";
 import { approvalStatus } from "@bms-carvolf/core/config/status";
 import { approveChangeRequestAction, rejectChangeRequestAction } from "@bms-carvolf/core/features/platform/approvals/actions";
@@ -146,13 +149,43 @@ export function ApprovalCard({ card }: { card: Card }) {
   );
 }
 
-/** Optional supporting file for a decision (PDF or image, up to 3 MB). The server re-checks it. */
-function AttachmentField({ id, file, onChange, error }: { id: string; file: File | null; onChange: (f: File | null) => void; error?: string | null }) {
+/**
+ * Optional supporting file for a decision (PDF or image). An image is made smaller here before it
+ * is sent, so a phone photo fits; a PDF goes as it is, up to 3 MB. The server re-checks it.
+ */
+function AttachmentField({
+  id,
+  file,
+  onChange,
+  onPreparing,
+  error,
+}: {
+  id: string;
+  file: File | null;
+  onChange: (f: File | null) => void;
+  /** True while an image is being made smaller: the decision waits for it. */
+  onPreparing: (busy: boolean) => void;
+  error?: string | null;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [preparing, setPreparing] = useState(false);
+
+  async function choose(picked: File) {
+    setPreparing(true);
+    onPreparing(true);
+    // If the browser can't read it, keep it as picked: the checks below and the server still apply.
+    const small = await compressImage(picked, { maxBytes: IMAGE_MAX_BYTES, sendLimit: UPLOAD_MAX_BYTES }).catch(() => picked);
+    const bad = attachmentProblem(small);
+    setProblem(bad);
+    onChange(bad ? null : small);
+    setPreparing(false);
+    onPreparing(false);
+  }
+
   const message = problem ?? error ?? undefined;
   return (
-    <FormField label="Supporting File" help="Optional. PDF, PNG, JPG or WebP up to 3 MB, e.g. the GST certificate." error={message}>
+    <FormField label="Supporting File" help="Optional, e.g. the GST certificate. PDF up to 3 MB; PNG, JPG or WebP images are reduced to 256 KB." error={message}>
       {(p) => (
         <div className="flex flex-wrap items-center gap-2">
           <input
@@ -165,15 +198,12 @@ function AttachmentField({ id, file, onChange, error }: { id: string; file: File
             onChange={(e) => {
               const f = e.target.files?.[0] ?? null;
               e.target.value = "";
-              if (!f) return;
-              const bad = attachmentProblem(f);
-              setProblem(bad);
-              onChange(bad ? null : f);
+              if (f) void choose(f);
             }}
           />
-          <Button type="button" variant="outline" onClick={() => input.current?.click()}>
+          <Button type="button" variant="outline" disabled={preparing} onClick={() => input.current?.click()}>
             <Paperclip />
-            {file ? "Replace File" : "Attach File"}
+            {preparing ? "Preparing…" : file ? "Replace File" : "Attach File"}
           </Button>
           {file && (
             <span className="flex min-w-0 items-center gap-2 text-sm">
@@ -203,12 +233,14 @@ function ApproveDialog({ card, open, onClose }: { card: Card; open: boolean; onC
   const [acknowledged, setAcknowledged] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const mustAcknowledge = card.stale && !acknowledged;
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (preparing) return;
     if (mustAcknowledge) {
       setError("Confirm you want to replace the current value.");
       return;
@@ -249,12 +281,12 @@ function ApproveDialog({ card, open, onClose }: { card: Card; open: boolean; onC
           <FormField label="Note" help="Optional. Kept with the request.">
             {(p) => <Textarea {...p} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={2} />}
           </FormField>
-          <AttachmentField id={`approve-file-${card.id}`} file={file} onChange={(f) => { setFile(f); setFileError(null); }} error={fileError} />
+          <AttachmentField id={`approve-file-${card.id}`} file={file} onChange={(f) => { setFile(f); setFileError(null); }} onPreparing={setPreparing} error={fileError} />
           {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
         </form>
         <DialogFooter>
           <DialogClose asChild><Button variant="ghost">Cancel</Button></DialogClose>
-          <Button type="submit" form={`approve-${card.id}`} disabled={pending}>
+          <Button type="submit" form={`approve-${card.id}`} disabled={pending || preparing}>
             {pending ? "Approving…" : "Approve Change"}
           </Button>
         </DialogFooter>
@@ -268,11 +300,13 @@ function RejectDialog({ card, open, onClose }: { card: Card; open: boolean; onCl
   const [note, setNote] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (preparing) return;
     if (note.trim().length < 3) {
       setError("Enter why the change is rejected.");
       return;
@@ -303,11 +337,11 @@ function RejectDialog({ card, open, onClose }: { card: Card; open: boolean; onCl
               <Textarea {...p} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={3} placeholder="GSTIN belongs to a different legal entity" />
             )}
           </FormField>
-          <AttachmentField id={`reject-file-${card.id}`} file={file} onChange={(f) => { setFile(f); setFileError(null); }} error={fileError} />
+          <AttachmentField id={`reject-file-${card.id}`} file={file} onChange={(f) => { setFile(f); setFileError(null); }} onPreparing={setPreparing} error={fileError} />
         </form>
         <DialogFooter>
           <DialogClose asChild><Button variant="ghost">Cancel</Button></DialogClose>
-          <Button type="submit" form={`reject-${card.id}`} disabled={pending}>
+          <Button type="submit" form={`reject-${card.id}`} disabled={pending || preparing}>
             {pending ? "Rejecting…" : "Reject Change"}
           </Button>
         </DialogFooter>

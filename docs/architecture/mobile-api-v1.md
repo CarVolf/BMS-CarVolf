@@ -362,7 +362,7 @@ The job card response is the workshop view: no prices or totals, and only the cu
 | `POST /job-cards/{id}/requests` | `{ "text": "AC not cooling" }`, 2 to 160 characters | `200` with the action's message |
 | `POST /job-cards/{id}/lines` | One line, see below | `200` with the action's message |
 | `DELETE /job-cards/{id}/lines/{lineId}` | none | `200`; a reserved part goes back to stock |
-| `POST /job-cards/{id}/inspection-points` | `multipart/form-data`: `title`, `result` (`ok`, `attention` or `issue`), `note` (optional), `photo` (optional JPEG, PNG or WebP, up to 3 MB) | `201 { id }`; any other content type is `400` |
+| `POST /job-cards/{id}/inspection-points` | `multipart/form-data`: `title`, `result` (`ok`, `attention` or `issue`), `note` (optional), `photo` (optional JPEG, PNG or WebP, up to 3 MB; stored at most 256 KB) | `201 { id }`; any other content type is `400` |
 | `DELETE /job-cards/{id}/inspection-points/{pointId}` | none | `200`; the photo is deleted too |
 | `GET /options/job-card-lines?jobCardId=` | none | The catalogue at the job card's branch, for its car |
 | `GET /options/job-card-lines?vehicleId=` | none | The catalogue at the chosen branch, for that car (Create Job Card) |

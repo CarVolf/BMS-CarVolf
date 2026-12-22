@@ -9,7 +9,6 @@ import { assertCan, ForbiddenError } from "../../server/auth/session";
 import { deletePublicImage, ImageContentError, putPublicImage, StorageNotConfiguredError, ImageTooLargeError } from "../../server/storage";
 import { IMAGE_TYPES, UPLOAD_MAX_BYTES, imageProblem } from "../../lib/images";
 import type { ActionResult } from "../../lib/action";
-import { LOGO_MAX_BYTES, PHOTO_MAX_BYTES } from "@bms-carvolf/utils/image-fit";
 
 /*
  * Garage Profile → icon and cover. The garage's own images; without them the Super Admin's
@@ -64,7 +63,7 @@ export async function uploadGarageImage(form: FormData): Promise<ActionResult<{ 
 
   let url: string;
   try {
-    url = await putPublicImage(`garages/${g.ctx.garage.id}/${kind}`, file, kind === "icon" ? LOGO_MAX_BYTES : PHOTO_MAX_BYTES);
+    url = await putPublicImage(`garages/${g.ctx.garage.id}/${kind}`, file);
   } catch (err) {
     if (err instanceof StorageNotConfiguredError || err instanceof ImageContentError || err instanceof ImageTooLargeError) return { ok: false, message: err.message };
     throw err;
