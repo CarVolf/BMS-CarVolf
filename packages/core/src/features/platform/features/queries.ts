@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "../../../server/db";
-import { branch, city, garage, garageModuleOverride, garageSubscription, plan, planModule, user } from "@bms-carvolf/database/schema";
+import { branch, city, garage, garageModuleOverride, garageProduct, garageSubscription, plan, planModule, user } from "@bms-carvolf/database/schema";
 import type { DbOrTx } from "../../../server/db/types";
 import { enabledModules } from "@bms-carvolf/authorization/access";
 import { ALWAYS_ON, MODULES, isModuleKey, type ModuleKey } from "@bms-carvolf/config/modules";
@@ -25,7 +25,7 @@ export async function garageFeatures(garageId: string, conn: DbOrTx = db): Promi
     .leftJoin(plan, eq(plan.id, garageSubscription.planId))
     .where(and(eq(garage.id, garageId), isNull(garage.deletedAt)));
   if (!g) return null;
-  const [planKeys, overrides] = await Promise.all([
+  const [planKeys, overrides, products] = await Promise.all([
     g.planId ? conn.select({ key: planModule.moduleKey }).from(planModule).where(eq(planModule.planId, g.planId)) : Promise.resolve([]),
     conn
       .select({
@@ -38,9 +38,10 @@ export async function garageFeatures(garageId: string, conn: DbOrTx = db): Promi
       .from(garageModuleOverride)
       .leftJoin(user, eq(user.id, garageModuleOverride.updatedBy))
       .where(eq(garageModuleOverride.garageId, garageId)),
+    conn.select({ key: garageProduct.productKey }).from(garageProduct).where(eq(garageProduct.garageId, garageId)),
   ]);
   const planSet = new Set(planKeys.map((r) => r.key));
-  const enabled = enabledModules([...planSet], overrides);
+  const enabled = enabledModules({ planModules: [...planSet], overrides, products: products.map((r) => r.key) });
   const enabledSet = new Set(enabled);
   const byKey = new Map(overrides.filter((o) => isModuleKey(o.moduleKey)).map((o) => [o.moduleKey, o]));
   const rows: FeatureRow[] = MODULES.map((m) => {
@@ -82,8 +83,8 @@ export type FeatureMatrix = {
 };
 
 export async function featureMatrix(conn: DbOrTx = db): Promise<FeatureMatrix> {
-  // tenant-scope: console reads every garage's plan and overrides
-  const [rows, planRows, overrideRows] = await Promise.all([
+  // tenant-scope: console reads every garage's plan, overrides and product lines
+  const [rows, planRows, overrideRows, productRows] = await Promise.all([
     conn
       .select({ id: garage.id, name: garage.name, code: garage.code, status: garage.status, planId: plan.id, planName: plan.name, city: city.name })
       .from(garage)
@@ -96,11 +97,16 @@ export async function featureMatrix(conn: DbOrTx = db): Promise<FeatureMatrix> {
     conn.select({ planId: planModule.planId, key: planModule.moduleKey }).from(planModule),
     // tenant-scope: console reads every garage's overrides
     conn.select({ garageId: garageModuleOverride.garageId, moduleKey: garageModuleOverride.moduleKey, enabled: garageModuleOverride.enabled }).from(garageModuleOverride),
+    // tenant-scope: console reads every garage's product lines
+    conn.select({ garageId: garageProduct.garageId, key: garageProduct.productKey }).from(garageProduct),
   ]);
   const byPlan = new Map<string, string[]>();
   for (const r of planRows) byPlan.set(r.planId, [...(byPlan.get(r.planId) ?? []), r.key]);
   const byGarage = new Map<string, { moduleKey: string; enabled: boolean }[]>();
   for (const o of overrideRows) byGarage.set(o.garageId, [...(byGarage.get(o.garageId) ?? []), o]);
+
+  const linesOf = new Map<string, string[]>();
+  for (const p of productRows) linesOf.set(p.garageId, [...(linesOf.get(p.garageId) ?? []), p.key]);
 
   const modules: FeatureMatrix["modules"] = Object.fromEntries(TOGGLEABLE.map((k) => [k, { on: 0, overridden: 0 }]));
   const seen = new Set<string>();
@@ -109,7 +115,7 @@ export async function featureMatrix(conn: DbOrTx = db): Promise<FeatureMatrix> {
     if (seen.has(r.id)) continue; // one row per garage even with two primary branches
     seen.add(r.id);
     const overrides = byGarage.get(r.id) ?? [];
-    const enabled = new Set(enabledModules(r.planId ? (byPlan.get(r.planId) ?? []) : [], overrides));
+    const enabled = new Set(enabledModules({ planModules: r.planId ? (byPlan.get(r.planId) ?? []) : [], overrides, products: linesOf.get(r.id) ?? [] }));
     let on = 0;
     for (const k of TOGGLEABLE) {
       if (enabled.has(k)) {

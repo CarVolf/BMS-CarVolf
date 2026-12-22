@@ -1,4 +1,4 @@
-import { can, garageModules, sanitizePermissions, type ModuleOverride, type WorkflowSwitches } from "@bms-carvolf/authorization/access";
+import { can, garageModules, sanitizePermissions, type GarageModuleSources, type WorkflowSwitches } from "@bms-carvolf/authorization/access";
 import type { ModuleKey } from "@bms-carvolf/config/modules";
 
 import { ALERT_EVENTS, type AlertEvent, type AlertSettings } from "../settings/settings-schemas";
@@ -29,11 +29,11 @@ export type RecipientCandidate = {
   branchIds: readonly string[];
 };
 
-export type GarageModules = { planModules: readonly string[]; overrides: readonly ModuleOverride[]; workflow?: Partial<WorkflowSwitches> | null };
+export type GarageModules = GarageModuleSources & { workflow?: Partial<WorkflowSwitches> | null };
 
 /**
  * Who receives an event. The same rules as the session (src/server/auth/session.ts):
- * the module must be enabled for the garage (plan ∩ overrides + always-on, minus workflow steps it left off) and the person's
+ * the module must be enabled for the garage (plan and overrides within its product lines, plus always-on, minus workflow steps it left off) and the person's
  * role must grant "view" on it; with a branch, Garage Admins and staff without assignments
  * see every branch, everyone else only their assigned ones. The actor never notifies themselves.
  */
@@ -42,7 +42,7 @@ export function selectRecipients(
   garage: GarageModules,
   opts: { module: ModuleKey; branchId?: string | null; actorId?: string | null },
 ): string[] {
-  const modules = garageModules(garage.planModules, garage.overrides, garage.workflow);
+  const modules = garageModules(garage);
   if (!modules.includes(opts.module)) return [];
   const out = new Set<string>();
   for (const c of candidates) {

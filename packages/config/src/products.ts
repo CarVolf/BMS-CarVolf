@@ -81,6 +81,11 @@ export function productLines(stored: readonly string[]): ProductKey[] {
   return PRODUCTS.filter((p) => p.released && keys.includes(p.key)).map((p) => p.key);
 }
 
+/** Whether a business with these lines (from `productLines`) can have this module at all. */
+export function moduleInLines(module: ModuleKey, lines: readonly ProductKey[]): boolean {
+  return SHARED_MODULES.includes(module) || ownersOf(module).some((p) => lines.includes(p));
+}
+
 /** Lines that bring this module, released or not. Empty for a shared module. */
 export function ownersOf(module: ModuleKey): ProductKey[] {
   return PRODUCTS.filter((p) => (p.modules as readonly ModuleKey[]).includes(module)).map((p) => p.key);

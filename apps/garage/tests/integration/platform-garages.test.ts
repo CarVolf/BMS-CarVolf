@@ -261,7 +261,7 @@ describe.skipIf(!url)("platform garages (integration)", () => {
 
     // Access as session.ts resolves it: plan modules ∩ role rights.
     const planModules = (await db.select({ key: schema.planModule.moduleKey }).from(schema.planModule).where(eq(schema.planModule.planId, planId))).map((m) => m.key);
-    const access = { modules: enabledModules(planModules, []), permissions: sanitizePermissions(owner.permissions) };
+    const access = { modules: enabledModules({ planModules, overrides: [], products: lines.map((l) => l.productKey) }), permissions: sanitizePermissions(owner.permissions) };
     expect(can(access, "staff", "settings")).toBe(true);
     expect(can(access, "inventory", "create")).toBe(true);
     expect(can(access, "subscription", "settings")).toBe(true);

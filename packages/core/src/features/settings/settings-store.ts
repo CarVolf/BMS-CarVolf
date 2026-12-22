@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "../../server/db";
 import { cachedSettingValue } from "../../server/reference-cache";
-import { garageModuleOverride, garageSetting, garageSubscription, planModule } from "@bms-carvolf/database/schema";
+import { garageModuleOverride, garageProduct, garageSetting, garageSubscription, planModule } from "@bms-carvolf/database/schema";
 import { enabledModules, WORKFLOW_MODULES, type WorkflowModule } from "@bms-carvolf/authorization/access";
 import { LIVE_SUBSCRIPTION_STATUSES } from "../subscription/rules";
 import type { DbOrTx } from "../../server/db/types";
@@ -64,17 +64,18 @@ export async function getInventorySettings(garageId: string, tx?: DbOrTx): Promi
   return parseInventorySettings(await readSetting(garageId, SETTING_KEYS.inventory, tx));
 }
 
-/** Workflow steps the garage's plan (with platform overrides) includes, so it may switch them on. */
+/** Workflow steps the garage's plan (with platform overrides and product lines) includes, so it may switch them on. */
 export async function workflowStepsInPlan(garageId: string, tx: DbOrTx = db): Promise<WorkflowModule[]> {
-  const [plan, overrides] = await Promise.all([
+  const [plan, overrides, products] = await Promise.all([
     tx
       .select({ key: planModule.moduleKey })
       .from(garageSubscription)
       .innerJoin(planModule, eq(planModule.planId, garageSubscription.planId))
       .where(and(eq(garageSubscription.garageId, garageId), inArray(garageSubscription.status, [...LIVE_SUBSCRIPTION_STATUSES]))),
     tx.select({ moduleKey: garageModuleOverride.moduleKey, enabled: garageModuleOverride.enabled }).from(garageModuleOverride).where(eq(garageModuleOverride.garageId, garageId)),
+    tx.select({ key: garageProduct.productKey }).from(garageProduct).where(eq(garageProduct.garageId, garageId)),
   ]);
-  const has = enabledModules(plan.map((p) => p.key), overrides);
+  const has = enabledModules({ planModules: plan.map((p) => p.key), overrides, products: products.map((p) => p.key) });
   return WORKFLOW_MODULES.filter((m) => has.includes(m));
 }
 

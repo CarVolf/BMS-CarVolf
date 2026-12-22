@@ -17,9 +17,9 @@ describe("garage feature overrides", () => {
 
   it("matches the access maths: overrides switch plan modules on or off, always-on stays", () => {
     const plan = ["check_in", "inventory"];
-    expect(enabledModules(plan, [{ moduleKey: "qc", enabled: true }])).toContain("qc");
-    expect(enabledModules(plan, [{ moduleKey: "inventory", enabled: false }])).not.toContain("inventory");
-    expect(enabledModules([], [{ moduleKey: "settings", enabled: false }])).toContain("settings");
+    expect(enabledModules({ planModules: plan, overrides: [{ moduleKey: "qc", enabled: true }], products: [] })).toContain("qc");
+    expect(enabledModules({ planModules: plan, overrides: [{ moduleKey: "inventory", enabled: false }], products: [] })).not.toContain("inventory");
+    expect(enabledModules({ planModules: [], overrides: [{ moduleKey: "settings", enabled: false }], products: [] })).toContain("settings");
   });
 
   it("groups every module exactly once", () => {

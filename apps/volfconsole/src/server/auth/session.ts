@@ -11,6 +11,7 @@ import {
   branch,
   garage,
   garageModuleOverride,
+  garageProduct,
   garageSetting,
   garageSubscription,
   planModule,
@@ -176,7 +177,7 @@ async function loadContext(): Promise<AppContext | null> {
 
   // The person's staff record in this garage is unique (staff_garage_user_uq), so branch
   // assignments are read through it in the same round as everything else.
-  const [[member], allBranches, assigned, planModuleRows, overrides, [workflowRow]] = await Promise.all([
+  const [[member], allBranches, assigned, planModuleRows, overrides, productRows, [workflowRow]] = await Promise.all([
     supported
       ? // Support mode acts with the garage's own Garage Admin role, without a staff record.
         db
@@ -208,6 +209,7 @@ async function loadContext(): Promise<AppContext | null> {
       .select({ moduleKey: garageModuleOverride.moduleKey, enabled: garageModuleOverride.enabled })
       .from(garageModuleOverride)
       .where(eq(garageModuleOverride.garageId, active.garageId)),
+    db.select({ key: garageProduct.productKey }).from(garageProduct).where(eq(garageProduct.garageId, active.garageId)),
     db
       .select({ value: garageSetting.value })
       .from(garageSetting)
@@ -236,7 +238,7 @@ async function loadContext(): Promise<AppContext | null> {
     branches,
     branch: activeBranch ? { id: activeBranch.id, name: activeBranch.name, code: activeBranch.code } : null,
     access: {
-      modules: garageModules(planModules, overrides, parseWorkflowSettings(workflowRow?.value)),
+      modules: garageModules({ planModules, overrides, products: productRows.map((r) => r.key), workflow: parseWorkflowSettings(workflowRow?.value) }),
       permissions: staffPermissions(member.permissions),
     },
     support: Boolean(supported),

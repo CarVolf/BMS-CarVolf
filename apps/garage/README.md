@@ -69,7 +69,7 @@ docs/                             Plan, data model, design system, legacy refere
 
 Effective access for a request = **the person's role rights ∩ the modules their garage has**.
 
-- **Garage modules** = the plan's modules (`plan_module`), then CarVolf's per-garage overrides (`garage_module_override`, on or off), plus always-on modules (Overview, Garage Profile, Settings, Subscription).
+- **Garage modules** = the plan's modules (`plan_module`), then CarVolf's per-garage overrides (`garage_module_override`, on or off), limited to its product lines (`garage_product`; none stored means Garage and Inventory Management), plus always-on modules (Overview, Garage Profile, Settings, Subscription).
 - **Role rights** come from the garage's `role` (view, create, edit, delete, export, settings per module). Eight templates are copied into each garage and can be edited.
 - **Staff** may exist without a login (drivers, helpers). A login maps to one staff record per garage; people can work at several garages and switch.
 - **Branches**: Garage Admins see all branches; others see their assigned ones. The header switcher sets the active branch.

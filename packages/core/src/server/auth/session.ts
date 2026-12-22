@@ -99,7 +99,7 @@ function likelyGarage(userId: string, preferred: string | undefined): SQL {
 /**
  * Everything that depends on the garage, in three statements: the person's staff record with its
  * branch assignments (unique per garage: staff_garage_user_uq), the garage's active branches, and
- * what the garage may use (plan modules, overrides, workflow switches). Every row carries the
+ * what the garage may use (plan modules, overrides, product lines, workflow switches). Every row carries the
  * garage id, so loadContext can check which garage a guessed read actually covered.
  *
  * The correlated subselects are written in plain SQL with every column qualified: Drizzle leaves
@@ -147,6 +147,7 @@ function garageReads(garageId: string | SQL, userId: string, name: string, suppo
         // A live subscription is trialing, active or past due; at most one per garage (garage_subscription_live_uq).
         planModules: sql<string[]>`coalesce((select json_agg(pm.module_key) from garage_subscription gs inner join plan_module pm on pm.plan_id = gs.plan_id where gs.garage_id = "garage"."id" and gs.status in ('trialing', 'active', 'past_due')), '[]'::json)`,
         overrides: sql<ModuleOverrideRow[]>`coalesce((select json_agg(json_build_object('moduleKey', o.module_key, 'enabled', o.enabled)) from garage_module_override o where o.garage_id = "garage"."id"), '[]'::json)`,
+        products: sql<string[]>`coalesce((select json_agg(gp.product_key) from garage_product gp where gp.garage_id = "garage"."id"), '[]'::json)`,
         // One row per garage and key (primary key).
         workflow: sql<unknown>`(select s.value from garage_setting s where s.garage_id = "garage"."id" and s.key = 'workflow')`,
       })
@@ -312,7 +313,12 @@ async function loadContextAs(surface: Surface): Promise<AppContext | null> {
     branch: activeBranch ? { id: activeBranch.id, name: activeBranch.name, code: activeBranch.code } : null,
     seesAllBranches: branches.length === garageBranches.length,
     access: {
-      modules: garageModules(usage?.planModules ?? [], usage?.overrides ?? [], parseWorkflowSettings(usage?.workflow ?? undefined)),
+      modules: garageModules({
+        planModules: usage?.planModules ?? [],
+        overrides: usage?.overrides ?? [],
+        products: usage?.products ?? [],
+        workflow: parseWorkflowSettings(usage?.workflow ?? undefined),
+      }),
       permissions: staffPermissions(member.permissions),
     },
     support: Boolean(supported),

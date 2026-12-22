@@ -3,39 +3,76 @@ import { ALWAYS_ON, MODULE_KEYS, PLAN_MODULE_DEFAULTS } from "@bms-carvolf/confi
 import { byRoleOrder, ROLE_TEMPLATES, roleTemplate } from "@bms-carvolf/config/role-templates";
 import { can, enabledModules, garageModules, landingPath, sanitizePermissions, visibleModules } from "@bms-carvolf/authorization/access";
 
+/** A garage with nothing stored: no plan, no overrides, the default product lines. */
+const NONE = { planModules: [], overrides: [], products: [] };
+
 describe("enabledModules", () => {
   it("adds always-on modules to the plan", () => {
-    const mods = enabledModules(["customers"]);
+    const mods = enabledModules({ ...NONE, planModules: ["customers"] });
     for (const key of ALWAYS_ON) expect(mods).toContain(key);
   });
 
   it("lets a garage override switch modules on and off", () => {
-    const mods = enabledModules(["customers", "qc"], [
-      { moduleKey: "qc", enabled: false },
-      { moduleKey: "inventory", enabled: true },
-    ]);
+    const mods = enabledModules({
+      ...NONE,
+      planModules: ["customers", "qc"],
+      overrides: [
+        { moduleKey: "qc", enabled: false },
+        { moduleKey: "inventory", enabled: true },
+      ],
+    });
     expect(mods).not.toContain("qc");
     expect(mods).toContain("inventory");
   });
 
   it("ignores unknown module keys", () => {
-    expect(enabledModules(["nope"], [{ moduleKey: "also_nope", enabled: true }])).not.toContain("nope");
+    expect(enabledModules({ ...NONE, planModules: ["nope"], overrides: [{ moduleKey: "also_nope", enabled: true }] })).not.toContain("nope");
   });
 });
 
 describe("garageModules", () => {
   const plan = ["check_in", "inspections", "qc", "job_sheets", "delivery"];
   it("leaves Check-In, Inspections and QC off until the garage switches them on", () => {
-    const mods = garageModules(plan);
+    const mods = garageModules({ ...NONE, planModules: plan });
     expect(mods).toContain("job_sheets");
     expect(mods).not.toContain("check_in");
     expect(mods).not.toContain("inspections");
     expect(mods).not.toContain("qc");
-    expect(garageModules(plan, [], { qc: true })).toContain("qc");
+    expect(garageModules({ ...NONE, planModules: plan, workflow: { qc: true } })).toContain("qc");
   });
   it("never switches on a step the plan doesn't include", () => {
-    expect(garageModules(["job_sheets"], [], { check_in: true, inspections: true, qc: true })).not.toContain("qc");
-    expect(garageModules(["job_sheets"], [{ moduleKey: "qc", enabled: true }], { qc: true })).toContain("qc");
+    expect(garageModules({ ...NONE, planModules: ["job_sheets"], workflow: { check_in: true, inspections: true, qc: true } })).not.toContain("qc");
+    expect(garageModules({ ...NONE, planModules: ["job_sheets"], overrides: [{ moduleKey: "qc", enabled: true }], workflow: { qc: true } })).toContain("qc");
+  });
+});
+
+describe("product lines", () => {
+  const everything = { ...NONE, planModules: MODULE_KEYS, workflow: { check_in: true, inspections: true, qc: true } };
+
+  it("takes away a line's modules and keeps the shared ones", () => {
+    const mods = garageModules({ ...everything, products: ["inventory"] });
+    for (const key of ["check_in", "inspections", "estimates", "job_sheets", "job_services", "qc", "delivery", "rwr", "completed"]) expect(mods).not.toContain(key);
+    for (const key of ["inventory", "customers", "vehicles", "invoices", "payments", "staff", "reports"]) expect(mods).toContain(key);
+    expect(garageModules({ ...everything, products: ["garage"] })).not.toContain("inventory");
+  });
+
+  it("gives the default lines when none are stored", () => {
+    expect(garageModules(everything)).toEqual(garageModules({ ...everything, products: ["garage", "inventory"] }));
+  });
+
+  it("isn't reopened by an override", () => {
+    const mods = enabledModules({ ...NONE, overrides: [{ moduleKey: "job_sheets", enabled: true }], products: ["inventory"] });
+    expect(mods).not.toContain("job_sheets");
+  });
+
+  it("never adds a module the plan lacks", () => {
+    expect(enabledModules({ ...NONE, planModules: ["customers"], products: ["garage", "inventory"] })).not.toContain("inventory");
+  });
+
+  it("grants nothing for an unreleased or unknown line, but keeps always-on modules", () => {
+    const mods = enabledModules({ ...everything, products: ["body_shop", "tyres"] });
+    expect(mods).not.toContain("job_sheets");
+    for (const key of ALWAYS_ON) expect(mods).toContain(key);
   });
 });
 

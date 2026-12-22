@@ -1,6 +1,6 @@
 import "server-only";
 import { and, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
-import { garageModuleOverride, garageSetting, garageSubscription, notification, planModule, role, staff, staffBranch } from "@bms-carvolf/database/schema";
+import { garageModuleOverride, garageProduct, garageSetting, garageSubscription, notification, planModule, role, staff, staffBranch } from "@bms-carvolf/database/schema";
 import type { DbOrTx } from "../../server/db/types";
 import type { ModuleKey } from "@bms-carvolf/config/modules";
 import { staffPermissions, type ModuleOverride } from "@bms-carvolf/authorization/access";
@@ -44,6 +44,7 @@ async function loadCandidates(tx: DbOrTx, garageId: string, actorId: string | nu
       branchIds: sql<string[]>`coalesce((select array_agg(${staffBranch.branchId}::text) from ${staffBranch} where ${staffBranch.staffId} = ${staff.id}), '{}'::text[])`,
       planModules: sql<string[]>`coalesce((select array_agg(${planModule.moduleKey}) from ${planModule} inner join ${garageSubscription} on ${garageSubscription.planId} = ${planModule.planId} where ${garageSubscription.garageId} = ${garageId} and ${garageSubscription.status} in ('trialing', 'active', 'past_due')), '{}'::text[])`,
       overrides: sql<ModuleOverride[]>`coalesce((select json_agg(json_build_object('moduleKey', ${garageModuleOverride.moduleKey}, 'enabled', ${garageModuleOverride.enabled})) from ${garageModuleOverride} where ${garageModuleOverride.garageId} = ${garageId}), '[]'::json)`,
+      products: sql<string[]>`coalesce((select array_agg(${garageProduct.productKey}) from ${garageProduct} where ${garageProduct.garageId} = ${garageId}), '{}'::text[])`,
       alerts: sql<unknown>`(select ${garageSetting.value} from ${garageSetting} where ${garageSetting.garageId} = ${garageId} and ${garageSetting.key} = ${ALERTS_KEY})`,
       workflow: sql<unknown>`(select ${garageSetting.value} from ${garageSetting} where ${garageSetting.garageId} = ${garageId} and ${garageSetting.key} = ${WORKFLOW_KEY})`,
     })
@@ -70,7 +71,7 @@ export async function notify(tx: DbOrTx, ctx: NotifyActor, input: NotifyInput): 
   if (!pushEnabled(parseAlertSettings(first.alerts), input.event)) return 0;
   const userIds = selectRecipients(
     rows.map((r) => ({ userId: r.userId!, roleKey: r.roleKey, permissions: staffPermissions(r.permissions), branchIds: r.branchIds ?? [] })),
-    { planModules: first.planModules ?? [], overrides: first.overrides ?? [], workflow: parseWorkflowSettings(first.workflow) },
+    { planModules: first.planModules ?? [], overrides: first.overrides ?? [], products: first.products ?? [], workflow: parseWorkflowSettings(first.workflow) },
     { module: input.module, branchId: input.branchId, actorId },
   );
   if (userIds.length === 0) return 0;

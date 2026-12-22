@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ALWAYS_ON, MODULE_KEYS } from "@bms-carvolf/config/modules";
-import { DEFAULT_PRODUCTS, isProductKey, ownersOf, productDef, productLines, PRODUCTS, SHARED_MODULES } from "@bms-carvolf/config/products";
+import { DEFAULT_PRODUCTS, isProductKey, moduleInLines, ownersOf, productDef, productLines, PRODUCTS, SHARED_MODULES } from "@bms-carvolf/config/products";
 
 const owned = [...new Set(PRODUCTS.flatMap((p) => [...p.modules]))];
 
@@ -52,6 +52,13 @@ describe("lookups", () => {
     expect(ownersOf("estimates")).toEqual(["garage", "body_shop"]);
     expect(ownersOf("inventory")).toEqual(["inventory"]);
     expect(ownersOf("customers")).toEqual([]);
+  });
+
+  it("allows a module when it is shared or any of its lines is on", () => {
+    expect(moduleInLines("customers", [])).toBe(true);
+    expect(moduleInLines("estimates", ["body_shop"])).toBe(true);
+    expect(moduleInLines("estimates", ["inventory"])).toBe(false);
+    expect(moduleInLines("inventory", ["garage"])).toBe(false);
   });
 
   it("recognises only registered keys", () => {

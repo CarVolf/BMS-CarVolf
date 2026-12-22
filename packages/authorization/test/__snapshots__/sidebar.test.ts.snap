@@ -1,0 +1,855 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`sidebar by plan and role > business, Bodyshop Technician > workflow steps off 1`] = `
+{
+  "menu": [
+    "Operations / Vehicles /vehicles",
+    "Service Operations / Job Cards /job-sheets",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+  ],
+  "opensOn": "/job-sheets",
+}
+`;
+
+exports[`sidebar by plan and role > business, Bodyshop Technician > workflow steps on 1`] = `
+{
+  "menu": [
+    "Operations / Vehicles /vehicles",
+    "Service Operations / Job Cards /inspections",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+  ],
+  "opensOn": "/job-sheets",
+}
+`;
+
+exports[`sidebar by plan and role > business, CCO > workflow steps off 1`] = `
+{
+  "menu": [
+    "Operations / Dashboard /overview",
+    "Operations / Vehicles & Customers /vehicles",
+    "Service Operations / Job Cards /job-sheets",
+    "Service Operations / Estimates /estimates",
+    "Service Operations / RWR /rwr",
+    "Finance / Payments & Invoices /invoices",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+    "Inventory & Records / Reports /reports",
+  ],
+  "opensOn": "/overview",
+}
+`;
+
+exports[`sidebar by plan and role > business, CCO > workflow steps on 1`] = `
+{
+  "menu": [
+    "Operations / Dashboard /overview",
+    "Operations / Vehicles & Customers /vehicles",
+    "Service Operations / Job Cards /check-in",
+    "Service Operations / Estimates /estimates",
+    "Service Operations / RWR /rwr",
+    "Finance / Payments & Invoices /invoices",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+    "Inventory & Records / Reports /reports",
+  ],
+  "opensOn": "/overview",
+}
+`;
+
+exports[`sidebar by plan and role > business, Garage Admin > workflow steps off 1`] = `
+{
+  "menu": [
+    "Operations / Dashboard /overview",
+    "Operations / Vehicles & Customers /vehicles",
+    "Service Operations / Job Cards /job-sheets",
+    "Service Operations / Estimates /estimates",
+    "Service Operations / RWR /rwr",
+    "Finance / Payments & Invoices /invoices",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+    "Inventory & Records / Reports /reports",
+    "Garage / Staff Management /staff",
+    "Garage / Branches /branches",
+    "Garage / Settings /settings",
+  ],
+  "opensOn": "/overview",
+}
+`;
+
+exports[`sidebar by plan and role > business, Garage Admin > workflow steps on 1`] = `
+{
+  "menu": [
+    "Operations / Dashboard /overview",
+    "Operations / Vehicles & Customers /vehicles",
+    "Service Operations / Job Cards /check-in",
+    "Service Operations / Estimates /estimates",
+    "Service Operations / RWR /rwr",
+    "Finance / Payments & Invoices /invoices",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+    "Inventory & Records / Reports /reports",
+    "Garage / Staff Management /staff",
+    "Garage / Branches /branches",
+    "Garage / Settings /settings",
+  ],
+  "opensOn": "/overview",
+}
+`;
+
+exports[`sidebar by plan and role > business, General Manager > workflow steps off 1`] = `
+{
+  "menu": [
+    "Operations / Dashboard /overview",
+    "Operations / Vehicles & Customers /vehicles",
+    "Service Operations / Job Cards /job-sheets",
+    "Service Operations / Estimates /estimates",
+    "Service Operations / RWR /rwr",
+    "Finance / Payments & Invoices /invoices",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+    "Inventory & Records / Reports /reports",
+    "Garage / Staff Management /staff",
+    "Garage / Branches /branches",
+    "Garage / Settings /settings",
+  ],
+  "opensOn": "/overview",
+}
+`;
+
+exports[`sidebar by plan and role > business, General Manager > workflow steps on 1`] = `
+{
+  "menu": [
+    "Operations / Dashboard /overview",
+    "Operations / Vehicles & Customers /vehicles",
+    "Service Operations / Job Cards /check-in",
+    "Service Operations / Estimates /estimates",
+    "Service Operations / RWR /rwr",
+    "Finance / Payments & Invoices /invoices",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+    "Inventory & Records / Reports /reports",
+    "Garage / Staff Management /staff",
+    "Garage / Branches /branches",
+    "Garage / Settings /settings",
+  ],
+  "opensOn": "/overview",
+}
+`;
+
+exports[`sidebar by plan and role > business, Inventory Manager > workflow steps off 1`] = `
+{
+  "menu": [
+    "Service Operations / Job Cards /job-sheets",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+    "Inventory & Records / Reports /reports",
+  ],
+  "opensOn": "/job-sheets",
+}
+`;
+
+exports[`sidebar by plan and role > business, Inventory Manager > workflow steps on 1`] = `
+{
+  "menu": [
+    "Service Operations / Job Cards /job-sheets",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+    "Inventory & Records / Reports /reports",
+  ],
+  "opensOn": "/job-sheets",
+}
+`;
+
+exports[`sidebar by plan and role > business, Technician > workflow steps off 1`] = `
+{
+  "menu": [
+    "Operations / Vehicles /vehicles",
+    "Service Operations / Job Cards /job-sheets",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+  ],
+  "opensOn": "/job-sheets",
+}
+`;
+
+exports[`sidebar by plan and role > business, Technician > workflow steps on 1`] = `
+{
+  "menu": [
+    "Operations / Vehicles /vehicles",
+    "Service Operations / Job Cards /inspections",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+  ],
+  "opensOn": "/job-sheets",
+}
+`;
+
+exports[`sidebar by plan and role > enterprise, Bodyshop Technician > workflow steps off 1`] = `
+{
+  "menu": [
+    "Operations / Vehicles /vehicles",
+    "Service Operations / Job Cards /job-sheets",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+    "Garage / Attendance /attendance/me",
+  ],
+  "opensOn": "/job-sheets",
+}
+`;
+
+exports[`sidebar by plan and role > enterprise, Bodyshop Technician > workflow steps on 1`] = `
+{
+  "menu": [
+    "Operations / Vehicles /vehicles",
+    "Service Operations / Job Cards /inspections",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+    "Garage / Attendance /attendance/me",
+  ],
+  "opensOn": "/job-sheets",
+}
+`;
+
+exports[`sidebar by plan and role > enterprise, CCO > workflow steps off 1`] = `
+{
+  "menu": [
+    "Operations / Dashboard /overview",
+    "Operations / Vehicles & Customers /vehicles",
+    "Service Operations / Job Cards /job-sheets",
+    "Service Operations / Estimates /estimates",
+    "Service Operations / RWR /rwr",
+    "Finance / Payments & Invoices /invoices",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+    "Inventory & Records / Reports /reports",
+    "Garage / Attendance /attendance/me",
+  ],
+  "opensOn": "/overview",
+}
+`;
+
+exports[`sidebar by plan and role > enterprise, CCO > workflow steps on 1`] = `
+{
+  "menu": [
+    "Operations / Dashboard /overview",
+    "Operations / Vehicles & Customers /vehicles",
+    "Service Operations / Job Cards /check-in",
+    "Service Operations / Estimates /estimates",
+    "Service Operations / RWR /rwr",
+    "Finance / Payments & Invoices /invoices",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+    "Inventory & Records / Reports /reports",
+    "Garage / Attendance /attendance/me",
+  ],
+  "opensOn": "/overview",
+}
+`;
+
+exports[`sidebar by plan and role > enterprise, Garage Admin > workflow steps off 1`] = `
+{
+  "menu": [
+    "Operations / Dashboard /overview",
+    "Operations / Vehicles & Customers /vehicles",
+    "Service Operations / Job Cards /job-sheets",
+    "Service Operations / Estimates /estimates",
+    "Service Operations / RWR /rwr",
+    "Finance / Payments & Invoices /invoices",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+    "Inventory & Records / Reports /reports",
+    "Garage / Staff Management /staff",
+    "Garage / Attendance /attendance",
+    "Garage / Branches /branches",
+    "Garage / Settings /settings",
+  ],
+  "opensOn": "/overview",
+}
+`;
+
+exports[`sidebar by plan and role > enterprise, Garage Admin > workflow steps on 1`] = `
+{
+  "menu": [
+    "Operations / Dashboard /overview",
+    "Operations / Vehicles & Customers /vehicles",
+    "Service Operations / Job Cards /check-in",
+    "Service Operations / Estimates /estimates",
+    "Service Operations / RWR /rwr",
+    "Finance / Payments & Invoices /invoices",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+    "Inventory & Records / Reports /reports",
+    "Garage / Staff Management /staff",
+    "Garage / Attendance /attendance",
+    "Garage / Branches /branches",
+    "Garage / Settings /settings",
+  ],
+  "opensOn": "/overview",
+}
+`;
+
+exports[`sidebar by plan and role > enterprise, General Manager > workflow steps off 1`] = `
+{
+  "menu": [
+    "Operations / Dashboard /overview",
+    "Operations / Vehicles & Customers /vehicles",
+    "Service Operations / Job Cards /job-sheets",
+    "Service Operations / Estimates /estimates",
+    "Service Operations / RWR /rwr",
+    "Finance / Payments & Invoices /invoices",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+    "Inventory & Records / Reports /reports",
+    "Garage / Staff Management /staff",
+    "Garage / Attendance /attendance",
+    "Garage / Branches /branches",
+    "Garage / Settings /settings",
+  ],
+  "opensOn": "/overview",
+}
+`;
+
+exports[`sidebar by plan and role > enterprise, General Manager > workflow steps on 1`] = `
+{
+  "menu": [
+    "Operations / Dashboard /overview",
+    "Operations / Vehicles & Customers /vehicles",
+    "Service Operations / Job Cards /check-in",
+    "Service Operations / Estimates /estimates",
+    "Service Operations / RWR /rwr",
+    "Finance / Payments & Invoices /invoices",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+    "Inventory & Records / Reports /reports",
+    "Garage / Staff Management /staff",
+    "Garage / Attendance /attendance",
+    "Garage / Branches /branches",
+    "Garage / Settings /settings",
+  ],
+  "opensOn": "/overview",
+}
+`;
+
+exports[`sidebar by plan and role > enterprise, Inventory Manager > workflow steps off 1`] = `
+{
+  "menu": [
+    "Service Operations / Job Cards /job-sheets",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+    "Inventory & Records / Reports /reports",
+    "Garage / Attendance /attendance/me",
+  ],
+  "opensOn": "/job-sheets",
+}
+`;
+
+exports[`sidebar by plan and role > enterprise, Inventory Manager > workflow steps on 1`] = `
+{
+  "menu": [
+    "Service Operations / Job Cards /job-sheets",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+    "Inventory & Records / Reports /reports",
+    "Garage / Attendance /attendance/me",
+  ],
+  "opensOn": "/job-sheets",
+}
+`;
+
+exports[`sidebar by plan and role > enterprise, Technician > workflow steps off 1`] = `
+{
+  "menu": [
+    "Operations / Vehicles /vehicles",
+    "Service Operations / Job Cards /job-sheets",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+    "Garage / Attendance /attendance/me",
+  ],
+  "opensOn": "/job-sheets",
+}
+`;
+
+exports[`sidebar by plan and role > enterprise, Technician > workflow steps on 1`] = `
+{
+  "menu": [
+    "Operations / Vehicles /vehicles",
+    "Service Operations / Job Cards /inspections",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+    "Garage / Attendance /attendance/me",
+  ],
+  "opensOn": "/job-sheets",
+}
+`;
+
+exports[`sidebar by plan and role > free, Bodyshop Technician > workflow steps off 1`] = `
+{
+  "menu": [
+    "Operations / Vehicles /vehicles",
+    "Service Operations / Job Cards /job-sheets",
+  ],
+  "opensOn": "/job-sheets",
+}
+`;
+
+exports[`sidebar by plan and role > free, Bodyshop Technician > workflow steps on 1`] = `
+{
+  "menu": [
+    "Operations / Vehicles /vehicles",
+    "Service Operations / Job Cards /inspections",
+  ],
+  "opensOn": "/job-sheets",
+}
+`;
+
+exports[`sidebar by plan and role > free, CCO > workflow steps off 1`] = `
+{
+  "menu": [
+    "Operations / Dashboard /overview",
+    "Operations / Vehicles & Customers /vehicles",
+    "Service Operations / Job Cards /job-sheets",
+    "Service Operations / Estimates /estimates",
+    "Service Operations / RWR /rwr",
+    "Finance / Payments & Invoices /invoices",
+  ],
+  "opensOn": "/overview",
+}
+`;
+
+exports[`sidebar by plan and role > free, CCO > workflow steps on 1`] = `
+{
+  "menu": [
+    "Operations / Dashboard /overview",
+    "Operations / Vehicles & Customers /vehicles",
+    "Service Operations / Job Cards /check-in",
+    "Service Operations / Estimates /estimates",
+    "Service Operations / RWR /rwr",
+    "Finance / Payments & Invoices /invoices",
+  ],
+  "opensOn": "/overview",
+}
+`;
+
+exports[`sidebar by plan and role > free, Garage Admin > workflow steps off 1`] = `
+{
+  "menu": [
+    "Operations / Dashboard /overview",
+    "Operations / Vehicles & Customers /vehicles",
+    "Service Operations / Job Cards /job-sheets",
+    "Service Operations / Estimates /estimates",
+    "Service Operations / RWR /rwr",
+    "Finance / Payments & Invoices /invoices",
+    "Garage / Staff Management /staff",
+    "Garage / Branches /branches",
+    "Garage / Settings /settings",
+  ],
+  "opensOn": "/overview",
+}
+`;
+
+exports[`sidebar by plan and role > free, Garage Admin > workflow steps on 1`] = `
+{
+  "menu": [
+    "Operations / Dashboard /overview",
+    "Operations / Vehicles & Customers /vehicles",
+    "Service Operations / Job Cards /check-in",
+    "Service Operations / Estimates /estimates",
+    "Service Operations / RWR /rwr",
+    "Finance / Payments & Invoices /invoices",
+    "Garage / Staff Management /staff",
+    "Garage / Branches /branches",
+    "Garage / Settings /settings",
+  ],
+  "opensOn": "/overview",
+}
+`;
+
+exports[`sidebar by plan and role > free, General Manager > workflow steps off 1`] = `
+{
+  "menu": [
+    "Operations / Dashboard /overview",
+    "Operations / Vehicles & Customers /vehicles",
+    "Service Operations / Job Cards /job-sheets",
+    "Service Operations / Estimates /estimates",
+    "Service Operations / RWR /rwr",
+    "Finance / Payments & Invoices /invoices",
+    "Garage / Staff Management /staff",
+    "Garage / Branches /branches",
+    "Garage / Settings /settings",
+  ],
+  "opensOn": "/overview",
+}
+`;
+
+exports[`sidebar by plan and role > free, General Manager > workflow steps on 1`] = `
+{
+  "menu": [
+    "Operations / Dashboard /overview",
+    "Operations / Vehicles & Customers /vehicles",
+    "Service Operations / Job Cards /check-in",
+    "Service Operations / Estimates /estimates",
+    "Service Operations / RWR /rwr",
+    "Finance / Payments & Invoices /invoices",
+    "Garage / Staff Management /staff",
+    "Garage / Branches /branches",
+    "Garage / Settings /settings",
+  ],
+  "opensOn": "/overview",
+}
+`;
+
+exports[`sidebar by plan and role > free, Inventory Manager > workflow steps off 1`] = `
+{
+  "menu": [
+    "Service Operations / Job Cards /job-sheets",
+  ],
+  "opensOn": "/job-sheets",
+}
+`;
+
+exports[`sidebar by plan and role > free, Inventory Manager > workflow steps on 1`] = `
+{
+  "menu": [
+    "Service Operations / Job Cards /job-sheets",
+  ],
+  "opensOn": "/job-sheets",
+}
+`;
+
+exports[`sidebar by plan and role > free, Technician > workflow steps off 1`] = `
+{
+  "menu": [
+    "Operations / Vehicles /vehicles",
+    "Service Operations / Job Cards /job-sheets",
+  ],
+  "opensOn": "/job-sheets",
+}
+`;
+
+exports[`sidebar by plan and role > free, Technician > workflow steps on 1`] = `
+{
+  "menu": [
+    "Operations / Vehicles /vehicles",
+    "Service Operations / Job Cards /inspections",
+  ],
+  "opensOn": "/job-sheets",
+}
+`;
+
+exports[`sidebar by plan and role > keeps every module a plan gives > business 1`] = `
+[
+  "ai",
+  "appointments",
+  "audit",
+  "branches",
+  "campaigns",
+  "check_in",
+  "completed",
+  "customers",
+  "dashboard",
+  "delivery",
+  "documents",
+  "estimates",
+  "feedback",
+  "garage_profile",
+  "inspections",
+  "inventory",
+  "invoices",
+  "job_sheets",
+  "leads",
+  "membership",
+  "notifications",
+  "payments",
+  "pick_drop",
+  "qc",
+  "reports",
+  "rwr",
+  "settings",
+  "staff",
+  "subscription",
+  "vehicles",
+  "workshop",
+]
+`;
+
+exports[`sidebar by plan and role > keeps every module a plan gives > enterprise 1`] = `
+[
+  "ai",
+  "appointments",
+  "attendance",
+  "audit",
+  "branches",
+  "campaigns",
+  "check_in",
+  "completed",
+  "customers",
+  "dashboard",
+  "delivery",
+  "documents",
+  "estimates",
+  "feedback",
+  "garage_profile",
+  "inspections",
+  "inventory",
+  "invoices",
+  "job_sheets",
+  "leads",
+  "membership",
+  "notifications",
+  "payments",
+  "pick_drop",
+  "qc",
+  "reports",
+  "rwr",
+  "settings",
+  "staff",
+  "subscription",
+  "vehicles",
+  "workshop",
+]
+`;
+
+exports[`sidebar by plan and role > keeps every module a plan gives > free 1`] = `
+[
+  "branches",
+  "check_in",
+  "completed",
+  "customers",
+  "dashboard",
+  "delivery",
+  "estimates",
+  "garage_profile",
+  "inspections",
+  "invoices",
+  "job_sheets",
+  "payments",
+  "rwr",
+  "settings",
+  "staff",
+  "subscription",
+  "vehicles",
+]
+`;
+
+exports[`sidebar by plan and role > keeps every module a plan gives > professional 1`] = `
+[
+  "ai",
+  "appointments",
+  "branches",
+  "campaigns",
+  "check_in",
+  "completed",
+  "customers",
+  "dashboard",
+  "delivery",
+  "documents",
+  "estimates",
+  "feedback",
+  "garage_profile",
+  "inspections",
+  "inventory",
+  "invoices",
+  "job_sheets",
+  "leads",
+  "membership",
+  "notifications",
+  "payments",
+  "pick_drop",
+  "qc",
+  "reports",
+  "rwr",
+  "settings",
+  "staff",
+  "subscription",
+  "vehicles",
+  "workshop",
+]
+`;
+
+exports[`sidebar by plan and role > professional, Bodyshop Technician > workflow steps off 1`] = `
+{
+  "menu": [
+    "Operations / Vehicles /vehicles",
+    "Service Operations / Job Cards /job-sheets",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+  ],
+  "opensOn": "/job-sheets",
+}
+`;
+
+exports[`sidebar by plan and role > professional, Bodyshop Technician > workflow steps on 1`] = `
+{
+  "menu": [
+    "Operations / Vehicles /vehicles",
+    "Service Operations / Job Cards /inspections",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+  ],
+  "opensOn": "/job-sheets",
+}
+`;
+
+exports[`sidebar by plan and role > professional, CCO > workflow steps off 1`] = `
+{
+  "menu": [
+    "Operations / Dashboard /overview",
+    "Operations / Vehicles & Customers /vehicles",
+    "Service Operations / Job Cards /job-sheets",
+    "Service Operations / Estimates /estimates",
+    "Service Operations / RWR /rwr",
+    "Finance / Payments & Invoices /invoices",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+    "Inventory & Records / Reports /reports",
+  ],
+  "opensOn": "/overview",
+}
+`;
+
+exports[`sidebar by plan and role > professional, CCO > workflow steps on 1`] = `
+{
+  "menu": [
+    "Operations / Dashboard /overview",
+    "Operations / Vehicles & Customers /vehicles",
+    "Service Operations / Job Cards /check-in",
+    "Service Operations / Estimates /estimates",
+    "Service Operations / RWR /rwr",
+    "Finance / Payments & Invoices /invoices",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+    "Inventory & Records / Reports /reports",
+  ],
+  "opensOn": "/overview",
+}
+`;
+
+exports[`sidebar by plan and role > professional, Garage Admin > workflow steps off 1`] = `
+{
+  "menu": [
+    "Operations / Dashboard /overview",
+    "Operations / Vehicles & Customers /vehicles",
+    "Service Operations / Job Cards /job-sheets",
+    "Service Operations / Estimates /estimates",
+    "Service Operations / RWR /rwr",
+    "Finance / Payments & Invoices /invoices",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+    "Inventory & Records / Reports /reports",
+    "Garage / Staff Management /staff",
+    "Garage / Branches /branches",
+    "Garage / Settings /settings",
+  ],
+  "opensOn": "/overview",
+}
+`;
+
+exports[`sidebar by plan and role > professional, Garage Admin > workflow steps on 1`] = `
+{
+  "menu": [
+    "Operations / Dashboard /overview",
+    "Operations / Vehicles & Customers /vehicles",
+    "Service Operations / Job Cards /check-in",
+    "Service Operations / Estimates /estimates",
+    "Service Operations / RWR /rwr",
+    "Finance / Payments & Invoices /invoices",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+    "Inventory & Records / Reports /reports",
+    "Garage / Staff Management /staff",
+    "Garage / Branches /branches",
+    "Garage / Settings /settings",
+  ],
+  "opensOn": "/overview",
+}
+`;
+
+exports[`sidebar by plan and role > professional, General Manager > workflow steps off 1`] = `
+{
+  "menu": [
+    "Operations / Dashboard /overview",
+    "Operations / Vehicles & Customers /vehicles",
+    "Service Operations / Job Cards /job-sheets",
+    "Service Operations / Estimates /estimates",
+    "Service Operations / RWR /rwr",
+    "Finance / Payments & Invoices /invoices",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+    "Inventory & Records / Reports /reports",
+    "Garage / Staff Management /staff",
+    "Garage / Branches /branches",
+    "Garage / Settings /settings",
+  ],
+  "opensOn": "/overview",
+}
+`;
+
+exports[`sidebar by plan and role > professional, General Manager > workflow steps on 1`] = `
+{
+  "menu": [
+    "Operations / Dashboard /overview",
+    "Operations / Vehicles & Customers /vehicles",
+    "Service Operations / Job Cards /check-in",
+    "Service Operations / Estimates /estimates",
+    "Service Operations / RWR /rwr",
+    "Finance / Payments & Invoices /invoices",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+    "Inventory & Records / Reports /reports",
+    "Garage / Staff Management /staff",
+    "Garage / Branches /branches",
+    "Garage / Settings /settings",
+  ],
+  "opensOn": "/overview",
+}
+`;
+
+exports[`sidebar by plan and role > professional, Inventory Manager > workflow steps off 1`] = `
+{
+  "menu": [
+    "Service Operations / Job Cards /job-sheets",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+    "Inventory & Records / Reports /reports",
+  ],
+  "opensOn": "/job-sheets",
+}
+`;
+
+exports[`sidebar by plan and role > professional, Inventory Manager > workflow steps on 1`] = `
+{
+  "menu": [
+    "Service Operations / Job Cards /job-sheets",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+    "Inventory & Records / Reports /reports",
+  ],
+  "opensOn": "/job-sheets",
+}
+`;
+
+exports[`sidebar by plan and role > professional, Technician > workflow steps off 1`] = `
+{
+  "menu": [
+    "Operations / Vehicles /vehicles",
+    "Service Operations / Job Cards /job-sheets",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+  ],
+  "opensOn": "/job-sheets",
+}
+`;
+
+exports[`sidebar by plan and role > professional, Technician > workflow steps on 1`] = `
+{
+  "menu": [
+    "Operations / Vehicles /vehicles",
+    "Service Operations / Job Cards /inspections",
+    "Finance / Purchase Orders /inventory/purchase-orders",
+    "Inventory & Records / Inventory /inventory/parts",
+  ],
+  "opensOn": "/job-sheets",
+}
+`;

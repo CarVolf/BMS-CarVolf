@@ -27,8 +27,11 @@ There is no "Service" role, and none is proposed.
 ## 2. Garage roles
 
 Effective access = **role rights ∩ modules the garage has** (plan modules, then per-garage
-overrides, plus always-on modules; workflow steps Check-In / Inspections / QC only when the
-garage switched them on). Anything not granted is denied (`can()` returns false; unknown
+overrides, limited to the garage's product lines, plus always-on modules; workflow steps
+Check-In / Inspections / QC only when the garage switched them on). Product lines
+(`packages/config/src/products.ts`, stored in `garage_product`) come after overrides, so Garage
+Features can't reopen a line that is off, and a line never adds a module the plan lacks. A
+garage with no stored lines has Garage and Inventory Management. Anything not granted is denied (`can()` returns false; unknown
 modules or rights in stored role JSON are dropped by `sanitizePermissions`).
 
 Rights: **V** view · **C** create · **E** edit · **D** delete · **X** export · **S** settings · **—** none.

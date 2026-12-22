@@ -40,7 +40,7 @@ One repository holds two independently deployed Next.js apps and the packages th
 
 Effective access for a request is **the person's role rights ∩ the modules their garage has**.
 
-- **Garage modules** are the plan's modules, then CarVolf's per-garage overrides, plus the always-on ones (Overview, Garage Profile, Settings, Subscription).
+- **Garage modules** are the plan's modules, then CarVolf's per-garage overrides, limited to its product lines, plus the always-on ones (Overview, Garage Profile, Settings, Subscription).
 - **Role rights** (view, create, edit, delete, export, settings per module) come from the garage's roles. Eight templates are copied into each garage and can be edited.
 - **Branches**: Garage Admins see every branch; other staff see the ones they're assigned to.
 - **Platform admins** (Super Admin, Admin) use the console. Admins are limited to their areas.
