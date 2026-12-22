@@ -376,6 +376,9 @@ end to end; an Admin gets no menu entry and is sent back).
 | Pay for a plan request | **Plan Details S**, own garage only; the amount is the plan's price on the server | `payments/garage-actions.ts → payForPlanRequest` |
 | Payment page | No sign-in: a random 24-byte token, limits per IP and per link. Never shows the payer's name or phone. A submitted reference is a claim and unlocks nothing | `payments/public-actions.ts`, `app/pay/[token]/page.tsx` |
 
+Approving a plan request that has a confirmed payment for the same plan and cycle starts a full paid
+period, even during a trial (`subscriptions.ts → changePlan`, `paid`). Unpaid approvals keep the trial.
+
 Customers' payments for a garage's own repair invoices are not collected here: CarVolf taking money on
 a garage's behalf may fall under RBI's payment aggregator rules (`api-platform-database.md` §4.8).
 

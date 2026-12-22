@@ -37,7 +37,7 @@ export const platformPayment = pgTable(
     method: text(),
     /** UPI reference or bank UTR: capitals and digits only. */
     reference: text(),
-    /** The receiving account shown when the reference was entered (account number masked). */
+    /** The receiving account when the reference was entered (account number masked); null if it no longer took this method. */
     paidTo: jsonb().$type<Record<string, unknown>>(),
     submittedAt: tstz(),
     reviewedAt: tstz(),

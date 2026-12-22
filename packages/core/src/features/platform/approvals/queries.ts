@@ -161,6 +161,7 @@ export async function listApprovals(status: ChangeStatus, page: number, size: nu
         ? paid.map((p) => `${formatINR(p.amount / 100)} for ${p.planName} (${(CYCLE_LABELS[p.cycle] ?? p.cycle).toLowerCase()}) ${p.status === "confirmed" ? "confirmed" : "sent, not confirmed yet"}. Reference ${p.reference}.`).join(" ")
         : "No payment received for this request.";
       if (status === "pending" && paid.some((p) => p.planId !== wanted?.planId || p.cycle !== wanted?.cycle)) warnings.push("The garage paid for a different plan or billing cycle than it is asking for now. Settle the difference before approving.");
+      if (status === "pending" && paid.some((p) => p.status === "submitted")) warnings.push("The payment isn't confirmed yet. Confirm it in Payments first: approving now treats the plan as unpaid, so a garage on trial keeps only its trial days.");
     }
     return {
       id: req.id,

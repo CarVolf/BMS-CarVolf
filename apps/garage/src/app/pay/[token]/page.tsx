@@ -9,7 +9,7 @@ import { ReferenceForm } from "@/features/payments-to-carvolf/reference-form";
 import { Button } from "@bms-carvolf/ui/button";
 import { Skeleton } from "@bms-carvolf/ui/skeleton";
 import { getPayPage, type PayPage } from "@bms-carvolf/core/features/platform/payments/queries";
-import { acceptedMethods } from "@bms-carvolf/core/features/platform/payments/schemas";
+import { acceptedMethods, PAYMENT_METHODS } from "@bms-carvolf/core/features/platform/payments/schemas";
 import { limitByIp, RATE_LIMITS, tooManyMessage } from "@bms-carvolf/core/server/rate-limit";
 import { formatDate, formatINR } from "@bms-carvolf/utils/format";
 import { platformPaymentStatus } from "@bms-carvolf/core/config/status";
@@ -61,13 +61,15 @@ async function Payment({ params }: { params: Promise<{ token: string }> }) {
         </p>
         <StatusNote p={p} />
       </section>
-      {p.payTo ? (
+      {(p.status === "awaiting" || p.status === "rejected") && (
         <>
-          <PayTo payTo={p.payTo} />
-          <ReferenceForm token={token} methods={acceptedMethods(p.payTo)} />
+          {p.payTo ? (
+            <PayTo payTo={p.payTo} />
+          ) : (
+            <p className="text-sm text-muted-foreground">CarVolf isn&apos;t taking payments right now. Keep this link and try again later. If you have already paid, enter the reference number below.</p>
+          )}
+          <ReferenceForm token={token} methods={p.payTo ? acceptedMethods(p.payTo) : [...PAYMENT_METHODS]} />
         </>
-      ) : (
-        (p.status === "awaiting" || p.status === "rejected") && <p className="text-sm text-muted-foreground">CarVolf isn&apos;t taking payments right now. Keep this link and try again later.</p>
       )}
       {p.history && <HistoryVisits {...p.history} />}
     </>

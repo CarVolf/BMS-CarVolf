@@ -6,7 +6,7 @@ import type { Breadcrumb, Event } from "@sentry/nextjs";
  *
  * Removed: cookies, auth and IP headers, request bodies, query strings carrying credentials
  * (token, uid, otp) and everything after "?" on credential routes, the public QR token in
- * /v/<token>, and the user's email, name, phone and IP. Kept: the user id and the garage id tag.
+ * /v/<token> or /pay/<token>, and the user's email, name, phone and IP. Kept: the user id and the garage id tag.
  */
 
 const DROP_HEADERS = new Set([
@@ -43,7 +43,7 @@ export function scrubUrl(input: string): string {
   } catch {
     return input.split("?")[0]!;
   }
-  url.pathname = url.pathname.replace(/^\/v\/[^/]+/, "/v/[token]");
+  url.pathname = url.pathname.replace(/^\/(v|pay)\/[^/]+/, "/$1/[token]");
   if (CREDENTIAL_ROUTES.some((r) => r.test(url.pathname))) url.search = "";
   else for (const key of [...url.searchParams.keys()]) if (SENSITIVE_PARAMS.test(key)) url.searchParams.set(key, "[filtered]");
   url.hash = "";

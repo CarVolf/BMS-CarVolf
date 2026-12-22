@@ -204,6 +204,44 @@ describe.skipIf(!url)("payments to CarVolf (integration)", () => {
     expect(await open.submitPaymentReference(token, { method: "upi", reference: utr() })).toMatchObject({ ok: false });
   });
 
+  it("still takes the reference of someone who paid before the account was cleared", async () => {
+    const token = await buy();
+    await admin.saveReceivingAccount({ payeeName: "", upiId: "", bankName: "", accountNumber: "", ifsc: "" });
+    expect((await open.submitPaymentReference(token, { method: "upi", reference: utr() })).ok).toBe(true);
+    expect(await byToken(token)).toMatchObject({ status: "submitted", paidTo: null });
+  });
+
+  it("starts a full paid period on approval only when this plan's payment is confirmed, even on trial", async () => {
+    const { approveChangeRequestAction } = await import("@bms-carvolf/core/features/platform/approvals/actions");
+    const trialEnds = new Date(Date.now() + 5 * 864e5);
+    const [pro, business] = plans as [(typeof plans)[0], (typeof plans)[0]];
+    for (const c of [
+      { paidFor: { planId: business.id, cycle: "monthly" }, status: "confirmed", expected: "active" },
+      { paidFor: { planId: business.id, cycle: "monthly" }, status: "submitted", expected: "trialing" },
+      { paidFor: { planId: pro.id, cycle: "monthly" }, status: "confirmed", expected: "trialing" },
+      { paidFor: null, status: null, expected: "trialing" },
+    ] as const) {
+      await db.delete(schema.garageSubscription).where(eq(schema.garageSubscription.garageId, garageId));
+      await db.insert(schema.garageSubscription).values({ garageId, planId: pro.id, cycle: "yearly", status: "trialing", trialEndsAt: trialEnds, currentPeriodStart: new Date(), currentPeriodEnd: trialEnds });
+      const [req] = await db
+        .insert(schema.garageChangeRequest)
+        .values({ garageId, entityType: "subscription", entityId: garageId, field: "plan", currentValue: { planId: pro.id, cycle: "yearly" }, requestedValue: { planId: business.id, planName: business.name, cycle: "monthly" } })
+        .returning();
+      if (c.paidFor) {
+        const code = `T${utr()}`;
+        await db.insert(schema.platformPayment).values({ code, token: `${code}-token`, purpose: "plan", payerType: "garage", garageId, payerName: "Garage", description: "Plan", amount: 100, status: c.status, method: "upi", reference: utr(), details: { requestId: req!.id, planName: "", ...c.paidFor } });
+      }
+      const card = (await approvals.listApprovals("pending", 1, 50)).rows.find((r) => r.id === req!.id)!;
+      expect(card.warnings.some((w) => w.includes("isn't confirmed yet"))).toBe(c.status === "submitted");
+      expect(await approveChangeRequestAction(req!.id, { note: "", acknowledgeStale: false })).toMatchObject({ ok: true });
+      const [live] = await db.select().from(schema.garageSubscription).where(and(eq(schema.garageSubscription.garageId, garageId), inArray(schema.garageSubscription.status, ["trialing", "active"])));
+      expect(live).toMatchObject({ planId: business.id, status: c.expected });
+      const days = (live!.currentPeriodEnd.getTime() - Date.now()) / 864e5;
+      if (c.expected === "active") expect(days).toBeGreaterThan(27);
+      else expect(days).toBeLessThan(6);
+    }
+  });
+
   it("charges a plan request at the server's price and warns when the request changes after payment", async () => {
     const [pro, business, enterprise] = plans as [(typeof plans)[0], (typeof plans)[0], (typeof plans)[0]];
     const ask = (p: { id: string; name: string }, cycle: "monthly" | "yearly") => ({ planId: p.id, planName: p.name, cycle });

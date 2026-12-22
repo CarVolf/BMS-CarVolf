@@ -1,7 +1,7 @@
 import "server-only";
 // tenant-scope-file: payments to CarVolf, keyed by the payment's own id or random token; garage reads filter by garageId in queries.ts
 import { randomBytes, randomInt } from "node:crypto";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { platformPayment } from "@bms-carvolf/database/schema";
 import type { DbOrTx, Tx } from "../../../server/db/types";
 import type { PlatformContext } from "../../../server/auth/session";
@@ -54,12 +54,13 @@ export async function submitReference(tx: Tx, token: string, input: { method: Pl
   const [row] = await tx.select({ id: platformPayment.id, status: platformPayment.status }).from(platformPayment).where(eq(platformPayment.token, token)).for("update");
   if (!row || row.status === "cancelled") throw new PaymentError("This payment link is no longer valid.");
   if (row.status === "submitted" || row.status === "confirmed") throw new PaymentError("A reference number was already sent for this payment. Refresh the page to see its status.");
+  // Taken even if CarVolf has since changed or cleared its account: the money may already be sent.
   const account = await receivingAccount(tx);
-  if (!acceptedMethods(account).includes(input.method)) throw new PaymentError(NOT_ACCEPTING);
+  const paidTo = acceptedMethods(account).includes(input.method) ? maskReceivingAccount(account) : null;
   if (await confirmedElsewhere(tx, row.id, input.reference)) throw new PaymentError(DUPLICATE, "reference");
   await tx
     .update(platformPayment)
-    .set({ status: "submitted", ...input, paidTo: maskReceivingAccount(account), submittedAt: new Date(), reviewedAt: null, reviewedBy: null, reviewNote: null })
+    .set({ status: "submitted", ...input, paidTo, submittedAt: new Date(), reviewedAt: null, reviewedBy: null, reviewNote: null })
     .where(eq(platformPayment.id, row.id));
 }
 
@@ -69,6 +70,15 @@ async function confirmedElsewhere(tx: DbOrTx, id: string, reference: string): Pr
     .from(platformPayment)
     .where(and(eq(platformPayment.reference, reference), eq(platformPayment.status, "confirmed"), ne(platformPayment.id, id)));
   return other;
+}
+
+/** Whether a confirmed payment covers this plan request, for the same plan and cycle. */
+export async function planRequestPaid(tx: DbOrTx, garageId: string, want: { requestId: string; planId: string; cycle: string }): Promise<boolean> {
+  const rows = await tx
+    .select({ details: platformPayment.details })
+    .from(platformPayment)
+    .where(and(eq(platformPayment.garageId, garageId), eq(platformPayment.purpose, "plan"), eq(platformPayment.status, "confirmed"), sql`${platformPayment.details}->>'requestId' = ${want.requestId}`));
+  return rows.some((r) => r.details.planId === want.planId && r.details.cycle === want.cycle);
 }
 
 async function lockPayment(tx: Tx, id: string) {
