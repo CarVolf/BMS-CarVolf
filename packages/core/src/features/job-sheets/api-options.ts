@@ -22,13 +22,13 @@ import { GST_RATES } from "./schemas";
  */
 
 /** Where the vehicle sits in the Vehicle Master, for fitment; unplaced for a vehicle not in this garage. */
-export async function vehicleCar(garageId: string, vehicleId: string): Promise<CarFit> {
+export async function vehicleCar(garageId: string, vehicleId: string): Promise<CarFit | null> {
   return vehicleFit(garageId, vehicleId);
 }
 
 /**
  * `showAll` (?all=1): every part, for a part the data doesn't link to this car yet. Otherwise the
- * parts that fit the car and universal parts; every part when the car can't be placed.
+ * parts that fit the car and universal parts; universal parts only when the car can't be placed.
  */
 export async function lineOptions(ctx: GarageContext, branchId: string, car: CarFit | null, showAll = false) {
   const catalogue = await lineCatalogue(ctx.garage.id, branchId);

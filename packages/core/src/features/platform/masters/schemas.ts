@@ -79,8 +79,6 @@ export const variantSchema = z.object({
 });
 export type VariantInput = z.input<typeof variantSchema>;
 
-// ---------- Vehicle options (fuel types, transmissions, segments) ----------
-
 /** Master lists a Super Admin can clear with "Delete All" (delete-all.ts). */
 export const DELETE_ALL_KINDS = [
   "services",
@@ -88,9 +86,6 @@ export const DELETE_ALL_KINDS = [
   "makes",
   "models",
   "variants",
-  "fuel",
-  "transmission",
-  "segment",
   "states",
   "cities",
   "partCategories",
@@ -102,22 +97,11 @@ export type DeleteAllKind = (typeof DELETE_ALL_KINDS)[number];
 /** What the Super Admin types to confirm a "Delete All". */
 export const DELETE_ALL_PHRASE = "DELETE ALL";
 
-export const VEHICLE_OPTION_KINDS = ["fuel", "transmission", "segment"] as const;
-export type VehicleOptionKind = (typeof VEHICLE_OPTION_KINDS)[number];
-
-export const vehicleOptionSchema = z.object({
-  name: name("name", 40),
-  status: z.enum(["active", "inactive"], { message: "Choose a status." }),
-});
-export type VehicleOptionInput = z.input<typeof vehicleOptionSchema>;
-
-/** "Plug-in Hybrid" → "plug_in_hybrid": the code stored on records, fixed once created. */
-export const optionCodeFrom = (name: string) =>
-  name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .slice(0, 40);
+/**
+ * The fixed lists behind the Segment, Fuel and Transmission fields. They have no screen of their
+ * own (since 22 Dec 2026): a migration adds or changes an entry.
+ */
+export type VehicleOptionKind = "fuel" | "transmission" | "segment";
 
 // ---------- Services ----------
 

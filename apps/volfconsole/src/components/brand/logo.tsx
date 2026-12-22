@@ -21,8 +21,8 @@ export function Logo({
     <Image
       src={SOURCES[variant]}
       alt="CarVolf Garage"
-      width={360}
-      height={200}
+      width={960}
+      height={203}
       loading={eager ? "eager" : undefined}
       unoptimized
       className={cn("h-auto w-36", className)}

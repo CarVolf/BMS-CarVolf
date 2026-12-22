@@ -170,7 +170,7 @@ export type InspectionPartOption = {
  * Active catalogue parts with available stock at one branch and the cars each fits, for the Replace
  * part picker, and where the job's car sits in the Vehicle Master, for its parts filter.
  */
-export async function partOptions(garageId: string, branchId: string, vehicleId: string): Promise<{ parts: InspectionPartOption[]; car: CarFit }> {
+export async function partOptions(garageId: string, branchId: string, vehicleId: string): Promise<{ parts: InspectionPartOption[]; car: CarFit | null }> {
   const [rows, fits, car, settings] = await Promise.all([
     db
     .select({

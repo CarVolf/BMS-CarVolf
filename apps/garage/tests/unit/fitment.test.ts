@@ -41,11 +41,16 @@ describe("part fitment", () => {
     expect(partFits(untagged, marutiOnly)).toBe(false);
   });
 
-  it("every part fits a car the master can't place, or no car", () => {
-    for (const p of all) {
-      expect(partFits(p, unplaced)).toBe(true);
-      expect(partFits(p, null)).toBe(true);
-    }
+  it("every part fits when there is no car", () => {
+    for (const p of all) expect(partFits(p, null)).toBe(true);
+  });
+
+  it("only universal parts fit a car the master can't place", () => {
+    expect(all.filter((p) => partFits(p, unplaced)).map((p) => p.id)).toEqual(["oil"]);
+    expect(pickerParts(all, unplaced).map((p) => p.id)).toEqual(["oil"]);
+    expect(pickerParts(all, unplaced, { showAll: true })).toHaveLength(4);
+    // A service still brings its own parts.
+    expect(partMisfits(filter, unplaced)).toBe(false);
   });
 });
 

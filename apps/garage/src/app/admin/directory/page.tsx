@@ -20,9 +20,9 @@ import { parseListParams } from "@bms-carvolf/core/lib/list-params";
 import { NEW_TAB } from "@bms-carvolf/core/lib/new-tab";
 import { formatDate, formatDateTime } from "@bms-carvolf/utils/format";
 
-export const metadata: Metadata = { title: "Directory" };
+export const metadata: Metadata = { title: "Vehicles & Customers" };
 
-const TITLE = "Directory";
+const TITLE = "Vehicles & Customers";
 const DESCRIPTION = "Vehicles and customers added by every garage. Each view is logged.";
 
 export default async function DirectoryPage({ searchParams }: PageProps<"/admin/directory">) {
@@ -38,9 +38,9 @@ export default async function DirectoryPage({ searchParams }: PageProps<"/admin/
           <div className="mb-4 flex items-start gap-3">
             <BookUser aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
             <div>
-              <h2 className="text-base font-semibold">Give a reason to open the directory</h2>
+              <h2 className="text-base font-semibold">Give a reason to see vehicles and customers</h2>
               <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-                The directory shows customer names, phone numbers and vehicles from every garage, without the garage&apos;s support code. Every list and profile you open is logged, and the garage&apos;s activity log shows each customer you view.
+                This shows customer names, phone numbers and vehicles from every garage, without the garage&apos;s support code. Every list and profile you open is logged, and the garage&apos;s activity log shows each customer you view.
               </p>
             </div>
           </div>
@@ -61,7 +61,7 @@ export default async function DirectoryPage({ searchParams }: PageProps<"/admin/
     <>
       <PageHeader title={TITLE} description={`${DESCRIPTION} Open until ${formatDateTime(grant.expiresAt)}.`} />
       <PageTabs
-        label="Directory"
+        label="Vehicles & Customers"
         tabs={[
           { href: "/admin/directory", label: "Customers" },
           { href: "/admin/directory?tab=vehicles", label: "Vehicles" },

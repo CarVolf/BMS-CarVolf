@@ -6,6 +6,7 @@ import { PLATFORM_AREAS, type PlatformArea } from "@bms-carvolf/config/modules";
 import { requirePlatform } from "@bms-carvolf/core/server/auth/session";
 import { directoryEnabled } from "@bms-carvolf/core/env";
 import { MASTER_TABS, PART_INVENTORY_TABS } from "@/features/platform/masters/master-tabs";
+import { settingsTabsFor } from "@/features/platform/settings/settings-tabs";
 import { SuperAdminProvider } from "@/features/platform/console-role";
 
 const ICONS: Partial<Record<PlatformArea, React.ReactNode>> = {
@@ -42,14 +43,14 @@ async function ConsoleShell({ children }: { children: React.ReactNode }) {
       })),
     })),
   ];
-  // Master DB: one entry for the masters and branding, which open as tabs (MasterTabs).
+  // Master DB: one entry for the masters, which open as tabs (MasterTabs).
   // Inventory Master sits below it; its pages live under /admin/master/parts and
   // /admin/master/inventory, and the longer match wins over Master DB's "/admin/master".
   const masters = MASTER_TABS.filter((t) => ctx.platform.areas.includes(t.area));
   const partInventory = PART_INVENTORY_TABS.filter((t) => ctx.platform.areas.includes(t.area));
   const masterItems: NavGroup["items"] = [];
   if (masters.length) {
-    masterItems.push({ key: "master_db", label: "Master DB", href: masters[0]!.href, icon: <Database />, match: ["/admin/master", "/admin/branding"] });
+    masterItems.push({ key: "master_db", label: "Master DB", href: masters[0]!.href, icon: <Database />, match: ["/admin/master"] });
   }
   if (partInventory.length) {
     masterItems.push({
@@ -61,21 +62,17 @@ async function ConsoleShell({ children }: { children: React.ReactNode }) {
     });
   }
   if (masterItems.length) groups.splice(2, 0, { label: "Master Data", items: masterItems });
-  // Directory (every garage's vehicles and customers): Super Admins only, and only while switched on.
+  // Vehicles & Customers (every garage's, /admin/directory): Super Admins only, and only while switched on.
   if (ctx.platform.role === "super_admin" && directoryEnabled()) {
     const garagesGroup = groups.find((g) => g.label === "Garages");
-    garagesGroup?.items.push({ key: "directory", label: "Directory", href: "/admin/directory", icon: <BookUser /> });
+    garagesGroup?.items.push({ key: "directory", label: "Vehicles & Customers", href: "/admin/directory", icon: <BookUser /> });
   }
-  // Console Settings: Super Admins only.
-  if (ctx.platform.role === "super_admin") {
-    const platform = groups.find((g) => g.label === "Platform");
-    const items = [
-      { key: "owner_emails", label: "Emails", href: "/admin/emails", icon: <Mail /> },
-      { key: "console_settings", label: "Settings", href: "/admin/settings", icon: <Settings /> },
-    ];
-    if (platform) platform.items.push(...items);
-    else groups.push({ label: "Platform", items });
-  }
+  // Emails: Super Admins only. Settings: anyone who can open one of its tabs.
+  const platformItems: NavGroup["items"] = [];
+  if (ctx.platform.role === "super_admin") platformItems.push({ key: "owner_emails", label: "Emails", href: "/admin/emails", icon: <Mail /> });
+  const settings = settingsTabsFor(ctx.platform);
+  if (settings.length) platformItems.push({ key: "console_settings", label: "Settings", href: settings[0]!.href, icon: <Settings />, match: ["/admin/settings"] });
+  groups.find((g) => g.label === "Platform")!.items.push(...platformItems);
   const visible = groups.filter((g) => g.items.length > 0);
 
   return (

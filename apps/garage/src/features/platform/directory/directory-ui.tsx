@@ -41,7 +41,7 @@ export function OpenDirectoryForm({ minutes }: { minutes: number }) {
       </FormField>
       <div>
         <Button type="submit" disabled={pending}>
-          {pending ? "Opening…" : "Open Directory"}
+          {pending ? "Opening…" : "Open Vehicles & Customers"}
         </Button>
       </div>
     </form>
@@ -70,7 +70,7 @@ export function ExitDirectoryButton() {
       }
     >
       <LogOut />
-      Close Directory
+      Close
     </Button>
   );
 }

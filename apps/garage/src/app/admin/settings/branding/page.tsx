@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/layout/page-header";
-import { MasterTabs } from "@/features/platform/masters/master-tabs";
+import { SettingsTabs } from "@/features/platform/settings/settings-tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@bms-carvolf/ui/card";
 import { BrandingForm } from "@/features/platform/branding/branding-form";
 import { BrandAssetsPanel } from "@/features/platform/branding/brand-assets-panel";
@@ -20,7 +20,7 @@ export default async function BrandingPage() {
         title="Platform Branding"
         description={updatedAt ? `Last changed ${formatDateTime(updatedAt)}${updatedBy ? ` by ${updatedBy}` : ""}.` : "CarVolf's logo and the defaults every garage starts with."}
       />
-      <MasterTabs />
+      <SettingsTabs />
       <div className="flex flex-col gap-4">
         <Card>
           <CardHeader>

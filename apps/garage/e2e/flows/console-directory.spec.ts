@@ -4,15 +4,16 @@ test.describe("console directory", () => {
   asRole("superadmin");
 
   test("asks for a reason, lists every garage's customers and vehicles, and closes", async ({ page }) => {
-    await page.goto("/admin/directory");
-    await expect(page.getByRole("heading", { level: 1, name: "Directory" })).toBeVisible();
+    await page.goto("/admin");
+    await page.getByRole("link", { name: "Vehicles & Customers" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Vehicles & Customers" })).toBeVisible();
 
     await test.step("a reason opens it", async () => {
-      await page.getByRole("button", { name: "Open Directory" }).click();
+      await page.getByRole("button", { name: "Open Vehicles & Customers" }).click();
       await expect(page.getByText("Say why you need the directory")).toBeVisible();
       await page.getByLabel("Reason").fill("E2E check of the customer directory");
-      await page.getByRole("button", { name: "Open Directory" }).click();
-      await expect(page.getByRole("button", { name: "Close Directory" })).toBeVisible();
+      await page.getByRole("button", { name: "Open Vehicles & Customers" }).click();
+      await expect(page.getByRole("button", { name: "Close", exact: true })).toBeVisible();
     });
 
     await test.step("customers list masks the mobile", async () => {
@@ -40,10 +41,10 @@ test.describe("console directory", () => {
     });
 
     await test.step("closing ends access", async () => {
-      await page.getByRole("button", { name: "Close Directory" }).click();
-      await expect(page.getByRole("button", { name: "Open Directory" })).toBeVisible();
+      await page.getByRole("button", { name: "Close", exact: true }).click();
+      await expect(page.getByRole("button", { name: "Open Vehicles & Customers" })).toBeVisible();
       await page.goto("/admin/directory?tab=vehicles");
-      await expect(page.getByRole("button", { name: "Open Directory" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Open Vehicles & Customers" })).toBeVisible();
       await expect(page.getByRole("cell", { name: /^RJ-14-EE-/ })).toHaveCount(0);
     });
   });
@@ -54,7 +55,7 @@ test.describe("console directory, as an Admin", () => {
 
   test("is Super Admin only", async ({ page }) => {
     await page.goto("/admin");
-    await expect(page.getByRole("link", { name: "Directory" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Vehicles & Customers" })).toHaveCount(0);
     await page.goto("/admin/directory");
     await expect(page).toHaveURL(/\/admin$/);
   });
