@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { stockCountStatus } from "../../../config/status";
 import { fromMilli, toMilli } from "../../../lib/quantity";
 import { optionalText } from "../../../lib/validation";
 
@@ -7,6 +8,13 @@ import { optionalText } from "../../../lib/validation";
 export const COUNT_STATUSES = ["counting", "submitted", "approved", "cancelled"] as const;
 export type CountStatus = (typeof COUNT_STATUSES)[number];
 export const COUNT_KIND_LABELS = { opening: "Opening Count", full: "Every Part", partial: "Chosen Categories" } as const;
+
+/** The badge for a count. A submitted opening count waits for CarVolf, not for an approver in the garage. */
+export function countTag(c: { kind: keyof typeof COUNT_KIND_LABELS; status: CountStatus }) {
+  const tag = stockCountStatus[c.status];
+  if (c.kind !== "opening") return tag;
+  return c.status === "submitted" ? { ...tag, label: "Ready for CarVolf" } : c.status === "approved" ? { ...tag, label: "Applied" } : tag;
+}
 
 export const startCountSchema = z.object({
   /** "all", or only the ticked categories. */

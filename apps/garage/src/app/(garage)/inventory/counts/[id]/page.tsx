@@ -13,10 +13,10 @@ import { CountActions } from "@/features/inventory/stock-counts/count-actions";
 import { CountReview } from "@/features/inventory/stock-counts/count-review";
 import { CountSheet } from "@/features/inventory/stock-counts/count-sheet";
 import { Card } from "@bms-carvolf/ui/card";
+import { cn } from "@bms-carvolf/ui/utils";
 import { can } from "@bms-carvolf/authorization/access";
-import { stockCountStatus } from "@bms-carvolf/core/config/status";
 import { countCategories, countImpact, countLines, getStockCount } from "@bms-carvolf/core/features/inventory/stock-counts/queries";
-import { COUNT_KIND_LABELS, ENTRY_VIEW_LABELS, ENTRY_VIEWS, REVIEW_VIEW_LABELS, REVIEW_VIEWS } from "@bms-carvolf/core/features/inventory/stock-counts/schemas";
+import { COUNT_KIND_LABELS, countTag, ENTRY_VIEW_LABELS, ENTRY_VIEWS, REVIEW_VIEW_LABELS, REVIEW_VIEWS } from "@bms-carvolf/core/features/inventory/stock-counts/schemas";
 import { parseListParams } from "@bms-carvolf/core/lib/list-params";
 import { requireModule } from "@bms-carvolf/core/server/auth/session";
 import { formatDate, formatINR, formatNumber } from "@bms-carvolf/utils/format";
@@ -36,20 +36,24 @@ export default async function StockCountPage({ params, searchParams }: PageProps
   // People who can only view see what has been entered, not boxes they can't save.
   const counting = c.status === "counting" && canCount;
   const entryView = ENTRY_VIEWS.find((v) => v === str("view")) ?? "all";
-  const reviewView = REVIEW_VIEWS.find((v) => v === str("view")) ?? "differences";
+  const opening = c.kind === "opening";
+  const canApprove = can(ctx.access, "inventory", "settings");
+  // An opening count has nothing to differ from.
+  const reviewViews = REVIEW_VIEWS.filter((v) => !opening || v !== "differences");
+  const reviewView = reviewViews.find((v) => v === str("view")) ?? reviewViews[0]!;
   const [{ rows, total }, categories, impact] = await Promise.all([
     countLines(c, list, counting ? (entryView === "all" ? null : entryView) : reviewView, category),
     countCategories(),
-    c.status === "submitted" ? countImpact(c) : null,
+    c.status === "submitted" && !opening ? countImpact(c) : null,
   ]);
   const covered = totals.counted + totals.left;
   const filtered = Boolean(list.q || category);
   const inCount = categories.filter((x) => !c.categories || c.categories.includes(x.name));
-  const tag = stockCountStatus[c.status];
+  const tag = countTag(c);
   const viewCounts = { all: covered, left: totals.left, counted: totals.counted, differences: totals.more + totals.fewer };
   const tabs = counting
     ? ENTRY_VIEWS.map((v) => ({ value: v, label: ENTRY_VIEW_LABELS[v], count: viewCounts[v] }))
-    : REVIEW_VIEWS.map((v) => ({ value: v, label: REVIEW_VIEW_LABELS[v], count: viewCounts[v] }));
+    : reviewViews.map((v) => ({ value: v, label: REVIEW_VIEW_LABELS[v], count: viewCounts[v] }));
 
   // tabs-row: the tabs only filter the table below the figures; the buttons act on the whole count.
   return (
@@ -63,9 +67,10 @@ export default async function StockCountPage({ params, searchParams }: PageProps
             countId={c.id}
             number={c.number}
             status={c.status}
+            opening={opening}
             totals={totals}
             impact={impact && { cards: impact.cards.map((x) => x.number), recount: impact.recount.length }}
-            can={{ edit: canCount, approve: can(ctx.access, "inventory", "settings") }}
+            can={{ edit: canCount, approve: canApprove }}
           />
         }
       />
@@ -74,7 +79,7 @@ export default async function StockCountPage({ params, searchParams }: PageProps
         <span>
           {c.categories?.join(", ") ?? COUNT_KIND_LABELS[c.kind]}
           {c.note ? ` · ${c.note}` : ""}
-          {c.closedAt ? ` · ${c.status === "approved" ? "approved" : "cancelled"} ${formatDate(c.closedAt)}${data.closedBy ? ` by ${data.closedBy}` : ""}` : ""}
+          {c.closedAt ? ` · ${c.status !== "approved" ? "cancelled" : opening ? "applied" : "approved"} ${formatDate(c.closedAt)}${data.closedBy ? ` by ${data.closedBy}` : ""}` : ""}
         </span>
       </div>
 
@@ -88,14 +93,22 @@ export default async function StockCountPage({ params, searchParams }: PageProps
           Fewer parts than job cards hold. Approving puts these back to waiting for parts: {listOf(impact.cards.map((x) => `${x.number} (${x.parts.join(", ")})`))}.
         </Notice>
       )}
-      {c.status === "submitted" && !can(ctx.access, "inventory", "settings") && <p className="mb-4 text-sm text-muted-foreground">A Garage Admin approves the count or sends it back.</p>}
+      {opening && c.status === "submitted" && (
+        <Notice>CarVolf sets your stock from this count when it turns on Track Inventory. Parts used or received since {formatDate(c.submittedAt ?? c.createdAt)} aren&apos;t in these figures: send the count back to correct them.</Notice>
+      )}
+      {opening && counting && !canApprove && <p className="mb-4 text-sm text-muted-foreground">A Garage Admin submits the opening count when every part is entered.</p>}
+      {c.status === "submitted" && !opening && !canApprove && <p className="mb-4 text-sm text-muted-foreground">A Garage Admin approves the count or sends it back.</p>}
 
       {!counting && (
-        <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className={cn("mb-4 grid grid-cols-2 gap-4", !opening && "lg:grid-cols-4")}>
           <StatCard label="Counted" value={totals.counted} hint={`of ${formatNumber(covered)} parts`} />
-          <StatCard label="More Than Recorded" value={totals.more} hint={totals.more === 1 ? "Part" : "Parts"} />
-          <StatCard label="Fewer Than Recorded" value={totals.fewer} hint={totals.fewer === 1 ? "Part" : "Parts"} />
-          <StatCard label="Change in Value" value={formatINR(totals.value / 100)} hint={totals.unpriced ? `At purchase price; ${formatNumber(totals.unpriced)} without one` : "At purchase price"} />
+          {!opening && (
+            <>
+              <StatCard label="More Than Recorded" value={totals.more} hint={totals.more === 1 ? "Part" : "Parts"} />
+              <StatCard label="Fewer Than Recorded" value={totals.fewer} hint={totals.fewer === 1 ? "Part" : "Parts"} />
+            </>
+          )}
+          <StatCard label={opening ? "Stock Value" : "Change in Value"} value={formatINR(totals.value / 100)} hint={totals.unpriced ? `At purchase price; ${formatNumber(totals.unpriced)} without one` : "At purchase price"} />
         </div>
       )}
       <TabsRow
@@ -110,9 +123,9 @@ export default async function StockCountPage({ params, searchParams }: PageProps
       <Card className="gap-0 py-0">
         {counting ? (
           // A new page or filter starts with that page's rows; saving a figure keeps them.
-          <CountSheet key={JSON.stringify([entryView, category, list])} countId={c.id} rows={rows} filtered={filtered} view={entryView} />
+          <CountSheet key={JSON.stringify([entryView, category, list])} countId={c.id} rows={rows} filtered={filtered} view={entryView} opening={opening} />
         ) : (
-          <CountReview rows={rows} view={reviewView} filtered={filtered} />
+          <CountReview rows={rows} view={reviewView} filtered={filtered} opening={opening} />
         )}
         <Pagination total={total} page={list.page} size={list.size} />
       </Card>

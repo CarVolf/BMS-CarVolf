@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import { job, workOrder, workOrderLine } from "@bms-carvolf/database/schema";
 import type { Tx } from "../../server/db/types";
 import { releaseStock, reserveStock } from "../../server/inventory/stock";
@@ -39,6 +39,8 @@ export async function resyncOpenJobCards(tx: Tx, actor: { garageId: string; user
         inArray(workOrderLine.availability, ["reserved", "pending"]),
       ),
     )
+    // Oldest first: when there isn't enough for everyone, the card that has waited longest gets it.
+    .orderBy(asc(workOrder.createdAt), asc(workOrder.id), asc(workOrderLine.id))
     .for("update", { of: workOrderLine });
 
   for (const l of lines) {

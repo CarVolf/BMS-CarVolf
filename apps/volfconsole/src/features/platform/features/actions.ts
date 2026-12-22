@@ -43,7 +43,7 @@ export async function setStockTrackingAction(input: StockTrackingInput): Promise
     const v = parsed.data;
     const r = await db.transaction((tx) => setGarageStockTracking(tx, ctx, v));
     if (!r.changed) return { ok: true, data: { cards: 0 }, message: "Nothing to change: it's already that way." };
-    const base = v.trackQuantity ? "Stock quantities are tracked for this garage from now on." : "This garage no longer counts stock; staff mark parts In Stock or Out of Stock.";
+    const base = v.trackQuantity ? `Stock quantities are tracked for this garage from now on.${r.opening.map((o) => ` ${o.branchName} starts from ${o.number}.`).join("")}` : "This garage no longer counts stock; staff mark parts In Stock or Out of Stock.";
     return { ok: true, data: { cards: r.cards }, message: r.cards ? `${base} Parts on ${r.cards} open job card${r.cards === 1 ? "" : "s"} were re-checked.` : base };
   } catch (err) {
     return refused(err);

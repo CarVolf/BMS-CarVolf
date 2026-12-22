@@ -5,7 +5,6 @@ import { assertCan, ForbiddenError } from "../../../server/auth/session";
 import { fieldErrorsFrom, type ActionResult } from "../../../lib/action";
 import { GONE_RESULT, isUuid } from "../../../lib/validation";
 import type { Right } from "@bms-carvolf/config/modules";
-import { getInventorySettings } from "../../settings/settings-store";
 import { enterCountSchema, sendBackSchema, startCountSchema, type EnterCountInput, type SendBackInput, type StartCountInput } from "./schemas";
 import {
   approveStockCount,
@@ -38,14 +37,13 @@ function known(err: unknown): ActionResult<never> {
   throw err;
 }
 
-/** Start a count at the active branch. */
+/** Start a count at the active branch. A garage that doesn't count stock yet gets its opening count. */
 export async function startCountAction(input: StartCountInput): Promise<ActionResult<{ id: string }>> {
   const g = await guard("edit");
   if (g.error) return g.error;
   const parsed = startCountSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: "Check the highlighted fields.", fieldErrors: fieldErrorsFrom(parsed.error) };
   const v = parsed.data;
-  if (!(await getInventorySettings(g.ctx.garage.id)).trackQuantity) return { ok: false, message: "This garage doesn't count stock. Ask CarVolf to turn on Track Inventory." };
   try {
     const r = await db.transaction((tx) => startStockCount(tx, g.ctx, { branchId: g.ctx.branch.id, categories: v.scope === "all" ? [] : v.categories, note: v.note }));
     return { ok: true, data: { id: r.id }, message: `${r.number} started.` };
@@ -90,9 +88,11 @@ export async function submitCountAction(countId: string): Promise<ActionResult> 
   const g = await guard("edit");
   if (g.error) return g.error;
   if (!isUuid(countId)) return GONE_RESULT;
+  // An opening count is signed off by submitting it, so that takes the approver's right.
+  const approver = await guard("settings");
   try {
-    const r = await db.transaction((tx) => submitStockCount(tx, g.ctx, countId));
-    return { ok: true, data: undefined, message: `${r.number} submitted for approval.` };
+    const r = await db.transaction((tx) => submitStockCount(tx, g.ctx, countId, !approver.error));
+    return { ok: true, data: undefined, message: r.kind === "opening" ? `${r.number} submitted. CarVolf sets your stock from it when it turns on Track Inventory.` : `${r.number} submitted for approval.` };
   } catch (err) {
     return known(err);
   }

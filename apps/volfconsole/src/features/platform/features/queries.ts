@@ -6,6 +6,8 @@ import type { DbOrTx } from "@/server/db/types";
 import { enabledModules } from "@bms-carvolf/authorization/access";
 import { ALWAYS_ON, MODULES, isModuleKey, type ModuleKey } from "@bms-carvolf/config/modules";
 import { moduleInLines, ownersOf, productDef, productLines, RELEASED_PRODUCTS } from "@bms-carvolf/config/products";
+import { openingCounts } from "@bms-carvolf/core/features/inventory/stock-counts/opening";
+import type { OpeningCount } from "@bms-carvolf/core/features/inventory/stock-counts/opening-note";
 import type { FeatureRow } from "./schemas";
 import { getInventorySettings } from "@bms-carvolf/core/features/settings/settings-store";
 
@@ -18,6 +20,8 @@ export type GarageFeatures = {
   enabled: ModuleKey[];
   /** Track Inventory (set by a Super Admin): whether the garage counts stock. */
   trackQuantity: boolean;
+  /** Opening counts turning it on would use, while it is off. */
+  opening: OpeningCount[];
 };
 
 /** One garage: plan default, override and effective state for every module. */
@@ -29,7 +33,7 @@ export async function garageFeatures(garageId: string, conn: DbOrTx = db): Promi
     .leftJoin(plan, eq(plan.id, garageSubscription.planId))
     .where(and(eq(garage.id, garageId), isNull(garage.deletedAt)));
   if (!g) return null;
-  const [planKeys, overrides, products, inventory] = await Promise.all([
+  const [planKeys, overrides, products, inventory, opening] = await Promise.all([
     g.planId ? conn.select({ key: planModule.moduleKey }).from(planModule).where(eq(planModule.planId, g.planId)) : Promise.resolve([]),
     conn
       .select({
@@ -44,6 +48,7 @@ export async function garageFeatures(garageId: string, conn: DbOrTx = db): Promi
       .where(eq(garageModuleOverride.garageId, garageId)),
     conn.select({ key: garageProduct.productKey }).from(garageProduct).where(eq(garageProduct.garageId, garageId)),
     getInventorySettings(garageId, conn),
+    openingCounts(conn, garageId),
   ]);
   const planSet = new Set(planKeys.map((r) => r.key));
   const enabled = enabledModules({ planModules: [...planSet], overrides, products: products.map((r) => r.key) });
@@ -67,7 +72,7 @@ export async function garageFeatures(garageId: string, conn: DbOrTx = db): Promi
       lineOff: lineOff(m.key),
     };
   });
-  return { garage: { id: g.id, name: g.name, code: g.code, status: g.status }, plan: g.planId ? { id: g.planId, name: g.planName! } : null, rows, enabled, trackQuantity: inventory.trackQuantity };
+  return { garage: { id: g.id, name: g.name, code: g.code, status: g.status }, plan: g.planId ? { id: g.planId, name: g.planName! } : null, rows, enabled, trackQuantity: inventory.trackQuantity, opening };
 }
 
 // ---------- The matrix behind the page: every garage's effective features ----------

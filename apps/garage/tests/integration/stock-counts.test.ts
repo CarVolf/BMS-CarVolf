@@ -7,6 +7,10 @@ import type { Db } from "@bms-carvolf/core/server/db";
 import { adjustStock, readLevel } from "@bms-carvolf/core/server/inventory/stock";
 import { fromMilli, toMilli } from "@bms-carvolf/core/lib/quantity";
 import { checkInVehicle } from "@bms-carvolf/core/features/jobs/service";
+import { applyStockTracking } from "@bms-carvolf/core/features/settings/stock-tracking";
+import { openingCounts } from "@bms-carvolf/core/features/inventory/stock-counts/opening";
+import { garageFeatures } from "@bms-carvolf/core/features/platform/features/queries";
+import { FeatureError, setGarageStockTracking, type PlatformActor } from "@bms-carvolf/core/features/platform/features/service";
 import { createWorkOrder } from "@bms-carvolf/core/features/job-sheets/service";
 import {
   approveStockCount,
@@ -88,6 +92,8 @@ describe.skipIf(!url)("stock counts (integration)", () => {
   const start = (over: Partial<Parameters<typeof startStockCount>[2]> = {}) => db.transaction((tx) => startStockCount(tx, ctx, { branchId: mainId, ...over }));
   const enter = (id: string, partId: string, counted: string) => db.transaction((tx) => enterCount(tx, ctx, id, { partId, counted }));
   const submit = (id: string) => db.transaction((tx) => submitStockCount(tx, ctx, id));
+  /** Submit as someone who can approve, which an opening count needs. */
+  const signOff = (id: string) => db.transaction((tx) => submitStockCount(tx, ctx, id, true));
   const approve = (id: string) => db.transaction((tx) => approveStockCount(tx, ctx, id));
   const corrections = (countId: string) => db.select().from(schema.stockMovement).where(and(eq(schema.stockMovement.refType, "stock_count"), eq(schema.stockMovement.refId, countId)));
   const statusOf = async (id: string) => (await db.select({ s: schema.stockCount.status }).from(schema.stockCount).where(eq(schema.stockCount.id, id)))[0]!.s;
@@ -306,8 +312,122 @@ describe.skipIf(!url)("stock counts (integration)", () => {
     const c = await start();
     expect(c.kind).toBe("opening");
     expect(await enter(c.id, partId, "8")).toEqual({ onHand: "0", difference: "8" }); // the old figure isn't trusted
-    await submit(c.id);
+    await expect(submit(c.id)).rejects.toThrow(/Garage Admin submits/);
+    await signOff(c.id);
     await expect(approve(c.id)).rejects.toThrow(/when CarVolf turns on Track Inventory/);
+  });
+
+  describe("turning on Track Inventory", () => {
+    const switchTo = (on: boolean) => db.transaction((tx) => applyStockTracking(tx, { garageId, userId }, on));
+    const ledger = async (partId: string) => {
+      const rows = await db.select().from(schema.stockMovement).where(and(eq(schema.stockMovement.partId, partId), eq(schema.stockMovement.branchId, mainId)));
+      return { rows, sum: rows.reduce((n, r) => n + toMilli(r.quantity), 0) / 1000 };
+    };
+
+    it("sets stock from the count, zeroes what nobody counted, and keeps the ledger adding up", async () => {
+      const up = await newPart("5", { purchasePrice: 70_00 });
+      const down = await newPart("9");
+      const stale = await newPart("4"); // from an earlier period, not on the shelf any more
+      const none = await newPart("0");
+      await switchTo(false);
+      const fresh = await newPart("0"); // no stock row at all
+      const c = await start();
+      for (const [id, n] of [[up, "8"], [down, "2.5"], [none, "0"], [fresh, "3"]] as const) await enter(c.id, id, n);
+      expect(await level(up)).toEqual({ onHand: 5, reserved: 0 }); // nothing changes until the switch
+      await signOff(c.id);
+      const r = await switchTo(true);
+      expect(r).toMatchObject({ changed: true, opening: [{ number: c.number, branchName: "Main", parts: 4 }] });
+      for (const [id, n] of [[up, 8], [down, 2.5], [stale, 0], [none, 0], [fresh, 3]] as const) {
+        expect(await level(id)).toEqual({ onHand: n, reserved: 0 });
+        expect((await ledger(id)).sum).toBe(n);
+      }
+      const moves = await corrections(c.id);
+      expect(moves.find((m) => m.partId === up)).toMatchObject({ reason: "opening", unitCost: 70_00, note: c.number });
+      expect(moves.find((m) => m.partId === down)).toMatchObject({ reason: "correction" });
+      expect(moves.some((m) => m.partId === none)).toBe(false);
+      expect(await statusOf(c.id)).toBe("approved");
+      // Again: already on, nothing applied twice.
+      expect(await switchTo(true)).toMatchObject({ changed: false, opening: [] });
+      expect(await level(up)).toEqual({ onHand: 8, reserved: 0 });
+      // From here a normal count works.
+      expect((await start()).kind).toBe("full");
+    });
+
+    it("leaves no job card waiting for a part that is on the shelf, and gives a short part to the oldest", async () => {
+      const plenty = await newPart("0");
+      const scarce = await newPart("0");
+      await switchTo(false);
+      const cards = [await cardFor(plenty, "2"), await cardFor(plenty, "3"), await cardFor(scarce, "2"), await cardFor(scarce, "2")];
+      const c = await start();
+      await enter(c.id, plenty, "5");
+      await enter(c.id, scarce, "3");
+      await signOff(c.id);
+      await switchTo(true);
+      expect(await Promise.all(cards.map((w) => line(w.id)))).toMatchObject([
+        { reserved: 2, availability: "reserved" },
+        { reserved: 3, availability: "reserved" },
+        { reserved: 2, availability: "reserved" },
+        { reserved: 1, availability: "pending" },
+      ]);
+      expect(await level(plenty)).toEqual({ onHand: 5, reserved: 5 });
+      expect(await level(scarce)).toEqual({ onHand: 3, reserved: 3 });
+    });
+
+    it("refuses while a count is being entered, and changes nothing", async () => {
+      const partId = await newPart("5");
+      await switchTo(false);
+      const c = await start();
+      await enter(c.id, partId, "8");
+      await expect(switchTo(true)).rejects.toThrow(new RegExp(`${c.number} at Main is still being counted`));
+      expect((await db.select().from(schema.garageSetting).where(and(eq(schema.garageSetting.garageId, garageId), eq(schema.garageSetting.key, "inventory"))))[0]!.value).toEqual({ trackQuantity: false });
+      expect(await level(partId)).toEqual({ onHand: 5, reserved: 0 });
+      await db.transaction((tx) => cancelStockCount(tx, ctx, c.id));
+      // No count: as before, stock carries on from what was last recorded.
+      expect(await switchTo(true)).toMatchObject({ changed: true, opening: [] });
+      expect(await level(partId)).toEqual({ onHand: 5, reserved: 0 });
+    });
+
+    it("touches only the counted branch", async () => {
+      const partId = await newPart("5");
+      await db.transaction((tx) => adjustStock(tx, scope(partId, shopId), { quantity: "6", reason: "purchase_receipt" }));
+      await switchTo(false);
+      const c = await start();
+      await enter(c.id, partId, "1");
+      await signOff(c.id);
+      await switchTo(true);
+      expect(await level(partId)).toEqual({ onHand: 1, reserved: 0 });
+      expect((await db.transaction((tx) => readLevel(tx, scope(partId, shopId)))).onHand).toBe("6");
+    });
+
+    it("never strands a count started while the switch is flipped", async () => {
+      await switchTo(false);
+      const [, started] = await Promise.allSettled([switchTo(true), start()]);
+      expect(started.status).toBe("fulfilled");
+      const { kind } = (started as PromiseFulfilledResult<Awaited<ReturnType<typeof start>>>).value;
+      const [s] = await db.select().from(schema.garageSetting).where(and(eq(schema.garageSetting.garageId, garageId), eq(schema.garageSetting.key, "inventory")));
+      expect((s!.value as { trackQuantity: boolean }).trackQuantity).toBe(kind === "full");
+    });
+
+    it("tells the console what is ready, and logs what was applied", async () => {
+      const partId = await newPart("0");
+      await switchTo(false);
+      const c = await start();
+      const console_ = { user: { id: userId, name: "Neha CarVolf", email: "neha@example.test" }, platform: { role: "super_admin", areas: ["features"] } } as unknown as PlatformActor;
+      const flip = () => db.transaction((tx) => setGarageStockTracking(tx, console_, { garageId, trackQuantity: true, reason: "Owner wants stock counted" }));
+      await expect(flip()).rejects.toThrow(FeatureError);
+      await enter(c.id, partId, "4");
+      await signOff(c.id);
+      const live = await db.$count(schema.part, eq(schema.part.garageId, garageId));
+      expect(await openingCounts(db, garageId)).toMatchObject([{ number: c.number, status: "submitted", counted: 1, left: live - 1, branchName: "Main" }]);
+      expect(await garageFeatures(garageId, db)).toMatchObject({ trackQuantity: false, opening: [{ number: c.number }] });
+      await db.delete(schema.notification).where(eq(schema.notification.garageId, garageId));
+      expect(await flip()).toMatchObject({ changed: true, opening: [{ number: c.number }] });
+      const [log] = await db.select().from(schema.activityLog).where(and(eq(schema.activityLog.garageId, garageId), eq(schema.activityLog.entityType, "garage_setting")));
+      expect(log!.summary).toContain(`; stock at Main set from ${c.number} (1 part)`);
+      const sent = await db.select().from(schema.notification).where(and(eq(schema.notification.garageId, garageId), eq(schema.notification.entityId, c.id)));
+      expect(sent.map((n) => [n.userId, n.title])).toEqual([[watcherId, "Track Inventory is on"]]);
+      expect(await openingCounts(db, garageId)).toEqual([]);
+    });
   });
 
   it("sends one notification for the whole count, not one per part", async () => {
@@ -418,10 +538,17 @@ describe.skipIf(!url)("stock counts (integration)", () => {
       expect((await listStockCounts({ page: 1, size: 50, sort: undefined }, {})).rows.some((x) => x.id === c.id)).toBe(false);
     });
 
-    it("can't be started where stock isn't counted", async () => {
-      const { startCountAction } = await import("@bms-carvolf/core/features/inventory/stock-counts/actions");
+    it("starts an opening count where stock isn't counted, submitted by an approver", async () => {
+      const { startCountAction, submitCountAction } = await import("@bms-carvolf/core/features/inventory/stock-counts/actions");
       await track(false);
-      expect(await startCountAction({ scope: "all", categories: [] })).toMatchObject({ ok: false, message: expect.stringMatching(/Track Inventory/) });
+      const partId = await newPart("0");
+      expect(await startCountAction({ scope: "categories", categories: ["Filters"] })).toMatchObject({ ok: false, message: expect.stringMatching(/covers every part/) });
+      const r = await startCountAction({ scope: "all", categories: [] });
+      if (!r.ok) throw new Error(r.message);
+      await enter(r.data.id, partId, "2");
+      expect(await submitCountAction(r.data.id)).toMatchObject({ ok: false, message: expect.stringMatching(/Garage Admin submits/) });
+      session.rights.push("settings");
+      expect(await submitCountAction(r.data.id)).toMatchObject({ ok: true, message: expect.stringMatching(/CarVolf/) });
     });
   });
 });

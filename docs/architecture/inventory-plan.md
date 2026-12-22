@@ -1,6 +1,6 @@
 # Stage 2: Inventory Management plan
 
-- **Status:** approved, 22 Dec 2026. Step 2.1 in progress: the count tables, rules and screens are built (branch `Sufiyan/stock-counts`); the opening count is next.
+- **Status:** approved, 22 Dec 2026. Step 2.1 is built (branch `Sufiyan/stock-counts`): counts, screens and the opening count. Step 2.2 is next.
 - **Part of:** [product-lines-plan.md](product-lines-plan.md), section 7. Checked against `Sufiyan/product-lines` at `5cb14ab`.
 - **Covers:** the "Inventory Management plan" in the product lines handoff: stock counts, reorder list, supplier returns, branch transfers, stock value, batches and expiry, supplier bills.
 
@@ -215,8 +215,8 @@ Counting on a phone is where this is most useful. The web screens will work at p
 Step 2.1 in three changes. It needs nothing from the API.
 
 1. **Built:** tables, `applyCount`, and the rules for entering, submitting, sending back, cancelling and approving, job card effects included.
-2. The count screens and their actions, with the rights in the RBAC matrix.
-3. The opening count behind Track Inventory.
+2. **Built:** the count screens and their actions, with the rights in the RBAC matrix.
+3. **Built:** the opening count behind Track Inventory.
 
 Decided: Garage Admins approve, through the Inventory settings right, and CarVolf keeps the Track Inventory switch.
 
@@ -224,5 +224,9 @@ Settled while building:
 
 - Approving is all or nothing. If more left the store after counting than the shelf held, the parts are named and nothing changes.
 - An opening count covers every part. A part left out would start at zero without anyone looking.
+- Submitting an opening count needs the approver's right: it is the garage's sign-off, since CarVolf applies it.
+- Track Inventory can't be turned on while an opening count is being entered. A branch without a count carries on from the figures last recorded, as before.
+- Nothing is recorded between submitting an opening count and turning tracking on, so both screens show when it was submitted. Turn it on soon after.
+- The switch was missing from the console in `apps/garage`, the one that is deployed; it is there now.
 - Approving sends one notification, not a low-stock alert per part.
 - A part that has been counted is archived when deleted, like any part with history.

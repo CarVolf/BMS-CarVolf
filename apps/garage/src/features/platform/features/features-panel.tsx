@@ -16,8 +16,10 @@ import { NAV_ICONS } from "@bms-carvolf/ui/module-icons";
 import { CURRENT_RELEASE, FEATURE_KEYS, type ModuleKey } from "@bms-carvolf/config/modules";
 import { formatDate, formatNumber } from "@bms-carvolf/utils/format";
 import { cn } from "@bms-carvolf/ui/utils";
-import { applyModuleStateAction } from "@bms-carvolf/core/features/platform/features/actions";
+import { applyModuleStateAction, setStockTrackingAction } from "@bms-carvolf/core/features/platform/features/actions";
 import { featureMenu } from "@bms-carvolf/core/features/platform/features/menu-tree";
+import { useIsSuperAdmin } from "../console-role";
+import { openingNote, type OpeningCount } from "@bms-carvolf/core/features/inventory/stock-counts/opening-note";
 
 export type FeatureScope = { kind: "all"; garages: number } | { kind: "garage"; id: string; name: string; code: string; planName: string | null };
 
@@ -41,7 +43,8 @@ export type FeatureItem = {
 };
 
 type Target = "on" | "off" | "plan";
-type Change = { keys: ModuleKey[]; target: Target; label: string; affected: string };
+/** A module switch, or (stock) the garage's Track Inventory setting. */
+type Change = { keys: ModuleKey[]; target: Target; label: string; affected: string; stock?: boolean; blocked?: boolean };
 
 const MENU = featureMenu();
 
@@ -69,7 +72,8 @@ const plural = (n: number, one: string, many = `${one}s`) => `${formatNumber(n)}
  * its own switch for all of them. Every change is confirmed with what it affects and asks why
  * (it lands in each garage's activity log); Reset to Plan puts a garage back on its plan.
  */
-export function FeaturesPanel({ scope, items }: { scope: FeatureScope; items: FeatureItem[] }) {
+export function FeaturesPanel({ scope, items, trackQuantity, opening = [] }: { scope: FeatureScope; items: FeatureItem[]; trackQuantity?: boolean; opening?: OpeningCount[] }) {
+  const superAdmin = useIsSuperAdmin();
   const [change, setChange] = useState<Change | null>(null);
   const [active, setActive] = useState<string | null>(null);
   const all = scope.kind === "all";
@@ -154,6 +158,42 @@ export function FeaturesPanel({ scope, items }: { scope: FeatureScope; items: Fe
       label: `Turn ${label} ${next ? "on" : "off"} for ${where}?`,
       affected: next ? `${pages} turn on. ${entryOnNote(screens)}` : `${pages} turn off. Their data is kept.`,
     });
+  }
+
+  /** Inventory → Parts Catalogue → Track Inventory, set by CarVolf for one garage. */
+  function toggleStock(next: boolean) {
+    const start = openingNote(opening);
+    setChange({
+      keys: [],
+      target: next ? "on" : "off",
+      stock: true,
+      blocked: next && start.blocked,
+      label: `Turn Track Inventory ${next ? "on" : "off"} for ${where}?`,
+      affected: next
+        ? start.text
+        : "Stock is no longer counted and quantities are hidden. Stock held for open job cards is released, and staff mark parts In Stock or Out of Stock by hand.",
+    });
+  }
+
+  /** The Inventory section's extra row: a garage setting, not a plan module. */
+  function stockRow() {
+    return (
+      <li className="flex items-center gap-4 border-b border-border py-4 last:border-0">
+        <div className="min-w-0 flex-1">
+          <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+            Track Inventory
+            <StatusBadge>Garage Setting</StatusBadge>
+          </p>
+          <p className="text-sm text-muted-foreground">
+            Count stock, reserve parts for job cards and show quantities. When off, staff mark parts In Stock or Out of Stock.
+            {all ? " · Set for each garage: pick one to change it" : ` · ${trackQuantity ? "On" : "Off"}${superAdmin ? "" : " · Only a Super Admin can change it"}`}
+          </p>
+        </div>
+        {!all && trackQuantity !== undefined && superAdmin && (
+          <Switch checked={trackQuantity} onCheckedChange={toggleStock} aria-label={`Track Inventory: ${trackQuantity ? "on" : "off"}`} />
+        )}
+      </li>
+    );
   }
 
   /** One switch: the label, what it is, where its setting comes from, and its controls. */
@@ -297,6 +337,7 @@ export function FeaturesPanel({ scope, items }: { scope: FeatureScope; items: Fe
                   {featureRow(item, item.label, null)}
                 </li>
               ))}
+              {current.key === "inventory" && stockRow()}
             </ul>
           </div>
         )}
@@ -323,16 +364,19 @@ function ChangeDialog({ scope, change, open, onClose }: { scope: FeatureScope; c
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!reset && reason.trim().length < 3) {
-      setError("Enter why, for the garages' activity logs.");
+      setError(change.stock ? "Enter why, for the garage's activity log." : "Enter why, for the garages' activity logs.");
       return;
     }
     startTransition(async () => {
-      const r = await applyModuleStateAction({
-        garageId: scope.kind === "garage" ? scope.id : null,
-        moduleKeys: change.keys,
-        target: change.target,
-        reason: reset ? undefined : reason,
-      });
+      const r =
+        change.stock && scope.kind === "garage"
+          ? await setStockTrackingAction({ garageId: scope.id, trackQuantity: change.target === "on", reason })
+          : await applyModuleStateAction({
+              garageId: scope.kind === "garage" ? scope.id : null,
+              moduleKeys: change.keys,
+              target: change.target,
+              reason: reset ? undefined : reason,
+            });
       if (!r.ok) {
         setError(r.fieldErrors?.reason?.[0] ?? r.message);
         return;
@@ -347,13 +391,13 @@ function ChangeDialog({ scope, change, open, onClose }: { scope: FeatureScope; c
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{change.label}</DialogTitle>
+          <DialogTitle className="pr-6">{change.label}</DialogTitle>
           <DialogDescription>{change.affected}</DialogDescription>
         </DialogHeader>
         <form id="feature-change-form" method="post" onSubmit={submit} className="flex flex-col gap-4" noValidate>
           {!reset ? (
-            <FormField label="Reason" required error={error ?? undefined} help="Saved in each garage's activity log.">
-              {(p) => <Textarea {...p} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} rows={2} placeholder="Pilot of Workshop Monitor agreed with the owner" />}
+            <FormField label="Reason" required error={error ?? undefined} help={change.stock ? "Saved in the garage's activity log." : "Saved in each garage's activity log."}>
+              {(p) => <Textarea {...p} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} rows={2} placeholder={change.stock ? change.target === "on" ? "Owner wants stock counted" : "Owner asked to stop counting stock" : "Pilot of Workshop Monitor agreed with the owner"} />}
             </FormField>
           ) : (
             error && (
@@ -367,7 +411,7 @@ function ChangeDialog({ scope, change, open, onClose }: { scope: FeatureScope; c
           <DialogClose asChild>
             <Button variant="ghost">Cancel</Button>
           </DialogClose>
-          <Button type="submit" form="feature-change-form" variant={change.target === "off" ? "destructive" : "default"} disabled={busy}>
+          <Button type="submit" form="feature-change-form" variant={change.target === "off" ? "destructive" : "default"} disabled={busy || change.blocked}>
             {busy ? "Saving…" : reset ? "Reset to Plan" : change.target === "on" ? "Turn On" : "Turn Off"}
           </Button>
         </DialogFooter>

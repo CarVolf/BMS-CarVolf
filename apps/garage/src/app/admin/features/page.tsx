@@ -37,6 +37,8 @@ export default async function FeaturesPage({ searchParams }: PageProps<"/admin/f
             </div>
           ) : selected ? (
             <FeaturesPanel
+              trackQuantity={selected.trackQuantity}
+              opening={selected.opening}
               scope={{ kind: "garage", id: selected.garage.id, name: selected.garage.name, code: selected.garage.code, planName: selected.plan?.name ?? null }}
               items={selected.rows.map((r) => ({
                 key: r.key,

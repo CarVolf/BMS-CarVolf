@@ -55,3 +55,11 @@ export const applySchema = z
   })
   .refine((v) => v.target === "plan" || (v.reason ?? "").length >= 3, { path: ["reason"], message: "Enter why, for the garages' activity logs." });
 export type ApplyInput = z.input<typeof applySchema>;
+
+/** Stock quantity tracking is a garage setting, switched per garage (never for every garage at once). */
+export const stockTrackingSchema = z.object({
+  garageId: z.uuid(),
+  trackQuantity: z.boolean(),
+  reason: z.string().trim().min(3, "Enter why, for the garage's activity log.").max(300, "Keep the reason under 300 characters."),
+});
+export type StockTrackingInput = z.input<typeof stockTrackingSchema>;

@@ -32,7 +32,7 @@ Garage staff are the main audience, so the garage app uses root-level routes. Th
 | | Leads | `/leads` | R2 |
 | Finance | Invoices | `/invoices` | ✓ |
 | | Payments & Outstanding | `/payments` | ✓ |
-| Inventory | Inventory (Parts · Purchase Orders · Suppliers) | `/inventory` | ✓ |
+| Inventory | Inventory (Parts · Purchase Orders · Suppliers · Stock Counts) | `/inventory` | ✓ |
 | | Reports · Documents | `/reports` · `/documents` | R2 |
 | Engagement | Campaigns · Feedback · Membership | | R2 |
 | Administration | Garage Profile | `/garage` | ✓ |

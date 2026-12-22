@@ -19,6 +19,7 @@ import { cn } from "@bms-carvolf/ui/utils";
 import { applyModuleStateAction, setStockTrackingAction } from "./actions";
 import { featureMenu } from "./menu-tree";
 import { useIsSuperAdmin } from "../console-role";
+import { openingNote, type OpeningCount } from "@bms-carvolf/core/features/inventory/stock-counts/opening-note";
 
 export type FeatureScope = { kind: "all"; garages: number } | { kind: "garage"; id: string; name: string; code: string; planName: string | null };
 
@@ -43,7 +44,7 @@ export type FeatureItem = {
 
 type Target = "on" | "off" | "plan";
 /** A module switch, or (stock) the garage's Track Inventory setting. */
-type Change = { keys: ModuleKey[]; target: Target; label: string; affected: string; stock?: boolean };
+type Change = { keys: ModuleKey[]; target: Target; label: string; affected: string; stock?: boolean; blocked?: boolean };
 
 const MENU = featureMenu();
 
@@ -71,7 +72,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${formatNumber(n)}
  * its own switch for all of them. Every change is confirmed with what it affects and asks why
  * (it lands in each garage's activity log); Reset to Plan puts a garage back on its plan.
  */
-export function FeaturesPanel({ scope, items, trackQuantity }: { scope: FeatureScope; items: FeatureItem[]; trackQuantity?: boolean }) {
+export function FeaturesPanel({ scope, items, trackQuantity, opening = [] }: { scope: FeatureScope; items: FeatureItem[]; trackQuantity?: boolean; opening?: OpeningCount[] }) {
   const superAdmin = useIsSuperAdmin();
   const [change, setChange] = useState<Change | null>(null);
   const [active, setActive] = useState<string | null>(null);
@@ -161,13 +162,15 @@ export function FeaturesPanel({ scope, items, trackQuantity }: { scope: FeatureS
 
   /** Inventory → Parts Catalogue → Track Inventory, set by CarVolf for one garage. */
   function toggleStock(next: boolean) {
+    const start = openingNote(opening);
     setChange({
       keys: [],
       target: next ? "on" : "off",
       stock: true,
+      blocked: next && start.blocked,
       label: `Turn Track Inventory ${next ? "on" : "off"} for ${where}?`,
       affected: next
-        ? "Stock is counted from zero. Open job cards reserve parts again, and parts not in stock go pending until the garage records its stock with Adjust Stock or receives it."
+        ? start.text
         : "Stock is no longer counted and quantities are hidden. Stock held for open job cards is released, and staff mark parts In Stock or Out of Stock by hand.",
     });
   }
@@ -388,13 +391,13 @@ function ChangeDialog({ scope, change, open, onClose }: { scope: FeatureScope; c
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{change.label}</DialogTitle>
+          <DialogTitle className="pr-6">{change.label}</DialogTitle>
           <DialogDescription>{change.affected}</DialogDescription>
         </DialogHeader>
         <form id="feature-change-form" method="post" onSubmit={submit} className="flex flex-col gap-4" noValidate>
           {!reset ? (
             <FormField label="Reason" required error={error ?? undefined} help={change.stock ? "Saved in the garage's activity log." : "Saved in each garage's activity log."}>
-              {(p) => <Textarea {...p} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} rows={2} placeholder={change.stock ? "Owner asked to stop counting stock" : "Pilot of Workshop Monitor agreed with the owner"} />}
+              {(p) => <Textarea {...p} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} rows={2} placeholder={change.stock ? change.target === "on" ? "Owner wants stock counted" : "Owner asked to stop counting stock" : "Pilot of Workshop Monitor agreed with the owner"} />}
             </FormField>
           ) : (
             error && (
@@ -408,7 +411,7 @@ function ChangeDialog({ scope, change, open, onClose }: { scope: FeatureScope; c
           <DialogClose asChild>
             <Button variant="ghost">Cancel</Button>
           </DialogClose>
-          <Button type="submit" form="feature-change-form" variant={change.target === "off" ? "destructive" : "default"} disabled={busy}>
+          <Button type="submit" form="feature-change-form" variant={change.target === "off" ? "destructive" : "default"} disabled={busy || change.blocked}>
             {busy ? "Saving…" : reset ? "Reset to Plan" : change.target === "on" ? "Turn On" : "Turn Off"}
           </Button>
         </DialogFooter>

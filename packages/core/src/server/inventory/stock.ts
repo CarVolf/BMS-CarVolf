@@ -1,6 +1,6 @@
 import "server-only";
-import { and, eq, sql } from "drizzle-orm";
-import { stockLevel, stockMovement, part } from "@bms-carvolf/database/schema";
+import { and, asc, eq, sql } from "drizzle-orm";
+import { stockCountLine, stockLevel, stockMovement, part } from "@bms-carvolf/database/schema";
 import type { Tx } from "../db/types";
 import { formatQty, fromMilli, toMilli } from "../../lib/quantity";
 import { notify } from "../../features/notifications/notify";
@@ -260,6 +260,64 @@ export async function applyCount(tx: Tx, s: Scope, c: { difference: string; rele
   if (diff < 0 && onHand < reserved) throw new StockError(`${level.part.name}: ${fromMilli(reserved)} is held for job cards, more than the count found.`);
   await insertMovement(tx, s, diff, "correction", { refType: "stock_count", refId: c.countId, note: c.note });
   return writeLevel(tx, s, onHand, reserved, level, false);
+}
+
+/** Rows per insert: well under Postgres's parameter limit. */
+const BATCH = 1000;
+
+/**
+ * Set a branch's stock from its opening count, as counting is switched on. Every part becomes what
+ * was counted, and parts nobody counted become zero: figures left from an earlier period aren't
+ * trusted. The ledger gets the difference, so it still adds up to the stock. Nothing is held yet
+ * (job cards reserve again right after), and one notification covers it, so no low-stock alerts.
+ * Works on the whole branch at once: a catalogue can have thousands of parts.
+ */
+export async function applyOpeningCount(tx: Tx, s: { garageId: string; branchId: string; userId: string }, c: { countId: string; note: string }): Promise<void> {
+  if (!(await isStockTracked(tx, s.garageId))) throw new StockError("This garage doesn't count stock.");
+  const lines = await tx
+    .select({ partId: stockCountLine.partId, counted: stockCountLine.counted })
+    .from(stockCountLine)
+    .where(and(eq(stockCountLine.countId, c.countId), eq(stockCountLine.garageId, s.garageId)));
+  for (let i = 0; i < lines.length; i += BATCH) {
+    await tx
+      .insert(stockLevel)
+      .values(lines.slice(i, i + BATCH).map((l) => ({ garageId: s.garageId, branchId: s.branchId, partId: l.partId })))
+      .onConflictDoNothing();
+  }
+  const here = and(eq(stockLevel.garageId, s.garageId), eq(stockLevel.branchId, s.branchId));
+  const levels = await tx
+    .select({ partId: stockLevel.partId, onHand: stockLevel.onHand, cost: part.purchasePrice })
+    .from(stockLevel)
+    .innerJoin(part, eq(part.id, stockLevel.partId))
+    .where(here)
+    .orderBy(asc(stockLevel.partId))
+    .for("update", { of: stockLevel });
+  const counted = new Map(lines.map((l) => [l.partId, toMilli(l.counted)]));
+  const moves = levels.map((l) => ({ ...l, diff: (counted.get(l.partId) ?? 0) - toMilli(l.onHand) })).filter((l) => l.diff !== 0);
+  for (let i = 0; i < moves.length; i += BATCH) {
+    await tx.insert(stockMovement).values(
+      moves.slice(i, i + BATCH).map((m) => ({
+        garageId: s.garageId,
+        branchId: s.branchId,
+        partId: m.partId,
+        quantity: fromMilli(m.diff),
+        reason: m.diff > 0 ? ("opening" as const) : ("correction" as const),
+        unitCost: m.diff > 0 ? m.cost : null,
+        refType: "stock_count",
+        refId: c.countId,
+        note: c.note,
+        createdBy: s.userId,
+      })),
+    );
+  }
+  await tx
+    .update(stockLevel)
+    .set({
+      onHand: sql`coalesce((select l.counted from ${stockCountLine} l where l.count_id = ${c.countId} and l.part_id = "stock_level"."part_id"), 0)`,
+      reserved: "0",
+      updatedAt: sql`now()`,
+    })
+    .where(here);
 }
 
 /** Current level without locking (for display). */

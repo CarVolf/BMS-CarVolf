@@ -16,9 +16,9 @@ import { formatQty, toMilli, unitName } from "@bms-carvolf/core/lib/quantity";
  * The counting sheet: one box per part, in shelf order. A figure is saved when the person leaves
  * the box; Enter saves it and moves to the next. What the system has shows only after a part is
  * counted, so nobody copies it. The rows stay as loaded while someone works through them, even
- * under Not Counted.
+ * under Not Counted. An opening count has no figure to compare with, so it only says Counted.
  */
-export function CountSheet({ countId, rows, filtered, view }: { countId: string; rows: CountLineRow[]; filtered: boolean; view: string }) {
+export function CountSheet({ countId, rows, filtered, view, opening }: { countId: string; rows: CountLineRow[]; filtered: boolean; view: string; opening: boolean }) {
   const [kept] = useState(rows);
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
   if (kept.length === 0) {
@@ -47,6 +47,7 @@ export function CountSheet({ countId, rows, filtered, view }: { countId: string;
             key={r.partId}
             countId={countId}
             row={r}
+            opening={opening}
             boxRef={(el) => {
               boxes.current[i] = el;
             }}
@@ -62,7 +63,7 @@ type Saved = { counted: string; onHand: string; difference: string };
 /** `other`: someone else counted this part. Only Enter, or a new figure, replaces theirs; leaving the box doesn't. */
 type State = { kind: "idle" } | { kind: "saving" } | { kind: "error" | "other"; message: string };
 
-function SheetRow({ countId, row, boxRef, onNext }: { countId: string; row: CountLineRow; boxRef: (el: HTMLInputElement | null) => void; onNext: () => void }) {
+function SheetRow({ countId, row, opening, boxRef, onNext }: { countId: string; row: CountLineRow; opening: boolean; boxRef: (el: HTMLInputElement | null) => void; onNext: () => void }) {
   const [value, setValue] = useState(row.entry?.counted ?? "");
   const [saved, setSaved] = useState<Saved | null>(row.entry);
   /** What this person knows is stored: someone else's newer figure isn't replaced until they have seen it. */
@@ -134,9 +135,10 @@ function SheetRow({ countId, row, boxRef, onNext }: { countId: string; row: Coun
               onKeyDown={(e) => {
                 if (e.key !== "Enter") return;
                 e.preventDefault();
+                // Saved here, not only on leaving the box: the last part has no next box to move to.
+                void save();
                 // Asked to confirm replacing someone's figure: stay on this part.
-                if (failed) void save();
-                else onNext();
+                if (!failed) onNext();
               }}
               inputMode="decimal"
               autoComplete="off"
@@ -154,8 +156,8 @@ function SheetRow({ countId, row, boxRef, onNext }: { countId: string; row: Coun
             ) : saved ? (
               <span className="flex items-center gap-1.5">
                 <Check aria-hidden className="size-4 shrink-0 text-success" />
-                <span className={cn("tabular-nums", same ? "text-muted-foreground" : "text-foreground")}>
-                  {same ? `Matches: ${formatQty(saved.onHand, row.unit)}` : `${signedQty(saved.difference)} · system has ${formatQty(saved.onHand, row.unit)}`}
+                <span className={cn("tabular-nums", same || opening ? "text-muted-foreground" : "text-foreground")}>
+                  {opening ? "Counted" : same ? `Matches: ${formatQty(saved.onHand, row.unit)}` : `${signedQty(saved.difference)} · system has ${formatQty(saved.onHand, row.unit)}`}
                 </span>
               </span>
             ) : (

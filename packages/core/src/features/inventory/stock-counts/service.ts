@@ -183,15 +183,20 @@ export async function removeCountLine(tx: Tx, ctx: CountActor, countId: string, 
   }
 }
 
-/** Finished counting: nothing more can be entered until it is sent back. */
-export async function submitStockCount(tx: Tx, ctx: CountActor, countId: string): Promise<{ number: string; lines: number }> {
+/**
+ * Finished counting: nothing more can be entered until it is sent back. An opening count has no
+ * approval of its own (CarVolf applies it with Track Inventory), so submitting it is the garage's
+ * sign-off: `mayApprove` says whether this person can approve counts.
+ */
+export async function submitStockCount(tx: Tx, ctx: CountActor, countId: string, mayApprove = false): Promise<{ number: string; kind: StockCountRow["kind"]; lines: number }> {
   const c = await lockCount(tx, ctx, countId);
   expectStatus(c, "counting");
+  if (c.kind === "opening" && !mayApprove) throw new StockCountError("A Garage Admin submits an opening count: it becomes the garage's starting stock.");
   const [{ n }] = (await tx.select({ n: sql<number>`count(*)::int` }).from(stockCountLine).where(and(eq(stockCountLine.countId, c.id), eq(stockCountLine.garageId, ctx.garage.id)))) as [{ n: number }];
   if (n === 0) throw new StockCountError("Enter at least one part before submitting.");
   await tx.update(stockCount).set({ status: "submitted", submittedBy: ctx.user.id, submittedAt: sql`now()` }).where(and(eq(stockCount.id, c.id), eq(stockCount.garageId, ctx.garage.id)));
   await logActivity(tx, ctx, { action: "status_change", entityType: "stock_count", entityId: c.id, summary: `Submitted stock count ${c.number} (${n} ${n === 1 ? "part" : "parts"})`, before: { status: c.status }, after: { status: "submitted" } });
-  return { number: c.number, lines: n };
+  return { number: c.number, kind: c.kind, lines: n };
 }
 
 /** Back to counting, with what has been entered kept. */

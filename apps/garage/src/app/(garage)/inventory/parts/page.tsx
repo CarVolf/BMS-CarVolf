@@ -13,7 +13,7 @@ import { adjustableParts, listParts, PART_SORT, partFilterOptions, partFormOptio
 import { can, hasModule } from "@bms-carvolf/authorization/access";
 import { parseListParams } from "@bms-carvolf/core/lib/list-params";
 import { requireModule } from "@bms-carvolf/core/server/auth/session";
-import { inventoryTabs } from "@bms-carvolf/core/features/inventory/inventory-tabs";
+import { INVENTORY_TABS } from "@bms-carvolf/core/features/inventory/inventory-tabs";
 
 export const metadata: Metadata = { title: "Parts Catalogue" };
 
@@ -51,7 +51,7 @@ export default async function PartsPage({ searchParams }: PageProps<"/inventory/
         description={trackQuantity ? `Stock shown for ${ctx.branch.name}.` : "In Stock or Out of Stock, as marked by your store. Quantities aren\u2019t counted."}
       />
       <PageTabs
-actions={rights.create || rights.edit || rights.export ? <PartsHeaderActions {...shared} /> : undefined} tabs={inventoryTabs(trackQuantity)} label="Inventory sections" />
+actions={rights.create || rights.edit || rights.export ? <PartsHeaderActions {...shared} /> : undefined} tabs={INVENTORY_TABS} label="Inventory sections" />
       {/* Track Inventory is set per garage by a CarVolf Super Admin (console → Garage Features → Inventory). */}
       <TabsRow
         filters={

@@ -17,6 +17,8 @@ type Props = {
   countId: string;
   number: string;
   status: CountStatus;
+  /** Submitting is the garage's sign-off, and CarVolf applies it: no Approve here. */
+  opening: boolean;
   totals: { counted: number; left: number; more: number; fewer: number };
   /** Job cards that would wait for parts again, and parts that must be counted again first. */
   impact: { cards: string[]; recount: number } | null;
@@ -27,7 +29,7 @@ type Step = "submit" | "cancel" | "sendBack" | "approve";
 const parts = (n: number) => `${formatNumber(n)} ${n === 1 ? "part" : "parts"}`;
 
 /** Buttons by state. Counting: Cancel · Submit. Awaiting approval: Cancel · Send Back · Approve, the last two for approvers. */
-export function CountActions({ countId, number, status, totals, impact, can }: Props) {
+export function CountActions({ countId, number, status, opening, totals, impact, can }: Props) {
   const router = useRouter();
   const [step, setStep] = useState<Step | null>(null);
   const [reason, setReason] = useState("");
@@ -60,7 +62,9 @@ export function CountActions({ countId, number, status, totals, impact, can }: P
   const copy: Record<Step, { title: string; body: React.ReactNode; keep: string; go: string; danger?: boolean; action: () => ReturnType<typeof submitCountAction> }> = {
     submit: {
       title: `Submit ${number}?`,
-      body: `${parts(totals.counted)} counted.${totals.left ? ` ${parts(totals.left)} not counted: their stock stays as it is.` : ""} Nothing more can be entered unless it is sent back.`,
+      body: opening
+        ? `${parts(totals.counted)} counted.${totals.left ? ` ${parts(totals.left)} not counted: they start at zero.` : ""} These become your starting stock when CarVolf turns on Track Inventory.`
+        : `${parts(totals.counted)} counted.${totals.left ? ` ${parts(totals.left)} not counted: their stock stays as it is.` : ""} Nothing more can be entered unless it is sent back.`,
       keep: "Keep Counting",
       go: "Submit Count",
       action: () => submitCountAction(countId),
@@ -103,7 +107,7 @@ export function CountActions({ countId, number, status, totals, impact, can }: P
           Cancel Count
         </Button>
       )}
-      {status === "counting" && can.edit && (
+      {status === "counting" && can.edit && (!opening || can.approve) && (
         <Button onClick={() => open("submit")}>
           <Send />
           Submit Count
@@ -115,10 +119,12 @@ export function CountActions({ countId, number, status, totals, impact, can }: P
             <Undo2 />
             Send Back
           </Button>
-          <Button onClick={() => open("approve")} disabled={blocked}>
-            <Check />
-            Approve Count
-          </Button>
+          {!opening && (
+            <Button onClick={() => open("approve")} disabled={blocked}>
+              <Check />
+              Approve Count
+            </Button>
+          )}
         </>
       )}
       <Presence open={current !== null}>

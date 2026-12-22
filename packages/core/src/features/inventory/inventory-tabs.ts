@@ -1,11 +1,11 @@
 /**
- * Primary tabs for Inventory, for `PageTabs`. Purchase Orders has its own. Stock Counts only where
- * the garage counts stock (Track Inventory).
+ * Primary tabs for Inventory, for `PageTabs`. Purchase Orders has its own. Stock Counts shows whether
+ * or not the garage counts stock: before that, it is where the opening count is prepared.
  */
-export const inventoryTabs = (trackQuantity: boolean) => [
+export const INVENTORY_TABS = [
   { href: "/inventory/parts", label: "Parts Catalogue" },
   { href: "/inventory/suppliers", label: "Suppliers" },
-  ...(trackQuantity ? [{ href: "/inventory/counts", label: "Stock Counts" }] : []),
+  { href: "/inventory/counts", label: "Stock Counts" },
 ];
 
 /** Primary tabs for Purchase Orders (its own sidebar item): orders, and Part In for everything received into stock. */

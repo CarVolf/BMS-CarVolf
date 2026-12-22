@@ -62,6 +62,7 @@ describe.skipIf(!url)("Track Inventory from Garage Features (integration)", () =
   afterAll(async () => {
     if (garageId) {
       await db.delete(schema.activityLog).where(eq(schema.activityLog.garageId, garageId));
+      await db.delete(schema.stockMovement).where(eq(schema.stockMovement.garageId, garageId));
       await db.delete(schema.garage).where(eq(schema.garage.id, garageId));
     }
     await db.delete(schema.user).where(inArray(schema.user.id, [superId, adminId]));
@@ -94,6 +95,23 @@ describe.skipIf(!url)("Track Inventory from Garage Features (integration)", () =
       "CarVolf turned off stock quantity tracking for Deshmukh Motors: Back to marking by hand",
       "CarVolf turned on stock quantity tracking for Deshmukh Motors: Owner wants stock counted",
     ]);
+  });
+
+  it("uses the garage's opening count, and refuses while one is still being entered", async () => {
+    asSuper();
+    const [b] = await db.insert(schema.branch).values({ garageId, code: "MAIN", name: "Main", isPrimary: true }).returning();
+    const [p] = await db.insert(schema.part).values({ garageId, partNumber: "OF-1", name: "Oil filter", sellingPrice: 350_00, taxRate: 1800 }).returning();
+    const [c] = await db.insert(schema.stockCount).values({ garageId, branchId: b!.id, number: "SC-0001", kind: "opening", status: "counting" }).returning();
+    await db.insert(schema.stockCountLine).values({ garageId, countId: c!.id, partId: p!.id, counted: "7", onHandWhenCounted: "0" });
+    expect((await featureQueries.garageFeatures(garageId))?.opening).toMatchObject([{ number: "SC-0001", status: "counting", counted: 1, left: 0 }]);
+    expect(await features.setStockTrackingAction({ garageId, trackQuantity: true, reason: "Count is done" })).toMatchObject({ ok: false, message: expect.stringMatching(/SC-0001 at Main is still being counted/) });
+    expect(await setting()).toEqual({ trackQuantity: false });
+
+    await db.update(schema.stockCount).set({ status: "submitted", submittedAt: new Date() }).where(eq(schema.stockCount.id, c!.id));
+    expect(await features.setStockTrackingAction({ garageId, trackQuantity: true, reason: "Count is done" })).toMatchObject({ ok: true, message: expect.stringMatching(/Main starts from SC-0001/) });
+    expect((await db.select().from(schema.stockLevel).where(eq(schema.stockLevel.partId, p!.id)))[0]).toMatchObject({ branchId: b!.id });
+    expect(Number((await db.select().from(schema.stockLevel).where(eq(schema.stockLevel.partId, p!.id)))[0]!.onHand)).toBe(7);
+    expect(await features.setStockTrackingAction({ garageId, trackQuantity: false, reason: "Back to marking by hand" })).toMatchObject({ ok: true });
   });
 
   it("refuses anyone but a Super Admin, and garages that don't exist", async () => {

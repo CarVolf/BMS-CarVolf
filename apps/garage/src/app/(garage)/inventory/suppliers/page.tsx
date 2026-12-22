@@ -12,9 +12,8 @@ import { AddSupplierButton } from "@/features/inventory/suppliers/supplier-actio
 import { SuppliersTable } from "@/features/inventory/suppliers/suppliers-table";
 import { can } from "@bms-carvolf/authorization/access";
 import { parseListParams } from "@bms-carvolf/core/lib/list-params";
-import { getInventorySettings } from "@bms-carvolf/core/features/settings/settings-store";
 import { requireModule } from "@bms-carvolf/core/server/auth/session";
-import { inventoryTabs } from "@bms-carvolf/core/features/inventory/inventory-tabs";
+import { INVENTORY_TABS } from "@bms-carvolf/core/features/inventory/inventory-tabs";
 
 export const metadata: Metadata = { title: "Suppliers" };
 
@@ -28,7 +27,7 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/invent
   const sp = await searchParams;
   const params = parseListParams(sp, SUPPLIER_SORT);
   const status = typeof sp.status === "string" ? sp.status : undefined;
-  const [{ rows, total }, inventory] = await Promise.all([listSuppliers(params, { status }), getInventorySettings(ctx.garage.id)]);
+  const { rows, total } = await listSuppliers(params, { status });
   const canCreate = can(ctx.access, "inventory", "create");
 
   return (
@@ -43,7 +42,7 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/invent
             <ExportCsvButton href="/inventory/suppliers/export" params={sp} access={ctx.access} module="inventory" />
             {canCreate && <AddSupplierButton canEditBank={can(ctx.access, "inventory", "settings")} />}
           </>
-        } tabs={inventoryTabs(inventory.trackQuantity)} label="Inventory sections" />
+        } tabs={INVENTORY_TABS} label="Inventory sections" />
       <TabsRow
         filters={
           <TableToolbar inline placeholder="Name, contact, phone or GSTIN">

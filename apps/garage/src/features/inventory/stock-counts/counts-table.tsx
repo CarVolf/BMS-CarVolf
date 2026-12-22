@@ -7,9 +7,8 @@ import { StatusBadge } from "@/components/carvolf/status-badge";
 import { ClearFiltersButton } from "@/components/data-table/clear-filters";
 import { columnHelper, DataTable, type Columns } from "@/components/data-table/data-table";
 import { EmptyState } from "@/components/layout/empty-state";
-import { stockCountStatus } from "@bms-carvolf/core/config/status";
 import type { CountRow } from "@bms-carvolf/core/features/inventory/stock-counts/queries";
-import { COUNT_KIND_LABELS } from "@bms-carvolf/core/features/inventory/stock-counts/schemas";
+import { COUNT_KIND_LABELS, countTag } from "@bms-carvolf/core/features/inventory/stock-counts/schemas";
 import { formatDate, formatNumber } from "@bms-carvolf/utils/format";
 
 const col = columnHelper<CountRow>();
@@ -37,17 +36,17 @@ const columns: Columns<CountRow> = [
     cell: ({ row }) => <span className="line-clamp-2">{row.original.categories?.join(", ") ?? COUNT_KIND_LABELS[row.original.kind]}</span>,
   }),
   col.accessor("counted", { header: "Counted", cell: ({ row }) => formatNumber(row.original.counted) }),
-  col.accessor("differences", { header: "Differences", cell: ({ row }) => formatNumber(row.original.differences) }),
+  col.accessor("differences", { header: "Differences", cell: ({ row }) => (row.original.kind === "opening" ? <span className="text-muted-foreground">—</span> : formatNumber(row.original.differences)) }),
   col.accessor("status", {
     header: "Status",
     cell: ({ row }) => {
-      const tag = stockCountStatus[row.original.status];
+      const tag = countTag(row.original);
       return <StatusBadge tone={tag.color}>{tag.label}</StatusBadge>;
     },
   }),
 ];
 
-export function CountsTable({ rows, filtered }: { rows: CountRow[]; filtered: boolean }) {
+export function CountsTable({ rows, filtered, opening }: { rows: CountRow[]; filtered: boolean; opening: boolean }) {
   const router = useRouter();
   return (
     <DataTable
@@ -61,7 +60,7 @@ export function CountsTable({ rows, filtered }: { rows: CountRow[]; filtered: bo
         filtered ? (
           <EmptyState icon={ClipboardCheck} title="No counts match" description="Try another count number, or clear the filters." action={<ClearFiltersButton />} />
         ) : (
-          <EmptyState icon={ClipboardCheck} title="No stock counts yet" description="Count the shelves and correct the difference. Stock changes only when a count is approved." />
+          <EmptyState icon={ClipboardCheck} title="No stock counts yet" description={opening ? "Count every part on the shelves. Work can go on meanwhile." : "Count the shelves and correct the difference. Stock changes only when a count is approved."} />
         )
       }
     />
