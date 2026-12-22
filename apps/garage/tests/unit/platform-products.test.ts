@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { PRODUCT_LINES_REMOVABLE, PRODUCTS, RELEASED_PRODUCTS } from "@bms-carvolf/config/products";
+import { BRANCH_LINES_ENABLED, PRODUCT_LINES_REMOVABLE, PRODUCTS, RELEASED_PRODUCTS } from "@bms-carvolf/config/products";
 import { newGarageLinesError, setProductLineSchema } from "@bms-carvolf/core/features/platform/products/schemas";
 
 const GARAGE = "0190a3b4-0000-7000-8000-000000000010";
 
 describe("product line rules", () => {
   // Open it only once CarVolf-API applies product lines (docs/architecture/product-lines-plan.md, section 5).
-  it("keeps the gate closed", () => {
+  it("keeps both gates closed", () => {
     expect(PRODUCT_LINES_REMOVABLE).toBe(false);
+    expect(BRANCH_LINES_ENABLED).toBe(false);
   });
 
   it("switches only released lines, with a reason", () => {

@@ -13,7 +13,7 @@ import { garageModules, landingPath, navModules, WORKFLOW_MODULES, type Workflow
 const ALL_STEPS = Object.fromEntries(WORKFLOW_MODULES.map((m) => [m, true])) as WorkflowSwitches;
 
 const modulesFor = (plan: string, workflow: WorkflowSwitches | null, products: readonly string[] = DEFAULT_PRODUCTS) =>
-  garageModules({ planModules: PLAN_MODULE_DEFAULTS[plan]!, overrides: [], products, workflow });
+  garageModules({ planModules: PLAN_MODULE_DEFAULTS[plan]!, overrides: [], products, branchProducts: [], workflow });
 
 function sidebar(plan: string, role: (typeof ROLE_TEMPLATES)[number], workflow: WorkflowSwitches | null, products?: readonly string[]) {
   const access = { modules: modulesFor(plan, workflow, products), permissions: role.permissions };

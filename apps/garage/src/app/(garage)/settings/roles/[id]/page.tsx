@@ -48,7 +48,8 @@ export default async function RolePage({ params, searchParams }: PageProps<"/set
           <RoleMatrix
             key={role.updatedAt.toISOString()}
             role={{ id: role.id, key: role.key, name: role.name, description: role.description, isSystem: role.isSystem, permissions: role.permissions }}
-            enabledModules={ctx.access.modules}
+            garageModules={ctx.garageModules}
+            products={ctx.products}
             assignedCount={assigned.length}
             isAdminRole={role.key === ADMIN_ROLE_KEY}
             canDeleteDefault={ctx.staff?.roleKey === ADMIN_ROLE_KEY}

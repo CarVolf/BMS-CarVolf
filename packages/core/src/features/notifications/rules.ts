@@ -29,11 +29,11 @@ export type RecipientCandidate = {
   branchIds: readonly string[];
 };
 
-export type GarageModules = GarageModuleSources & { workflow?: Partial<WorkflowSwitches> | null };
+export type GarageModules = GarageModuleSources & { branchProducts: readonly string[]; workflow?: Partial<WorkflowSwitches> | null };
 
 /**
  * Who receives an event. The same rules as the session (src/server/auth/session.ts):
- * the module must be enabled for the garage (plan and overrides within its product lines, plus always-on, minus workflow steps it left off) and the person's
+ * the module must be in use at the event's branch (`branchProducts`: its stored lines) and enabled for the garage (plan and overrides within its product lines, plus always-on, minus workflow steps it left off) and the person's
  * role must grant "view" on it; with a branch, Garage Admins and staff without assignments
  * see every branch, everyone else only their assigned ones. The actor never notifies themselves.
  */

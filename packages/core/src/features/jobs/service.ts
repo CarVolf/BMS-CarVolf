@@ -10,7 +10,7 @@ import { RWR_REASONS } from "../../config/checklists";
 import { releaseWorkOrderReservations } from "../job-sheets/service";
 import { notify } from "../notifications/notify";
 import { addJobEvent } from "./events";
-import { inBranches, scopeOf, type RecordScope } from "../../server/db/record-scope";
+import { inBranches, LINE_OFF_AT_BRANCH, lineOffAt, scopeOf, type RecordScope } from "../../server/db/record-scope";
 
 /*
  * The visit. One job = one Job ID (CVG001_0142) from arrival to exit. Every function runs in
@@ -66,6 +66,7 @@ export async function lockJob(tx: Tx, scope: RecordScope, id: string): Promise<J
     .where(and(eq(job.id, id), eq(job.garageId, garageId), inBranches(job.branchId, branchIds)))
     .for("update");
   if (!row) throw new JobError("This job no longer exists.");
+  if (lineOffAt(scope, row.branchId, row.productKey)) throw new JobError(LINE_OFF_AT_BRANCH);
   return row;
 }
 
@@ -140,6 +141,7 @@ export async function checkInVehicle(tx: Tx, ctx: ServiceActor, input: CheckInIn
     .from(branch)
     .where(and(eq(branch.id, input.branchId), eq(branch.garageId, g), eq(branch.status, "active"), sql`${branch.deletedAt} is null`));
   if (!b) throw new JobError("Branch not found.");
+  if (lineOffAt(ctx, b.id, "garage")) throw new JobError("This branch doesn't take jobs. Choose another branch.");
   if (input.advisorStaffId) {
     const [s] = await tx.select({ id: staff.id }).from(staff).where(and(eq(staff.id, input.advisorStaffId), eq(staff.garageId, g)));
     if (!s) throw new JobError("Service advisor not found.");

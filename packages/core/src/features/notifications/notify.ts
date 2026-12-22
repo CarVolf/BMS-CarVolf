@@ -1,6 +1,6 @@
 import "server-only";
 import { and, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
-import { garageModuleOverride, garageProduct, garageSetting, garageSubscription, notification, planModule, role, staff, staffBranch } from "@bms-carvolf/database/schema";
+import { branchProduct, garageModuleOverride, garageProduct, garageSetting, garageSubscription, notification, planModule, role, staff, staffBranch } from "@bms-carvolf/database/schema";
 import type { DbOrTx } from "../../server/db/types";
 import type { ModuleKey } from "@bms-carvolf/config/modules";
 import { staffPermissions, type ModuleOverride } from "@bms-carvolf/authorization/access";
@@ -35,7 +35,7 @@ const ALERTS_KEY: SettingKey = "alerts";
 const WORKFLOW_KEY: SettingKey = "workflow";
 
 /** Active, login-holding staff of the garage (minus the actor) with the garage-level facts the rules need. */
-async function loadCandidates(tx: DbOrTx, garageId: string, actorId: string | null) {
+async function loadCandidates(tx: DbOrTx, garageId: string, actorId: string | null, branchId: string | null) {
   return tx
     .select({
       userId: staff.userId,
@@ -45,6 +45,9 @@ async function loadCandidates(tx: DbOrTx, garageId: string, actorId: string | nu
       planModules: sql<string[]>`coalesce((select array_agg(${planModule.moduleKey}) from ${planModule} inner join ${garageSubscription} on ${garageSubscription.planId} = ${planModule.planId} where ${garageSubscription.garageId} = ${garageId} and ${garageSubscription.status} in ('trialing', 'active', 'past_due')), '{}'::text[])`,
       overrides: sql<ModuleOverride[]>`coalesce((select json_agg(json_build_object('moduleKey', ${garageModuleOverride.moduleKey}, 'enabled', ${garageModuleOverride.enabled})) from ${garageModuleOverride} where ${garageModuleOverride.garageId} = ${garageId}), '[]'::json)`,
       products: sql<string[]>`coalesce((select array_agg(${garageProduct.productKey}) from ${garageProduct} where ${garageProduct.garageId} = ${garageId}), '{}'::text[])`,
+      branchProducts: branchId
+        ? sql<string[]>`coalesce((select array_agg(${branchProduct.productKey}) from ${branchProduct} where ${branchProduct.garageId} = ${garageId} and ${branchProduct.branchId} = ${branchId}), '{}'::text[])`
+        : sql<string[]>`'{}'::text[]`,
       alerts: sql<unknown>`(select ${garageSetting.value} from ${garageSetting} where ${garageSetting.garageId} = ${garageId} and ${garageSetting.key} = ${ALERTS_KEY})`,
       workflow: sql<unknown>`(select ${garageSetting.value} from ${garageSetting} where ${garageSetting.garageId} = ${garageId} and ${garageSetting.key} = ${WORKFLOW_KEY})`,
     })
@@ -65,13 +68,13 @@ async function loadCandidates(tx: DbOrTx, garageId: string, actorId: string | nu
 export async function notify(tx: DbOrTx, ctx: NotifyActor, input: NotifyInput): Promise<number> {
   const garageId = ctx.garage.id;
   const actorId = ctx.user?.id ?? null;
-  const rows = await loadCandidates(tx, garageId, actorId);
+  const rows = await loadCandidates(tx, garageId, actorId, input.branchId ?? null);
   if (rows.length === 0) return 0;
   const first = rows[0]!;
   if (!pushEnabled(parseAlertSettings(first.alerts), input.event)) return 0;
   const userIds = selectRecipients(
     rows.map((r) => ({ userId: r.userId!, roleKey: r.roleKey, permissions: staffPermissions(r.permissions), branchIds: r.branchIds ?? [] })),
-    { planModules: first.planModules ?? [], overrides: first.overrides ?? [], products: first.products ?? [], workflow: parseWorkflowSettings(first.workflow) },
+    { planModules: first.planModules ?? [], overrides: first.overrides ?? [], products: first.products ?? [], branchProducts: first.branchProducts ?? [], workflow: parseWorkflowSettings(first.workflow) },
     { module: input.module, branchId: input.branchId, actorId },
   );
   if (userIds.length === 0) return 0;

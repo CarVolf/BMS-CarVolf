@@ -69,6 +69,12 @@ export const DEFAULT_PRODUCTS: readonly ProductKey[] = ["garage", "inventory"];
  */
 export const PRODUCT_LINES_REMOVABLE: boolean = false;
 
+/**
+ * Whether a business can narrow a branch to some of its lines. Stays false until CarVolf-API
+ * applies branch lines too (same plan, section 5); stored rows are honoured either way.
+ */
+export const BRANCH_LINES_ENABLED: boolean = false;
+
 /** Lines CarVolf can switch on today. */
 export const RELEASED_PRODUCTS: readonly ProductKey[] = PRODUCTS.filter((p) => p.released).map((p) => p.key);
 
@@ -89,6 +95,15 @@ export function productDef(key: ProductKey): ProductDef {
 export function productLines(stored: readonly string[]): ProductKey[] {
   const keys: readonly string[] = stored.length === 0 ? DEFAULT_PRODUCTS : stored;
   return PRODUCTS.filter((p) => p.released && keys.includes(p.key)).map((p) => p.key);
+}
+
+/**
+ * The lines one branch uses: every line the business has, or the ones it was narrowed to. A
+ * narrowed branch whose lines are all off for the business has none left: shared modules only,
+ * never all of them again.
+ */
+export function branchLines(garageLines: readonly ProductKey[], stored: readonly string[]): ProductKey[] {
+  return stored.length === 0 ? [...garageLines] : garageLines.filter((k) => stored.includes(k));
 }
 
 /** Whether a business with these lines (from `productLines`) can have this module at all. */

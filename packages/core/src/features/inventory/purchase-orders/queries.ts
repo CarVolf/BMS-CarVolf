@@ -1,4 +1,5 @@
 import "server-only";
+import { branchAllows } from "@bms-carvolf/authorization/access";
 import { fitOf, partFitIndex } from "../parts/fit-queries";
 import { getInventorySettings } from "../../settings/settings-store";
 import { and, asc, count, desc, eq, exists, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
@@ -125,7 +126,8 @@ export type PoFormOptions = Awaited<ReturnType<typeof purchaseOrderFormOptions>>
 export async function purchaseOrderFormOptions() {
   const ctx = await requireModule("inventory");
   const g = ctx.garage.id;
-  const branchIds = ctx.branches.map((b) => b.id);
+  const branches = ctx.branches.filter((b) => branchAllows(b, "inventory"));
+  const branchIds = branches.map((b) => b.id);
   const [suppliers, parts, levels, inventory, fits] = await Promise.all([
     db
       .select({ id: supplier.id, name: supplier.name, paymentTermsDays: supplier.paymentTermsDays, isDefault: supplier.isDefault, isActive: supplier.isActive })
@@ -169,7 +171,7 @@ export async function purchaseOrderFormOptions() {
   if (trackQuantity) for (const l of levels) (available[l.partId] ??= {})[l.branchId] = l.available;
   return {
     suppliers,
-    branches: ctx.branches.map((b) => ({ id: b.id, name: b.name })),
+    branches: branches.map((b) => ({ id: b.id, name: b.name })),
     defaultBranchId: ctx.branch.id,
     // fits: the cars each part fits, shown in the part pickers ("Maruti Suzuki Swift, Dzire").
     parts: parts.map(({ isUniversal, ...p }) => ({ ...p, available: available[p.id] ?? {}, fits: fitOf(fits, { id: p.id, isUniversal }).fits })),

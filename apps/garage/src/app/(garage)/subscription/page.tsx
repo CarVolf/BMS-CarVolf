@@ -44,8 +44,8 @@ export default async function SubscriptionPage() {
   const { live, usage, plans, addons, pendingRequest } = data;
   const canSwitch = can(ctx.access, "subscription", "settings");
   const daysLeftInPeriod = live ? daysUntil(live.status === "trialing" && live.trialEndsAt ? live.trialEndsAt : live.currentPeriodEnd) : null;
-  // What the garage has switched on (plan plus CarVolf's overrides), in menu order.
-  const included = MODULES.filter((m) => m.release <= CURRENT_RELEASE && !ALWAYS_ON.includes(m.key) && !("feature" in m && m.feature) && ctx.access.modules.includes(m.key));
+  // What the garage has switched on at any branch (plan plus CarVolf's overrides), in menu order.
+  const included = MODULES.filter((m) => m.release <= CURRENT_RELEASE && !ALWAYS_ON.includes(m.key) && !("feature" in m && m.feature) && ctx.garageModules.includes(m.key));
   const tag = live ? subscriptionStatus[live.status]! : null;
   // Older rows (the seed) have no stored price; fall back to the plan's list price.
   const periodAmount = live ? (live.price ?? periodPrice(live, live.cycle)) : null;

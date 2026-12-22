@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { ALWAYS_ON, MODULE_KEYS, PLAN_MODULE_DEFAULTS } from "@bms-carvolf/config/modules";
 import { byRoleOrder, ROLE_TEMPLATES, roleTemplate } from "@bms-carvolf/config/role-templates";
-import { can, enabledModules, garageModules, landingPath, sanitizePermissions, visibleModules } from "@bms-carvolf/authorization/access";
+import { branchAllows, can, enabledModules, garageModules, landingPath, sanitizePermissions, visibleModules } from "@bms-carvolf/authorization/access";
 
 /** A garage with nothing stored: no plan, no overrides, the default product lines. */
-const NONE = { planModules: [], overrides: [], products: [] };
+const NONE = { planModules: [], overrides: [], products: [], branchProducts: [] };
 
 describe("enabledModules", () => {
   it("adds always-on modules to the plan", () => {
@@ -54,6 +54,24 @@ describe("product lines", () => {
     for (const key of ["check_in", "inspections", "estimates", "job_sheets", "job_services", "qc", "delivery", "rwr", "completed"]) expect(mods).not.toContain(key);
     for (const key of ["inventory", "customers", "vehicles", "invoices", "payments", "staff", "reports"]) expect(mods).toContain(key);
     expect(garageModules({ ...everything, products: ["garage"] })).not.toContain("inventory");
+  });
+
+  it("narrows a branch to its own lines", () => {
+    const at = (branchProducts: string[], products: string[] = []) => garageModules({ ...everything, products, branchProducts });
+    expect(at(["inventory"])).toEqual(garageModules({ ...everything, products: ["inventory"] }));
+    expect(at(["garage", "inventory"])).toEqual(at([]));
+    // A branch never gets a line the garage lost, and doesn't fall back to all of them.
+    const none = at(["garage"], ["inventory"]);
+    expect(none).toContain("customers");
+    expect(none).not.toContain("job_sheets");
+    expect(none).not.toContain("inventory");
+    for (const key of ALWAYS_ON) expect(none).toContain(key);
+  });
+
+  it("answers for another branch, and doesn't limit one whose lines aren't loaded", () => {
+    expect(branchAllows({ products: ["inventory"] }, "job_sheets")).toBe(false);
+    expect(branchAllows({ products: ["inventory"] }, "customers")).toBe(true);
+    expect(branchAllows({}, "job_sheets")).toBe(true);
   });
 
   it("gives the default lines when none are stored", () => {

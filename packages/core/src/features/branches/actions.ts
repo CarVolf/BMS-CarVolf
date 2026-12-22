@@ -14,6 +14,7 @@ import { branchAllowance, findBranch } from "./queries";
 import {
   addressValue,
   baySchema,
+  branchLinesSchema,
   branchSchema,
   facilitiesSchema,
   hoursFormSchema,
@@ -23,11 +24,14 @@ import {
   BAY_TYPE_LABELS,
   type BayInput,
   type BranchInput,
+  type BranchLinesInput,
   type FacilitiesInput,
   type HoursInput,
   type NewBranchInput,
 } from "./schemas";
 import { isUuid, GONE_RESULT } from "../../lib/validation";
+import { BRANCH_LINES_ENABLED } from "@bms-carvolf/config/products";
+import { BranchLinesError, setBranchLines } from "./lines";
 
 function forbidden(err: unknown): ActionResult<never> {
   if (err instanceof ForbiddenError) return { ok: false, message: err.message };
@@ -314,4 +318,28 @@ export async function deleteBay(bayId: string): Promise<ActionResult> {
   if (!removed) return { ok: false, message: "This bay no longer exists." };
   updateGarageTags(g, "bays");
   return { ok: true, data: undefined, message: `${removed.name} deleted.` };
+}
+
+/**
+ * Product Lines tab: which of the garage's lines this branch uses. Needs the branches settings
+ * right (Garage Admin by default). Refused while the gate is closed, whatever the screen shows.
+ */
+export async function saveBranchLines(branchId: string, input: BranchLinesInput): Promise<ActionResult> {
+  if (!isUuid(branchId)) return GONE_RESULT;
+  let ctx;
+  try {
+    ctx = await assertCan("branches", "settings");
+  } catch (err) {
+    return forbidden(err);
+  }
+  if (!BRANCH_LINES_ENABLED) return { ok: false, message: "Product lines can't be set per branch yet: the phone app would still show them." };
+  const parsed = branchLinesSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? CHECK_FIELDS, fieldErrors: fieldErrorsFrom(parsed.error) };
+  try {
+    const r = await db.transaction((tx) => setBranchLines(tx, ctx, branchId, parsed.data.products));
+    return { ok: true, data: undefined, message: r.changed ? `${r.name}'s product lines saved. Signed-in staff see it within a minute.` : "Nothing to change: it's already that way." };
+  } catch (err) {
+    if (err instanceof BranchLinesError) return { ok: false, message: err.message };
+    throw err;
+  }
 }

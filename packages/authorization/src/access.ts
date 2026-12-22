@@ -1,5 +1,5 @@
 import { ALWAYS_ON, isModuleKey, LANDING_ORDER, SCREEN_MODULES, CURRENT_RELEASE, moduleDef, type ModuleDef, type ModuleKey, type Right } from "@bms-carvolf/config/modules";
-import { moduleInLines, productLines } from "@bms-carvolf/config/products";
+import { branchLines, moduleInLines, productLines, type ProductKey } from "@bms-carvolf/config/products";
 import type { Permissions } from "@bms-carvolf/config/role-templates";
 
 /**
@@ -43,9 +43,20 @@ export const WORKFLOW_MODULES = ["check_in", "inspections", "qc"] as const satis
 export type WorkflowModule = (typeof WORKFLOW_MODULES)[number];
 export type WorkflowSwitches = Record<WorkflowModule, boolean>;
 
-/** Modules a garage uses: what it has (enabledModules) minus the workflow steps it left off. */
-export function garageModules({ workflow, ...sources }: GarageModuleSources & { workflow?: Partial<WorkflowSwitches> | null }): ModuleKey[] {
-  return enabledModules(sources).filter((m) => !(WORKFLOW_MODULES as readonly string[]).includes(m) || workflow?.[m as WorkflowModule] === true);
+/**
+ * Modules in use at one branch: what the garage has (enabledModules), minus the workflow steps it
+ * left off, limited to the branch's product lines. `branchProducts` is that branch's stored
+ * branch_product keys; an empty list means every line, which is also the garage-wide answer.
+ */
+export function garageModules({
+  workflow,
+  branchProducts,
+  ...sources
+}: GarageModuleSources & { branchProducts: readonly string[]; workflow?: Partial<WorkflowSwitches> | null }): ModuleKey[] {
+  const lines = branchLines(productLines(sources.products), branchProducts);
+  return enabledModules(sources)
+    .filter((m) => ALWAYS_ON.includes(m) || moduleInLines(m, lines))
+    .filter((m) => !(WORKFLOW_MODULES as readonly string[]).includes(m) || workflow?.[m as WorkflowModule] === true);
 }
 
 /** Drop unknown modules/rights from stored role JSON so bad data can't grant anything. */
@@ -80,6 +91,15 @@ export function can(access: Access | null | undefined, module: ModuleKey, right:
  */
 export function hasModule(access: Access | null | undefined, module: ModuleKey): boolean {
   return Boolean(access?.modules.includes(module));
+}
+
+/**
+ * Whether a branch uses the lines that bring this module. For choosing or checking a branch other
+ * than the current one; `can` answers for the current one. A branch without its lines loaded (system
+ * jobs) isn't limited.
+ */
+export function branchAllows(branch: { products?: readonly ProductKey[] }, module: ModuleKey): boolean {
+  return !branch.products || moduleInLines(module, branch.products);
 }
 
 /** A feature switch (ModuleDef.feature) the garage has on. Features carry no role rights. */

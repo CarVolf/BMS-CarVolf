@@ -29,6 +29,7 @@ import { SUPPORT_STAFF_ID } from "@/lib/support";
 import { appSurface } from "@bms-carvolf/authorization/surface";
 import { MFA_SETUP_PATH, sessionPolicy, sessionUsable } from "@bms-carvolf/authorization/session-policy";
 import { isModuleKey, PLATFORM_AREAS, type ModuleKey, type PlatformArea, type Right } from "@bms-carvolf/config/modules";
+import { branchLines, productLines, type ProductKey } from "@bms-carvolf/config/products";
 
 /**
  * Data Access Layer for identity and access. This, not proxy.ts, is the security boundary:
@@ -56,9 +57,13 @@ export type AppContext = {
   memberships: { garageId: string; garageName: string; garageCode: string }[];
   garage: { id: string; name: string; code: string; status: string } | null;
   staff: { id: string; name: string; roleKey: string | null; roleName: string | null } | null;
-  branches: { id: string; name: string; code: string; isPrimary: boolean }[];
+  /** `products`: the lines each branch uses. */
+  branches: { id: string; name: string; code: string; isPrimary: boolean; products: ProductKey[] }[];
   branch: { id: string; name: string; code: string } | null;
   access: Access | null;
+  /** The garage's product lines, and every module it uses at any branch (`access.modules` is for the current branch only). */
+  products: ProductKey[];
+  garageModules: ModuleKey[];
   /** True while a CarVolf Super Admin works inside `garage` from the console (Open Garage). */
   support: boolean;
   /** The support grant in use, while `support` is true: its id and when it ends (ISO time). */
@@ -74,6 +79,9 @@ export type GarageContext = AppContext & {
 
 const LIVE_SUBSCRIPTION = ["trialing", "active", "past_due"] as const;
 const USABLE_GARAGE = ["trial", "active"];
+
+/** A branch's stored product lines (branch_product), read with the branch. */
+const branchProducts = sql<string[]>`coalesce((select json_agg(bp.product_key) from branch_product bp where bp.branch_id = "branch"."id"), '[]'::json)`;
 
 /**
  * Validates the session and resolves garage, branch and access on every request.
@@ -146,6 +154,8 @@ async function loadContext(): Promise<AppContext | null> {
     branches: [],
     branch: null,
     access: null,
+    products: [],
+    garageModules: [],
     support: false,
     supportGrant: null,
   };
@@ -190,7 +200,7 @@ async function loadContext(): Promise<AppContext | null> {
           .leftJoin(role, eq(staff.roleId, role.id))
           .where(and(eq(staff.garageId, active.garageId), eq(staff.userId, userId))),
     db
-      .select({ id: branch.id, name: branch.name, code: branch.code, isPrimary: branch.isPrimary })
+      .select({ id: branch.id, name: branch.name, code: branch.code, isPrimary: branch.isPrimary, products: branchProducts })
       .from(branch)
       .where(and(eq(branch.garageId, active.garageId), eq(branch.status, "active"), isNull(branch.deletedAt)))
       .orderBy(asc(branch.name)),
@@ -216,11 +226,13 @@ async function loadContext(): Promise<AppContext | null> {
       .where(and(eq(garageSetting.garageId, active.garageId), eq(garageSetting.key, "workflow"))),
   ]);
   if (!member) return base;
+  const products = productLines(productRows.map((r) => r.key));
+  const garageBranches = allBranches.map((b) => ({ ...b, products: branchLines(products, b.products) }));
   // Garage Admins and staff without explicit assignments see every branch.
   const branches =
     member.roleKey === "garage_admin" || assigned.length === 0
-      ? allBranches
-      : allBranches.filter((b) => assigned.some((a) => a.branchId === b.id));
+      ? garageBranches
+      : garageBranches.filter((b) => assigned.some((a) => a.branchId === b.id));
   const preferredBranch = preference(BRANCH_COOKIE, BRANCH_HEADER);
   const home = assigned.find((a) => a.isHome)?.branchId;
   const activeBranch =
@@ -229,7 +241,7 @@ async function loadContext(): Promise<AppContext | null> {
     branches.find((b) => b.isPrimary) ??
     branches[0];
 
-  const planModules = planModuleRows.map((r) => r.key);
+  const sources = { planModules: planModuleRows.map((r) => r.key), overrides, products: productRows.map((r) => r.key), workflow: parseWorkflowSettings(workflowRow?.value) };
 
   return {
     ...base,
@@ -238,9 +250,11 @@ async function loadContext(): Promise<AppContext | null> {
     branches,
     branch: activeBranch ? { id: activeBranch.id, name: activeBranch.name, code: activeBranch.code } : null,
     access: {
-      modules: garageModules({ planModules, overrides, products: productRows.map((r) => r.key), workflow: parseWorkflowSettings(workflowRow?.value) }),
+      modules: garageModules({ ...sources, branchProducts: allBranches.find((b) => b.id === activeBranch?.id)?.products ?? [] }),
       permissions: staffPermissions(member.permissions),
     },
+    products,
+    garageModules: garageModules({ ...sources, branchProducts: [] }),
     support: Boolean(supported),
     supportGrant: supported ? { id: supported.grantId, expiresAt: supported.expiresAt.toISOString() } : null,
   };

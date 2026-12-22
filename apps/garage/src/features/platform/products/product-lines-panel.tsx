@@ -71,7 +71,7 @@ export function ProductLinesPanel({ garage, planName, lines, superAdmin, removab
 function PlanNote({ line, planName }: { line: ProductLineRow; planName: string | null }) {
   const plan = planName ? `The ${planName} plan` : "The garage has no live plan, which";
   if (line.included.length === 0) {
-    return <p className="text-sm text-warning">{plan} includes none of its screens, so staff see nothing from this line.</p>;
+    return <p className="text-sm text-warning-text">{plan} includes none of its screens, so staff see nothing from this line.</p>;
   }
   return (
     <p className="text-sm text-muted-foreground">

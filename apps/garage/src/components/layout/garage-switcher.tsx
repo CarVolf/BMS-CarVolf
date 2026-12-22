@@ -67,7 +67,9 @@ export function GarageSwitcher({ garageName, branches, activeId }: { garageName:
             onValueChange={(value) => {
               if (!value || value === active?.id) return;
               startTransition(async () => {
-                if ((await setActiveBranch(String(value))).ok) router.refresh();
+                const r = await setActiveBranch(String(value));
+                if (r.ok && r.goHome) router.push("/");
+                if (r.ok) router.refresh();
               });
             }}
           >

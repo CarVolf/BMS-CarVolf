@@ -15,7 +15,7 @@ const perms = (key: string) => roleTemplate(key)!.permissions;
 const person = (userId: string, roleKey: string, branchIds: string[] = []): RecipientCandidate => ({ userId, roleKey, permissions: perms(roleKey), branchIds });
 
 const ALL_STEPS = { check_in: true, inspections: true, qc: true };
-const garage = { planModules: ["check_in", "qc", "inventory", "invoices", "payments", "rwr", "job_sheets"], overrides: [], products: [], workflow: ALL_STEPS };
+const garage = { planModules: ["check_in", "qc", "inventory", "invoices", "payments", "rwr", "job_sheets"], overrides: [], products: [], branchProducts: [], workflow: ALL_STEPS };
 const team = [
   person("admin", "garage_admin", ["b2"]),
   person("advisor", "cco"),
@@ -31,6 +31,11 @@ describe("selectRecipients", () => {
     expect(selectRecipients(team, { ...garage, products: ["inventory"] }, { module: "inventory" })).toContain("store");
   });
 
+  it("tells no one about a line the event's branch doesn't use", () => {
+    expect(selectRecipients(team, { ...garage, branchProducts: ["inventory"] }, { module: "job_sheets", branchId: "b1" })).toEqual([]);
+    expect(selectRecipients(team, { ...garage, branchProducts: ["inventory"] }, { module: "inventory", branchId: "b1" })).toContain("store");
+  });
+
   it("needs view on the module through the role", () => {
     expect(selectRecipients(team, garage, { module: "qc" }).sort()).toEqual(["admin", "qc"]);
     expect(selectRecipients(team, garage, { module: "inventory" })).toContain("tech");
@@ -38,8 +43,8 @@ describe("selectRecipients", () => {
   });
 
   it("needs the module enabled for the garage (plan, then overrides)", () => {
-    expect(selectRecipients(team, { planModules: ["check_in"], overrides: [], products: [], workflow: ALL_STEPS }, { module: "qc" })).toEqual([]);
-    expect(selectRecipients(team, { planModules: ["check_in"], overrides: [{ moduleKey: "qc", enabled: true }], products: [], workflow: ALL_STEPS }, { module: "qc" }).sort()).toEqual(["admin", "qc"]);
+    expect(selectRecipients(team, { planModules: ["check_in"], overrides: [], products: [], branchProducts: [], workflow: ALL_STEPS }, { module: "qc" })).toEqual([]);
+    expect(selectRecipients(team, { planModules: ["check_in"], overrides: [{ moduleKey: "qc", enabled: true }], products: [], branchProducts: [], workflow: ALL_STEPS }, { module: "qc" }).sort()).toEqual(["admin", "qc"]);
     expect(selectRecipients(team, { ...garage, overrides: [{ moduleKey: "qc", enabled: false }] }, { module: "qc" })).toEqual([]);
   });
 

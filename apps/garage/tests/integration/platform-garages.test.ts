@@ -149,6 +149,8 @@ describe.skipIf(!url)("platform garages (integration)", () => {
       branches: [],
       branch: null,
       access: null,
+      products: [],
+      garageModules: [],
     };
     const [st] = await db.select({ id: schema.state.id, gstCode: schema.state.gstCode }).from(schema.state).limit(1);
     if (st) {

@@ -12,7 +12,7 @@ import { issueReservedStock, issueShortStock, releaseStock, reserveStock } from 
 import { documentTotals, lineAmounts } from "../../lib/money";
 import { fromMilli, toMilli } from "../../lib/quantity";
 import type { GarageContext } from "../../server/auth/session";
-import { inBranches, scopeOf, type RecordScope } from "../../server/db/record-scope";
+import { inBranches, LINE_OFF_AT_BRANCH, lineOffAt, scopeOf, someLineOff, type RecordScope } from "../../server/db/record-scope";
 
 /*
  * Job card (work_order) core: creation, priced lines with stock reservation, and syncing a
@@ -97,6 +97,10 @@ export async function lockWorkOrder(tx: Tx, scope: RecordScope, id: string): Pro
     )
     .for("update");
   if (!row) throw new WorkOrderError("This job card no longer exists.");
+  if (someLineOff(scope)) {
+    const [visit] = await tx.select({ branchId: job.branchId, productKey: job.productKey }).from(job).where(and(eq(job.id, row.jobId), eq(job.garageId, garageId)));
+    if (visit && lineOffAt(scope, visit.branchId, visit.productKey)) throw new WorkOrderError(LINE_OFF_AT_BRANCH);
+  }
   return row;
 }
 

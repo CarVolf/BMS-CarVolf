@@ -115,7 +115,8 @@ describe.skipIf(!url)("reference data cache (integration)", () => {
       garage: { id: ids.a, name: "Cache A Garage", code: `CA${stamp}`, status: "active" },
       staff: { id: "cache-staff", name: "Owner", roleKey: "garage_admin", roleName: "Garage Admin" },
       branch: { id: ids.aMain, name: "A Main", code: "MAIN" },
-      branches: [{ id: ids.aMain, name: "A Main", code: "MAIN", isPrimary: true }],
+      branches: [{ id: ids.aMain, name: "A Main", code: "MAIN", isPrimary: true, products: ["garage", "inventory"] }],
+      products: ["garage", "inventory"],
       access: { modules: [], permissions: {} },
       support: false,
     };

@@ -13,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { FormField } from "@/components/forms/form-field";
 import { useUnsavedChanges } from "@/components/forms/use-unsaved-changes";
 import { CURRENT_RELEASE, MODULE_GROUPS, MODULES, SCREEN_MODULES, RIGHTS, type ModuleKey, type Right } from "@bms-carvolf/config/modules";
+import { moduleInLines, type ProductKey } from "@bms-carvolf/config/products";
 import type { Permissions } from "@bms-carvolf/config/role-templates";
 import { deleteRole, resetRoleToTemplate, saveRole } from "@bms-carvolf/core/features/staff/role-actions";
 import { normalizePermissions } from "@bms-carvolf/core/features/staff/rules";
@@ -24,7 +25,9 @@ const RIGHT_LABELS: Record<Right, string> = { view: "View", create: "Create", ed
 type Props = {
   role: { id: string; key: string; name: string; description: string | null; isSystem: boolean; permissions: Permissions };
   /** Modules the garage's plan includes; others are marked "Not in plan". */
-  enabledModules: readonly ModuleKey[];
+  /** Every module the garage uses at any branch, and its product lines: they explain a module nobody can open. */
+  garageModules: readonly ModuleKey[];
+  products: readonly ProductKey[];
   assignedCount: number;
   isAdminRole: boolean;
   /** The signed-in person is a Garage Admin, who may delete default (system) roles. */
@@ -33,7 +36,7 @@ type Props = {
 
 type Mod = (typeof MODULES)[number];
 
-export function RoleMatrix({ role, enabledModules, assignedCount, isAdminRole, canDeleteDefault = false }: Props) {
+export function RoleMatrix({ role, garageModules, products, assignedCount, isAdminRole, canDeleteDefault = false }: Props) {
   const router = useRouter();
   const [perms, setPerms] = useState<Permissions>(role.permissions);
   const [name, setName] = useState(role.name);
@@ -99,7 +102,7 @@ export function RoleMatrix({ role, enabledModules, assignedCount, isAdminRole, c
                 onCheckedChange={(on) => setRow(m.key, Boolean(on))}
               />
               <span className="text-sm font-medium text-foreground">{m.label}</span>
-              {!enabledModules.includes(m.key) && <StatusBadge tone={markerColor}>Not in Plan</StatusBadge>}
+              {!garageModules.includes(m.key) && <StatusBadge tone={markerColor}>{moduleInLines(m.key, products) ? "Not in Plan" : "Product Line Off"}</StatusBadge>}
             </label>
           </th>
           {RIGHTS.map((r) => (

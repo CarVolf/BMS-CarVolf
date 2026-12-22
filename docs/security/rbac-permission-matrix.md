@@ -31,7 +31,12 @@ overrides, limited to the garage's product lines, plus always-on modules; workfl
 Check-In / Inspections / QC only when the garage switched them on). Product lines
 (`packages/config/src/products.ts`, stored in `garage_product`) come after overrides, so Garage
 Features can't reopen a line that is off, and a line never adds a module the plan lacks. A
-garage with no stored lines has Garage and Inventory Management. Anything not granted is denied (`can()` returns false; unknown
+garage with no stored lines has Garage and Inventory Management. A branch can be narrowed to some of
+the garage's lines (`branch_product`; none stored means all), and access follows the branch the person
+is switched to. That hides screens; which branches a person sees is still decided by `staff_branch`.
+A job can't be opened at, or changed from, a branch that doesn't use its line, even by someone
+switched to another of their branches. Narrowing needs the Branches settings right and is refused
+while `BRANCH_LINES_ENABLED` is false. Anything not granted is denied (`can()` returns false; unknown
 modules or rights in stored role JSON are dropped by `sanitizePermissions`).
 
 Rights: **V** view · **C** create · **E** edit · **D** delete · **X** export · **S** settings · **—** none.

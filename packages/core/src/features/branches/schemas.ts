@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isProductKey } from "@bms-carvolf/config/products";
 import type { LocationOptions } from "../master/locations";
 import { optionalEmail, optionalGstin, optionalIndianPhone, optionalPincode, optionalText, requiredText } from "../../lib/validation";
 import { DEFAULT_HOURS, hoursSchema, parseHours, type BusinessHours } from "../settings/settings-schemas";
@@ -144,3 +145,7 @@ export function formatAddress(v: Partial<AddressValue> | null | undefined, locat
   const tail = [stateName, v.pincode].filter(Boolean).join(" ");
   return [v.addressLine1, v.addressLine2, cityName, tail].filter(Boolean).join(", ");
 }
+
+/** Product Lines tab: the garage's lines this branch uses. All of them is stored as no choice. */
+export const branchLinesSchema = z.object({ products: z.array(z.string().refine(isProductKey, "Unknown product line.")).min(1, "Choose at least one product line.") });
+export type BranchLinesInput = z.input<typeof branchLinesSchema>;

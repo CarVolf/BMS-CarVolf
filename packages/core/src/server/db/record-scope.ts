@@ -1,6 +1,7 @@
 import "server-only";
 import { inArray, sql, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
+import { RELEASED_PRODUCTS, type ProductKey } from "@bms-carvolf/config/products";
 
 /**
  * Which records a change may touch: always one garage, and for a person also only the branches they
@@ -12,7 +13,7 @@ import type { PgColumn } from "drizzle-orm/pg-core";
  * person limited to Branch A can't change a Branch B record by sending its id (finding F-05,
  * docs/security/security-audit-report.md).
  */
-export type RecordScope = string | { garage: { id: string }; branches?: readonly { id: string }[] | null };
+export type RecordScope = string | { garage: { id: string }; branches?: readonly { id: string; products?: readonly ProductKey[] }[] | null };
 
 export function scopeOf(scope: RecordScope): { garageId: string; branchIds: string[] | null } {
   if (typeof scope === "string") return { garageId: scope, branchIds: null };
@@ -24,3 +25,22 @@ export function inBranches(column: PgColumn, branchIds: readonly string[] | null
   if (branchIds === null) return undefined;
   return branchIds.length > 0 ? inArray(column, [...branchIds]) : sql`false`;
 }
+
+/**
+ * Whether a job's product line is off at its own branch, so it can't be changed there. The guards
+ * answer for the branch the person is switched to; a record may belong to another of their branches.
+ * Never true for a system job, or where the branch's lines weren't loaded.
+ */
+export function lineOffAt(scope: RecordScope, branchId: string, productKey: string): boolean {
+  if (typeof scope === "string") return false;
+  const products: readonly string[] | undefined = scope.branches?.find((b) => b.id === branchId)?.products;
+  return products !== undefined && !products.includes(productKey);
+}
+
+/** Whether any branch in the scope leaves a line out: when none does, `lineOffAt` needs no lookup. */
+export function someLineOff(scope: RecordScope): boolean {
+  if (typeof scope === "string") return false;
+  return Boolean(scope.branches?.some((b) => b.products && RELEASED_PRODUCTS.some((k) => !b.products!.includes(k))));
+}
+
+export const LINE_OFF_AT_BRANCH = "This branch doesn't use the job's product line. A Garage Admin can change that in Branches.";

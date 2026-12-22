@@ -63,6 +63,8 @@ describe.skipIf(!url)("subscriptions (integration)", () => {
       branches: [],
       branch: null,
       access: null,
+      products: [],
+      garageModules: [],
     };
     const [st] = await db.select({ id: schema.state.id }).from(schema.state).limit(1);
     createdState = !st;

@@ -16,7 +16,9 @@ import { getBranch } from "@bms-carvolf/core/features/branches/queries";
 import { formatAddress, maskAccountNumber, type AddressValue } from "@bms-carvolf/core/features/branches/schemas";
 import { getLocationOptions } from "@bms-carvolf/core/features/master/locations";
 import { PendingChangeNote } from "@/features/settings/pending-change";
-import { can, hasModule } from "@bms-carvolf/authorization/access";
+import { can } from "@bms-carvolf/authorization/access";
+import { BRANCH_LINES_ENABLED, moduleInLines } from "@bms-carvolf/config/products";
+import { BranchLinesForm } from "@/features/branches/branch-lines-form";
 import { formatMobile } from "@bms-carvolf/core/lib/validation";
 import { requireModule } from "@bms-carvolf/core/server/auth/session";
 import { markerColor, recordStatus } from "@bms-carvolf/core/config/status";
@@ -27,9 +29,11 @@ export default async function BranchPage({ params, searchParams }: PageProps<"/b
   const ctx = await requireModule("branches");
   const { id } = await params;
   const sp = await searchParams;
-  const TAB_VALUES = ["overview", "bays", "hours", "facilities"] as const;
+  const TAB_VALUES = ["overview", "lines", "bays", "hours", "facilities"] as const;
   // Tabs are URL views (?tab=), so PageTabs can link them; the first is the default.
-  const tab = TAB_VALUES.find((t) => t === sp.tab) ?? TAB_VALUES[0];
+  // Choosing lines makes sense only with more than one, and only once the gate is open.
+  const showLines = BRANCH_LINES_ENABLED && ctx.products.length > 1;
+  const tab = TAB_VALUES.find((t) => t === sp.tab && (t !== "lines" || showLines)) ?? TAB_VALUES[0];
   const [data, locations, facilities, methods] = await Promise.all([getBranch(id), getLocationOptions(), facilityNames(), paymentMethods()]);
   if (!data) notFound();
   const b = data.branch;
@@ -53,8 +57,9 @@ export default async function BranchPage({ params, searchParams }: PageProps<"/b
         label="Branch sections"
         tabs={[
           { href: `/branches/${id}`, label: "Overview" },
+          ...(showLines ? [{ href: `/branches/${id}?tab=lines`, label: "Product Lines" }] : []),
           // Bays are where job cards are worked on.
-          ...(hasModule(ctx.access, "job_sheets") ? [{ href: `/branches/${id}?tab=bays`, label: `Bays (${data.bays.length})` }] : []),
+          ...(ctx.garageModules.includes("job_sheets") && moduleInLines("job_sheets", data.lines) ? [{ href: `/branches/${id}?tab=bays`, label: `Bays (${data.bays.length})` }] : []),
           { href: `/branches/${id}?tab=hours`, label: "Hours" },
           { href: `/branches/${id}?tab=facilities`, label: "Facilities" },
         ]}
@@ -139,6 +144,23 @@ export default async function BranchPage({ params, searchParams }: PageProps<"/b
             </CardContent>
           </Card>
         </TabsContent>
+
+        {showLines && (
+          <TabsContent value="lines" className="mt-4">
+            <Card>
+              <CardContent>
+                <BranchLinesForm
+                  key={data.lines.join()}
+                  branchId={b.id}
+                  lines={ctx.products}
+                  current={data.lines}
+                  openJobs={data.openJobs}
+                  canEdit={can(ctx.access, "branches", "settings")}
+                />
+              </CardContent>
+            </Card>
+          </TabsContent>
+        )}
 
         <TabsContent value="bays" className="mt-4">
           <BaysTable branchId={b.id} rows={data.bays} canEdit={canEdit} />

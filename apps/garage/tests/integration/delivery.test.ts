@@ -94,7 +94,7 @@ describe.skipIf(!url)("vehicle delivery (integration)", () => {
   });
 
   it("holds unpaid vehicles out of the delivery queue until the bill is paid or Pay Later", async () => {
-    const qctx = { garage: { ...ctx.garage }, branch: { id: branchId, name: "Test Branch", code: "T1" }, branches: [{ id: branchId, name: "Test Branch", code: "T1", isPrimary: true }] };
+    const qctx = { garage: { ...ctx.garage }, branch: { id: branchId, name: "Test Branch", code: "T1" }, branches: [{ id: branchId, name: "Test Branch", code: "T1", isPrimary: true, products: ["garage", "inventory"] as ("garage" | "inventory")[] }] };
     const params = { page: 1, size: 100 };
     const queued = async () => (await listDeliveries(qctx, params, "ready")).rows.map((r) => r.jobId);
     const unpaid = await readyJob();

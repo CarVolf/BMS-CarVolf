@@ -3,7 +3,7 @@
 import { db } from "../../../server/db";
 import { assertCan, ForbiddenError } from "../../../server/auth/session";
 import { StockError } from "../../../server/inventory/stock";
-import { can } from "@bms-carvolf/authorization/access";
+import { branchAllows, can } from "@bms-carvolf/authorization/access";
 import { fieldErrorsFrom, type ActionResult } from "../../../lib/action";
 import type { Right } from "@bms-carvolf/config/modules";
 import { purchaseOrderSchema, receiveSchema, type PurchaseOrderInput, type PurchaseOrderValues, type ReceiveInput } from "./schemas";
@@ -61,8 +61,8 @@ export async function savePurchaseOrder(id: string | null, input: PurchaseOrderI
   if (!parsed.success) return { ok: false, message: "Check the highlighted fields.", fieldErrors: fieldErrorsFrom(parsed.error) };
   const v = parsed.data;
   // Only a branch this person works at (a list scoped to their branches; the id comes from the form).
-  if (!ctx.branches.some((b) => b.id === v.branchId)) {
-    return { ok: false, message: "Check the highlighted fields.", fieldErrors: { branchId: ["Choose one of your branches."] } };
+  if (!ctx.branches.some((b) => b.id === v.branchId && branchAllows(b, "inventory"))) {
+    return { ok: false, message: "Check the highlighted fields.", fieldErrors: { branchId: ["Choose one of your branches that keeps stock."] } };
   }
   const place = v.intent === "place";
   try {

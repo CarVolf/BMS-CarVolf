@@ -33,7 +33,10 @@ export function BranchSwitcher({
       disabled={pending}
       onValueChange={(value) =>
         startTransition(async () => {
-          if (value && (await setActiveBranch(String(value))).ok) router.refresh();
+          if (!value) return;
+          const r = await setActiveBranch(String(value));
+          if (r.ok && r.goHome) router.push("/");
+          if (r.ok) router.refresh();
         })
       }
     >

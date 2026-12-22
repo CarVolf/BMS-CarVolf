@@ -35,7 +35,7 @@ async function Message({ searchParams }: { searchParams: PageProps<"/no-access">
   const { reason, module } = await searchParams;
   const key = typeof module === "string" && isModuleKey(module) ? module : null;
   const copy = key
-    ? { title: `You don't have access to ${moduleDef(key).label}`, description: "It isn't in your role or your garage's plan. Ask your Garage Admin if you need it." }
+    ? { title: `You don't have access to ${moduleDef(key).label}`, description: "It isn't in your role, your garage's plan or this branch. Ask your Garage Admin if you need it." }
     : (REASONS[typeof reason === "string" ? reason : "none"] ?? REASONS.none!);
 
   return (

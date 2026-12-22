@@ -1,6 +1,6 @@
 # Product lines: project plan
 
-- **Status:** accepted, 22 Dec 2026. Stage 1 in progress: changes 1 (registry), 2 (data), 3 (access rule), 4 (Inventory without Garage) and 5 (console) are built.
+- **Status:** accepted, 22 Dec 2026. Stage 1 in progress: changes 1 (registry), 2 (data), 3 (access rule), 4 (Inventory without Garage), 5 (console) and 6 (branch narrowing) are built.
 - **Source:** "Product lines plan: handoff" (18 Dec 2026), checked against `main` at `032cc8e2`.
 - **Covers:** what to build, in what order, and what must be true before each step. The handoff still describes each product line's screens and records; this plan doesn't repeat them.
 
@@ -120,7 +120,7 @@ The gate opens in two steps:
 1. **For switching off and new businesses:** the migration is live, and CarVolf-API has copied the four packages as of change 3 or later and is deployed.
 2. **For branch narrowing:** CarVolf-API has also copied change 6 and is deployed.
 
-One constant in `products.ts` per step holds the gate, so opening it is a reviewed code change. The first is `PRODUCT_LINES_REMOVABLE`; change 6 adds the second.
+One constant in `products.ts` per step holds the gate, so opening it is a reviewed code change. They are `PRODUCT_LINES_REMOVABLE` and `BRANCH_LINES_ENABLED`.
 
 What this project needs from the others, each done in its own repository and session:
 
@@ -253,9 +253,7 @@ The handoff asks whether `job.product_key` should go in before the pilot. It doe
 
 ## 10. Next step
 
-Either of these, which don't depend on each other:
+- **Change 7** here, the last of stage 1: jobs and Overview by line.
+- **CarVolf-API**, in its own project: copy the packages as of change 6 or later, apply the rule, deploy, then open both gates here. It doesn't depend on change 7.
 
-- **Change 6 or 7** here: branch narrowing, then jobs and Overview by line.
-- **CarVolf-API**, in its own project: copy the packages, apply the rule, deploy, then set `PRODUCT_LINES_REMOVABLE` to true here.
-
-Left from change 4 on purpose: the role editor marks modules of a line that is off as "Not in Plan" (change 6 gives it the right wording), and vehicle and customer profiles keep Service History, because old visits are still the record.
+Kept on purpose: vehicle and customer profiles show Service History without Garage, because old visits are still the record. Lists open records from any of the person's branches, as before; only changes check the job's own branch.

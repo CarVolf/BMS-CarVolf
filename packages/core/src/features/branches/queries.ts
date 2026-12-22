@@ -1,12 +1,14 @@
 import "server-only";
-import { and, asc, count, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, notInArray } from "drizzle-orm";
 import { db } from "../../server/db";
 import { cachedBays } from "../../server/reference-cache";
-import { bay, branch, city, garageSubscription, plan, state } from "@bms-carvolf/database/schema";
+import { bay, branch, branchProduct, city, garageSubscription, job, plan, state } from "@bms-carvolf/database/schema";
 import { liveInGarage } from "@bms-carvolf/database/scope";
 import { requireModule } from "../../server/auth/session";
 import { pendingChanges } from "../settings/change-requests";
+import { branchLines } from "@bms-carvolf/config/products";
 import { parseBranchDetails } from "./schemas";
+import { CLOSED_STAGES } from "../jobs/service";
 
 const LIVE_SUBSCRIPTION = ["trialing", "active", "past_due"] as const;
 
@@ -70,11 +72,17 @@ export async function getBranch(id: string) {
     .leftJoin(state, eq(branch.stateId, state.id))
     .where(liveInGarage(branch, g, eq(branch.id, id)));
   if (!row) return null;
-  const [bays, pending] = await Promise.all([
+  const [bays, pending, openJobs, lines] = await Promise.all([
     cachedBays(g, id),
     pendingChanges(g, "branch", [id]),
+    db
+      .select({ product: job.productKey, n: count() })
+      .from(job)
+      .where(and(eq(job.garageId, g), eq(job.branchId, id), notInArray(job.stage, CLOSED_STAGES)))
+      .groupBy(job.productKey),
+    db.select({ key: branchProduct.productKey }).from(branchProduct).where(and(eq(branchProduct.garageId, g), eq(branchProduct.branchId, id))),
   ]);
-  return { ctx, ...row, details: parseBranchDetails(row.branch.details), bays, pending: pending[id] ?? {} };
+  return { ctx, ...row, details: parseBranchDetails(row.branch.details), bays, pending: pending[id] ?? {}, lines: branchLines(ctx.products, lines.map((r) => r.key)), openJobs: Object.fromEntries(openJobs.map((r) => [r.product, r.n])) as Record<string, number> };
 }
 
 export type BranchData = NonNullable<Awaited<ReturnType<typeof getBranch>>>;
