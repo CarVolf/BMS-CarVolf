@@ -151,12 +151,15 @@ Each stage gets its own detailed plan when it starts. This is the scope, what mu
 
 | Step | Delivers |
 | --- | --- |
-| 2.1 | Reorder list to draft purchase order; supplier returns |
-| 2.2 | Branch transfers with sent and received quantities; stock counts with approval |
-| 2.3 | Batch and expiry, oldest issued first |
-| 2.4 | Supplier bills and payables; stock valuation |
+| 2.1 | Stock counts, and turning on stock counting with an opening count |
+| 2.2 | Reorder list to draft purchase orders; supplier returns |
+| 2.3 | Stock cost and value |
+| 2.4 | Branch transfers with sent and received quantities |
+| 2.5 | Batch and expiry, earliest expiry issued first, for the parts that need it |
+| 2.6 | Supplier bills and payables |
 
-- Batch and expiry move ahead of bills because stages 3 and 4 wait for them. They are also the riskiest step: `stock_level` holds one quantity per part and branch, so batches change every function in `stock.ts`. Existing stock becomes one unnumbered batch.
+- The detailed plan, and why this order, is in [inventory-plan.md](inventory-plan.md).
+- Batches are opt-in per part, so parts without them keep today's stock code.
 - `supplier_return` is a new value in a Postgres enum. Don't use it in the migrations of the release that adds it: Postgres rejects a new value until the transaction that added it commits.
 - **Ends when** batch and expiry are live and stock totals match before and after.
 
@@ -254,7 +257,7 @@ The handoff asks whether `job.product_key` should go in before the pilot. It doe
 ## 10. Next step
 
 1. **CarVolf-API**, in its own project: copy the packages, apply the rule, deploy, then open both gates here.
-2. **Stage 2**, Inventory Management, with its own detailed plan.
+2. **Stage 2**, Inventory Management: [inventory-plan.md](inventory-plan.md), waiting for approval.
 
 Decided while building stage 1:
 
