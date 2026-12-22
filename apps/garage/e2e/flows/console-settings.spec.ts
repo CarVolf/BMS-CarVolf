@@ -14,10 +14,13 @@ test.describe("console Settings and Master DB", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Console Settings" })).toBeVisible();
   });
 
-  test("the Vehicle Master has no fuel, transmission or segment lists", async ({ page }) => {
+  test("the Vehicle Master has fuel, transmission and segment lists, and no Branding tab", async ({ page }) => {
     await page.goto("/admin/master/vehicles");
-    await expect(page.getByRole("link", { name: "Variants" })).toBeVisible();
-    for (const name of ["Fuel Types", "Transmissions", "Segments", "Platform Branding"]) await expect(page.getByRole("link", { name })).toHaveCount(0);
-    expect((await page.request.get("/admin/master/export/fuel")).status()).toBe(404);
+    for (const [tab, option] of [["Fuel Types", "Petrol"], ["Transmissions", "Manual"], ["Segments", "Mass Market"]] as const) {
+      await page.getByRole("link", { name: tab }).click();
+      await expect(page.getByRole("cell", { name: option, exact: true })).toBeVisible();
+    }
+    await expect(page.getByRole("link", { name: "Platform Branding" })).toHaveCount(0);
+    expect((await page.request.get("/admin/master/export/fuel")).status()).toBe(200);
   });
 });

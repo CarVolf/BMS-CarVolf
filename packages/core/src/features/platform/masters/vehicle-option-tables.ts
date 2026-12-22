@@ -1,18 +1,37 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { Tx } from "../../../server/db/types";
 import { fuelMaster, transmissionMaster, vehicleSegmentMaster } from "@bms-carvolf/database/schema";
 import type { VehicleOptionKind } from "./schemas";
 
 /*
- * The lists behind the Segment, Fuel and Transmission fields of the Vehicle Master and the garages'
- * vehicle forms. Records store the code. No screen edits them (removed from Master DB on
- * 22 Dec 2026); a migration adds or changes an entry.
+ * The three Vehicle Master option lists and where their codes are used. Records store the code,
+ * so "uses" counts every row that points at it (any garage); a used option can't be deleted.
  */
 export const OPTION_LISTS = {
-  fuel: { table: fuelMaster, noun: "fuel type" },
-  transmission: { table: transmissionMaster, noun: "transmission" },
-  segment: { table: vehicleSegmentMaster, noun: "segment" },
+  fuel: {
+    table: fuelMaster,
+    entityType: "fuel_master",
+    noun: "fuel type",
+    title: "Fuel Types",
+    // tenant-scope: console count across every garage's vehicles.
+    uses: sql<number>`((select count(*) from vehicle v where v.fuel = "fuel_master"."code") + (select count(*) from vehicle_variant vv where vv.fuel = "fuel_master"."code"))::int`,
+  },
+  transmission: {
+    table: transmissionMaster,
+    entityType: "transmission_master",
+    noun: "transmission",
+    title: "Transmissions",
+    // tenant-scope: console count across every garage's vehicles.
+    uses: sql<number>`((select count(*) from vehicle v where v.transmission = "transmission_master"."code") + (select count(*) from vehicle_variant vv where vv.transmission = "transmission_master"."code"))::int`,
+  },
+  segment: {
+    table: vehicleSegmentMaster,
+    entityType: "vehicle_segment_master",
+    noun: "segment",
+    title: "Segments",
+    uses: sql<number>`(select count(*) from vehicle_make m where m.segment = "vehicle_segment_master"."code")::int`,
+  },
 } as const satisfies Record<VehicleOptionKind, unknown>;
 
 /**

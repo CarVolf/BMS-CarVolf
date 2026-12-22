@@ -5,6 +5,7 @@ import type { DbOrTx } from "../../../server/db/types";
 import { IMPORT_LISTS, type MasterListKind } from "./import-columns";
 import { bpToGst } from "./import-format";
 import { paiseToRupeesInput } from "./schemas";
+import { OPTION_LISTS } from "./vehicle-option-tables";
 
 /*
  * A master list as CSV rows in its import columns (import-columns.ts), so the file can be edited
@@ -77,6 +78,9 @@ const BUILDERS: Record<MasterListKind, (x: DbOrTx) => Promise<Cell[][]>> = {
         left join transmission_master t on t.code = v.transmission
         order by mk.name, m.name, v.name`)
     ).map((r) => [r.make, r.model, r.name, r.fuel, r.transmission, r.engine_cc, cap(r.status)]),
+  fuel: (x) => optionRows(x, "fuel"),
+  transmission: (x) => optionRows(x, "transmission"),
+  segment: (x) => optionRows(x, "segment"),
   states: async (x) =>
     (await rows<{ name: string; code: string; gst_code: string; is_union_territory: boolean }>(x, sql`select name, code, gst_code, is_union_territory from state order by name`)).map((r) => [
       r.name, r.code, r.gst_code, yn(r.is_union_territory),
@@ -84,6 +88,12 @@ const BUILDERS: Record<MasterListKind, (x: DbOrTx) => Promise<Cell[][]>> = {
   cities: async (x) =>
     (await rows<{ state: string; name: string }>(x, sql`select s.name as state, c.name from city c join state s on s.id = c.state_id order by s.name, c.name`)).map((r) => [r.state, r.name]),
 };
+
+async function optionRows(x: DbOrTx, kind: "fuel" | "transmission" | "segment"): Promise<Cell[][]> {
+  const { table } = OPTION_LISTS[kind];
+  const all = await x.select({ name: table.name, status: table.status }).from(table).orderBy(table.sortOrder, table.name);
+  return all.map((r) => [r.name, cap(r.status)]);
+}
 
 /** `on`: read inside a transaction (tests), instead of the app's pool. */
 export async function masterExport(kind: MasterListKind, on: DbOrTx = db): Promise<{ header: string[]; rows: Cell[][] }> {

@@ -107,7 +107,7 @@ garage, set by a Super Admin.
 | Pending Approvals | ✓ | ✓ | — |
 | Plans | ✓ | view | every change: save/delete plan, add-ons, plan access, plan services |
 | Garage Features | ✓ | ✓ | — |
-| Vehicle Master | ✓ | ✓ | delete make/model/variant (force delete); Delete All on makes, models and variants. Fuel types, transmissions and segments have no screen since 22 Dec 2026: a migration changes them |
+| Vehicle Master | ✓ | ✓ | delete make/model/variant (force delete); Delete All on makes, models, variants and each option list (options in use stay); add, edit and delete fuel types, transmissions and segments (Options tabs, since 3 Dec 2026; an option in use can't be deleted by anyone) |
 | Service Master | ✓ | ✓ | delete service, offer services on plans; Delete All services and categories; Delete All facilities |
 | Locations | ✓ | ✓ | delete state/city; Delete All states and cities (states on invoices stay) |
 | Parts Master (Inventory Master sidebar entry) | ✓ | ✓ | delete brand/category; Delete All part categories, brands or Inventory Master items |
@@ -119,7 +119,7 @@ garage, set by a Super Admin.
 
 Master imports (since 8 Dec 2026): the Import button on a master list takes a CSV or Excel file and
 adds or updates rows with the same right as adding and editing that list, checked on the server
-(facilities: Super Admin only, as for their Add). An import
+(fuel types, transmissions, segments and facilities: Super Admin only, as for their Add). An import
 never deletes or renames; any row with an error stops the whole import. Download Current List
 (`/admin/master/export/<kind>`) needs only the list's area, like the other console exports.
 The Inventory Master template (since 16 Dec 2026, `/admin/master/inventory/template`, an .xlsx with

@@ -24,7 +24,7 @@ export type ImportList = {
   /** "Inventory Master items". */
   title: string;
   area: PlatformArea;
-  /** Facilities: only Super Admins add or edit them. */
+  /** Facilities and vehicle options: only Super Admins add or edit them. */
   superAdmin?: boolean;
   /** How a row finds the one it updates; anything else is added. */
   matchOn: string;
@@ -32,6 +32,14 @@ export type ImportList = {
 };
 
 const STATUS: ImportColumn = { header: "Status", fields: ["status"], hint: "Active, Inactive or Upcoming; blank is Active" };
+const OPTION_STATUS: ImportColumn = { header: "Status", fields: ["status"], hint: "Active or Inactive; blank is Active" };
+const option = (title: string): ImportList => ({
+  title,
+  area: "vehicle_master",
+  superAdmin: true,
+  matchOn: "Name",
+  columns: [{ header: "Name", required: true, fields: ["name"] }, OPTION_STATUS],
+});
 
 export const IMPORT_LISTS: Record<MasterListKind, ImportList> = {
   inventory: {
@@ -102,7 +110,7 @@ export const IMPORT_LISTS: Record<MasterListKind, ImportList> = {
     matchOn: "Name",
     columns: [
       { header: "Name", required: true, fields: ["name"] },
-      { header: "Segment", required: true, fields: ["segment"], hint: "e.g. Mass Market, Premium, Luxury, EV" },
+      { header: "Segment", required: true, fields: ["segment"], hint: "A segment in the Vehicle Master, e.g. Mass" },
       { header: "Country", fields: ["country"] },
       STATUS,
     ],
@@ -127,12 +135,15 @@ export const IMPORT_LISTS: Record<MasterListKind, ImportList> = {
       { header: "Manufacturer", required: true, fields: ["makeId"] },
       { header: "Model", required: true, fields: ["modelId"] },
       { header: "Name", required: true, fields: ["name"] },
-      { header: "Fuel", required: true, fields: ["fuel"], hint: "e.g. Petrol, Diesel, CNG, Electric" },
+      { header: "Fuel", required: true, fields: ["fuel"], hint: "A fuel type in the Vehicle Master, e.g. Petrol" },
       { header: "Transmission", required: true, fields: ["transmission"], hint: "e.g. Manual, AMT" },
       { header: "Engine cc", fields: ["engineCc"] },
       STATUS,
     ],
   },
+  fuel: option("fuel types"),
+  transmission: option("transmissions"),
+  segment: option("segments"),
   states: {
     title: "states",
     area: "locations",
