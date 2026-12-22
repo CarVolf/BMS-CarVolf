@@ -78,7 +78,8 @@ export async function payForPlanRequest(): Promise<ActionResult<{ token: string 
         payerType: "garage",
         garageId,
         payerName: ctx.garage.name,
-        description: `${target.name} plan, ${CYCLE_LABELS[cycle].toLowerCase()}`,
+        // Plan prices include GST.
+        description: `${target.name} plan, ${CYCLE_LABELS[cycle].toLowerCase()}, including GST`,
         amount,
         details,
         createdBy: ctx.user.id,

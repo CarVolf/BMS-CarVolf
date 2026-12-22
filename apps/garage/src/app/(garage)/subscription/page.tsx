@@ -33,7 +33,7 @@ function requestNote(r: PendingRequest, canPay: boolean): string {
     const paid = `Your payment of ${formatINR(p.amount / 100)} for ${p.planName} (${CYCLE_LABELS[p.cycle].toLowerCase()}) is ${p.status === "confirmed" ? "confirmed" : "being checked"}.`;
     return `${paid} CarVolf switches your plan after approving the request.`;
   }
-  if (r.amountDue && canPay) return "Pay now, and CarVolf switches your plan after confirming the payment. Choosing another plan replaces this request.";
+  if (r.amountDue && canPay) return "The price includes GST. Pay now, and CarVolf switches your plan after confirming the payment. Choosing another plan replaces this request.";
   return "CarVolf will contact you to arrange payment. Choosing another plan replaces this request.";
 }
 

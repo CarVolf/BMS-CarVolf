@@ -419,7 +419,7 @@ Current plan, usage vs limits, monthly/yearly toggle (save 17%), plan cards with
 - **Who pays:** a garage for its plan request (Plan Details → Pay Now), a car owner for the full service history (sticker page → Buy Full History), anyone through a link (Payments → Request Payment).
 - **Payment page:** amount, UPI QR with the amount and payment code filled in, bank details, and a form for the reference number (UTR). Shows the result when opened again; nothing is sent to the payer.
 - **Payments:** To Confirm, Not Paid Yet, Confirmed, Rejected, Cancelled. A Super Admin checks the reference in the bank statement, then confirms or rejects with a reason. A reference confirms one payment only.
-- **Rules:** money goes straight to the account; no payment provider is connected, so nothing is confirmed automatically. Confirming a plan payment doesn't change the plan: Pending Approvals shows the payment and stays the place that approves it.
+- **Rules:** plan prices include GST, so a garage pays the listed price; no GST invoice is made. Money goes straight to the account; no payment provider is connected, so nothing is confirmed automatically. Confirming a plan payment doesn't change the plan: Pending Approvals shows the payment and stays the place that approves it.
 - **Data:** `platform_payment`, `platform_setting` (`receiving_account`).
 
 ---
