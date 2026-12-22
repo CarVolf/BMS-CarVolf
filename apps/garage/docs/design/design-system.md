@@ -38,9 +38,8 @@ Upstream licence notes for the Radix-based files are in `packages/ui/src/LICENSE
 
 | File | Use |
 | --- | --- |
-| `public/brand/carvolf-logo.svg` | GARAGE logo, dark lettering: garage sign-in, documents, light backgrounds (`<Logo variant="dark">`) |
-| `public/brand/carvolf-logo-white.svg` | GARAGE logo, white lettering: the garage sidebar (`<Logo variant="light">`) |
-| `public/brand/carvolf-console-logo.svg`, `carvolf-console-logo-white.svg` | CONSOLE logo, the same two versions: the Super Admin console (`<Logo product="console">`) |
+| `public/brand/carvolf-logo.svg` | Dark lettering: login, documents, light backgrounds (`<Logo variant="dark">`) |
+| `public/brand/carvolf-logo-white.svg` | White lettering: the sidebar (`<Logo variant="light">`) |
 | `public/brand/thank-you-lettering.svg` | Thank-you line on invoices and receipts |
 | `public/brand/login-banner.jpg` | Sign-in screen artwork |
 | `src/app/icon.png`, `apple-icon.png` | App icon |

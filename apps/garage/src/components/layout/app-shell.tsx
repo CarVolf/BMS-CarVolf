@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Store } from "lucide-react";
 import { BrandLogo } from "@/components/brand/brand-logo";
-import type { LogoProduct } from "@/components/brand/logo";
 import { MobileNav } from "./mobile-nav";
 import { PageTransition } from "./page-transition";
 import { ProfileMenu } from "./profile-menu";
@@ -20,8 +19,6 @@ type Props = {
    * under the logo in the sidebar (and the phone menu) below that, so it shows once.
    */
   context: string;
-  /** Which CarVolf logo the sidebar carries; the console passes "console". */
-  product?: LogoProduct;
   /** Replaces the plain `context` label in the top bar, e.g. the garage name with a branch menu. */
   contextMenu?: React.ReactNode;
   groups: NavGroup[];
@@ -41,13 +38,13 @@ type Props = {
   children: React.ReactNode;
 };
 
-function SidebarContent({ context, product, groups, switcher, notifications }: Pick<Props, "context" | "product" | "groups" | "switcher" | "notifications">) {
+function SidebarContent({ context, groups, switcher, notifications }: Pick<Props, "context" | "groups" | "switcher" | "notifications">) {
   return (
     <div className="flex h-full flex-col">
       <div className="flex flex-col gap-3 px-6 pt-6 pb-4">
         <div className="flex items-center justify-between gap-2">
           <Link href="/" aria-label="CarVolf Garage home">
-            <BrandLogo variant="light" eager product={product} className="w-32" />
+            <BrandLogo variant="light" eager className="w-36" />
           </Link>
           {notifications && (
             <ShowAt media="(min-width: 768px)">
@@ -68,7 +65,7 @@ function SidebarContent({ context, product, groups, switcher, notifications }: P
  * The top bar is each page's PageHeader (title and description, so they render with the page);
  * the profile menu is pinned to its right edge here, at every width.
  */
-export function AppShell({ context, product, contextMenu, groups, user, switcher, notifications, search, banner, children }: Props) {
+export function AppShell({ context, contextMenu, groups, user, switcher, notifications, search, banner, children }: Props) {
   return (
     <div className="flex min-h-screen flex-1 bg-sidebar">
       {/* First stop for keyboard users: past the sidebar's links straight to the page. */}
@@ -79,14 +76,14 @@ export function AppShell({ context, product, contextMenu, groups, user, switcher
         Skip to Content
       </a>
       <aside data-sidebar className="sticky top-0 hidden h-screen w-64 shrink-0 md:block">
-        <SidebarContent context={context} product={product} groups={groups} switcher={switcher} notifications={notifications} />
+        <SidebarContent context={context} groups={groups} switcher={switcher} notifications={notifications} />
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header data-sidebar className="flex h-14 items-center justify-between gap-2 bg-sidebar px-3 md:hidden">
           <MobileNav>
-            <SidebarContent context={context} product={product} groups={groups} switcher={switcher} />
+            <SidebarContent context={context} groups={groups} switcher={switcher} />
           </MobileNav>
-          <BrandLogo variant="light" product={product} eager className="h-11 w-auto" />
+          <BrandLogo variant="light" eager className="w-28" />
           <div className="flex items-center gap-1">
             {search && <ShowAt media="(max-width: 767.98px)">{search("sidebar")}</ShowAt>}
             {notifications ? <ShowAt media="(max-width: 767.98px)">{notifications}</ShowAt> : <span className="size-8" aria-hidden />}

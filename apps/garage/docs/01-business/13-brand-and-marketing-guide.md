@@ -114,7 +114,7 @@ The spaced, letter-tracked capitals on the brand artwork ("S E R V I C E / C A R
 
 ## 4. Logo
 
-The CarVolf mark is a wolf's head over a car silhouette, the wordmark "CarVolf" with the blue V, a blue and a red flag block and the word "GARAGE" below, framed by two blue speed lines.
+The CarVolf logo is the wordmark "CarVolf" with the blue V, over a blue speed line with a dark blue and a red block and the word "GARAGE".
 
 ### 4.1 Files
 
@@ -123,7 +123,6 @@ The CarVolf mark is a wolf's head over a car silhouette, the wordmark "CarVolf" 
 | `public/brand/carvolf-logo.svg` | Dark lettering, for light backgrounds. Master file |
 | `public/brand/carvolf-logo-white.svg` | White lettering, for dark backgrounds and photos with a dark, calm area |
 | `public/brand/carvolf-logo-email.png` | Raster copy for tools that won't take SVG (Canva, some ad managers) |
-| `public/brand/carvolf-console-logo.svg`, `carvolf-console-logo-white.svg` | The same logo reading "CONSOLE", for the Super Admin console only. Never on garage or customer material |
 | `public/brand/thank-you-lettering.svg` | Thank-you lettering for invoices and receipts |
 | `src/app/icon.png`, `apple-icon.png` | App icon (512 × 512) for the app, browser tab and home screen |
 
@@ -132,12 +131,12 @@ The CarVolf mark is a wolf's head over a car silhouette, the wordmark "CarVolf" 
 ../../public/brand/carvolf-logo.svg | grey | Primary logo on Studio Grey #F6F8F9
 ../../public/brand/carvolf-logo-white.svg | dark | White lettering on Matte Black #202020
 ../../public/brand/carvolf-logo-white.svg | black | White lettering on Night #131416
-../../public/brand/carvolf-logo-email.png | light | Raster copy (PNG, 1080 × 600) for tools that won't take SVG
+../../public/brand/carvolf-logo-email.png | light | Raster copy (PNG, 1135 × 240) for tools that won't take SVG
 ../../public/brand/thank-you-lettering.svg | light | Thank-you lettering for invoices and receipts
 ../../src/app/icon.png | grey | App icon
 ```
 
-The logo's proportions are 360 × 200 (1.8 : 1). Always scale it from a corner, never from one side.
+The logo's proportions are 960 × 203 (about 4.7 : 1). Always scale it from a corner, never from one side.
 
 ### 4.2 Rules
 
@@ -149,7 +148,7 @@ The logo's proportions are 360 × 200 (1.8 : 1). Always scale it from a corner, 
 - Clear space on every side: at least the height of the "GARAGE" line.
 - Place it on plain or calm backgrounds only. On a photo, put it on a dark or light area with no detail behind it.
 - Keep it to one logo per frame. In video, show it in the last 2 seconds and, if wanted, small in a corner throughout.
-- Don't recolour, stretch, rotate, outline, add shadows or glow, crop the wolf, separate the wolf from the wordmark, or re-type the wordmark.
+- Don't recolour, stretch, rotate, outline, add shadows or glow, crop it, add the old wolf mark, or re-type the wordmark.
 ```logos
 ../../public/brand/carvolf-logo.svg | light | Stretch or squash it | dont-stretch
 ../../public/brand/carvolf-logo.svg | light | Rotate it | dont-rotate
@@ -161,7 +160,7 @@ The logo's proportions are 360 × 200 (1.8 : 1). Always scale it from a corner, 
 
 - Never let an AI tool draw the logo. AI models misdraw marks and lettering. Generate the scene without any logo, then place the real file on top (section 7.4).
 
-The wolf head alone is not an approved mark yet. A simplified wolf-head icon for avatars and favicons is an open request (design system, open decision 2).
+The wolf mark is no longer part of the logo; don't use it. A simplified icon for avatars and favicons is an open request (design system, open decision 2).
 
 ---
 
@@ -176,7 +175,7 @@ Use these only to match or sit beside the logo (for example, a red underline or 
 | CarVolf Blue | `#1C70D4` | 28, 112, 212 | The V, the speed lines |
 | Deep Blue | `#0759BD` | 7, 89, 189 | Shading in the V and the wolf |
 | Matte Black | `#202020` | 32, 32, 32 | Wordmark, wolf outline |
-| Flag Red | `#FF1619` | 255, 22, 25 | Wolf's eye, flag blocks |
+| Flag Red | `#FF1619` | 255, 22, 25 | Flag block |
 | Flag Red Mid | `#DE181B` | 222, 24, 27 | Flag block |
 | Flag Red Dark | `#BD1C1E` | 189, 28, 30 | Flag block |
 
@@ -184,7 +183,7 @@ Use these only to match or sit beside the logo (for example, a red underline or 
 CarVolf Blue | #1C70D4 | The V, the speed lines
 Deep Blue | #0759BD | Shading in the V and the wolf
 Matte Black | #202020 | Wordmark, wolf outline
-Flag Red | #FF1619 | Wolf's eye, flag blocks
+Flag Red | #FF1619 | Flag block
 Flag Red Mid | #DE181B | Flag block
 Flag Red Dark | #BD1C1E | Flag block
 ```

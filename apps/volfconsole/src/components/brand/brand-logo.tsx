@@ -4,7 +4,7 @@ import { Logo } from "./logo";
 
 /**
  * The CarVolf logo as the Super Admin set it in Console → Branding, falling back to the built-in
- * CONSOLE logo. `variant` follows Logo: "light" is white lettering for dark backgrounds (sidebar).
+ * wordmark. `variant` follows Logo: "light" is white lettering for dark backgrounds (sidebar).
  * Server component (reads the cached brand assets); client components keep using Logo.
  */
 export async function BrandLogo({ variant = "dark", className, eager }: { variant?: "dark" | "light"; className?: string; eager?: boolean }) {

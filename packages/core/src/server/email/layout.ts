@@ -65,8 +65,6 @@ export type EmailBrand = {
   name: string;
   /** Absolute URL of the logo or garage icon (PNG/JPG work everywhere; SVG doesn't in Gmail). */
   logoUrl: string | null;
-  /** Logo height in px; 40 unless set. The CarVolf logo is tall, so it needs more to be readable. */
-  logoHeight?: number;
   /** Footer lines: address, phone, email. */
   footer: string[];
   /** Customer emails show "Powered by CarVolf" under the garage's footer. */
@@ -173,9 +171,8 @@ export function renderEmail(brand: EmailBrand, c: EmailContent): RenderedEmail {
         .join("")
         .replace(/<td /g, '<td style="padding:0;line-height:0;font-size:0" ')}</tr></table>`
     : `<div style="height:4px;background:${t.accent};line-height:4px;font-size:0">&nbsp;</div>`;
-  const logoHeight = brand.logoHeight ?? 40;
   const logo = brand.logoUrl
-    ? `<img src="${esc(brand.logoUrl)}" alt="${esc(brand.name)}" height="${logoHeight}" style="display:block;height:${logoHeight}px;width:auto;max-width:200px;border:0">`
+    ? `<img src="${esc(brand.logoUrl)}" alt="${esc(brand.name)}" height="40" style="display:block;height:40px;width:auto;max-width:200px;border:0">`
     : `<span style="font-size:18px;font-weight:700;color:${C.ink}">${esc(brand.name)}</span>`;
   const button = c.cta
     ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 20px"><tr><td style="border-radius:8px;background:${t.accent}"><a href="${esc(c.cta.url)}" target="_blank" style="display:inline-block;padding:12px 22px;font-size:15px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:8px">${esc(c.cta.label)}</a></td></tr></table>

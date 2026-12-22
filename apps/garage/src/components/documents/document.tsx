@@ -169,7 +169,7 @@ export function DocumentHeader({
           // eslint-disable-next-line @next/next/no-img-element -- uploaded garage icon from storage, printed as is
           <img src={issuer.logoUrl} alt={issuer.name} className="shrink-0 object-contain object-left-top" style={{ width: 160, maxHeight: 72 }} />
         ) : (
-          <Logo variant="dark" className="h-[72px] w-auto shrink-0" />
+          <Logo variant="dark" className="w-[160px] shrink-0" />
         )}
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <div className="flex items-start justify-between gap-4">
@@ -724,7 +724,7 @@ async function PoweredBy() {
     <div className="flex items-center" style={{ gap: 6 }}>
       <span style={{ fontSize: 9, color: C.label, whiteSpace: "nowrap" }}>Powered by</span>
       {/* eslint-disable-next-line @next/next/no-img-element -- brand logo, printed as is */}
-      <img src={assets.brandLogoLight ?? "/brand/carvolf-logo.svg"} alt="CarVolf" style={{ height: 30, width: "auto", maxWidth: 90, objectFit: "contain" }} />
+      <img src={assets.brandLogoLight ?? "/brand/carvolf-logo.svg"} alt="CarVolf" style={{ height: 16, width: "auto" }} />
     </div>
   );
 }

@@ -157,7 +157,7 @@ function PreviewDocument({ preview, seal }: { preview: BrandingPreview; seal: Br
                   <span className="text-[10px] text-muted-foreground">Powered by</span>
                   {preview.logoSrc ? (
                     // eslint-disable-next-line @next/next/no-img-element -- uploaded brand logo
-                    <img src={preview.logoSrc} alt="CarVolf" className="h-7 w-auto max-w-20 object-contain" />
+                    <img src={preview.logoSrc} alt="CarVolf" className="h-3.5 w-auto" />
                   ) : (
                     <Logo className="w-14" />
                   )}

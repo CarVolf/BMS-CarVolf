@@ -44,7 +44,7 @@ function SidebarContent({ context, groups, switcher, notifications }: Pick<Props
       <div className="flex flex-col gap-3 px-6 pt-6 pb-4">
         <div className="flex items-center justify-between gap-2">
           <Link href="/" aria-label="CarVolf Garage home">
-            <BrandLogo variant="light" eager className="w-32" />
+            <BrandLogo variant="light" eager className="w-36" />
           </Link>
           {notifications && (
             <ShowAt media="(min-width: 768px)">
@@ -83,7 +83,7 @@ export function AppShell({ context, contextMenu, groups, user, switcher, notific
           <MobileNav>
             <SidebarContent context={context} groups={groups} switcher={switcher} />
           </MobileNav>
-          <BrandLogo variant="light" eager className="h-11 w-auto" />
+          <BrandLogo variant="light" eager className="w-28" />
           <div className="flex items-center gap-1">
             {search && <ShowAt media="(max-width: 767.98px)">{search("sidebar")}</ShowAt>}
             {notifications ? <ShowAt media="(max-width: 767.98px)">{notifications}</ShowAt> : <span className="size-8" aria-hidden />}
