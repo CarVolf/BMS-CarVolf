@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, lte, ne } from "drizzle-orm";
 import { db } from "../../server/db";
 import { garage, job, vehicle, workOrder, workOrderLine } from "@bms-carvolf/database/schema";
 import { liveInGarage } from "@bms-carvolf/database/scope";
@@ -38,8 +38,11 @@ export type HistoryVisit = {
 const onRegistration = (key: string) =>
   and(eq(vehicle.registrationKey, key), isNull(vehicle.deletedAt), isNull(garage.deletedAt), ne(job.stage, "cancelled"));
 
-/** Newest first. Call only after the caller is entitled to this registration's history. */
-export async function historyByRegistration(key: string, limit = HISTORY_LIMIT): Promise<HistoryVisit[]> {
+/**
+ * Newest first. Call only after the caller is entitled to this registration's history. `until`
+ * leaves out visits checked in later (a bought history ends on the day it was paid for).
+ */
+export async function historyByRegistration(key: string, limit = HISTORY_LIMIT, until?: Date): Promise<HistoryVisit[]> {
   const jobs = await db
     .select({
       id: job.id,
@@ -54,7 +57,7 @@ export async function historyByRegistration(key: string, limit = HISTORY_LIMIT):
     .from(job)
     .innerJoin(vehicle, eq(job.vehicleId, vehicle.id))
     .innerJoin(garage, eq(job.garageId, garage.id))
-    .where(onRegistration(key))
+    .where(and(onRegistration(key), until ? lte(job.checkedInAt, until) : undefined))
     .orderBy(desc(job.checkedInAt), desc(job.id))
     .limit(limit);
   if (jobs.length === 0) return [];
@@ -98,8 +101,8 @@ export const FULL_HISTORY_PRICE = 14_900;
 /**
  * Public sticker page (/v/[token]). No session: the random token is the only key. Free: the
  * vehicle, its next service and the last visit at any garage. The earlier visits and the parts
- * used are only counted here; they are paid for (FULL_HISTORY_PRICE), and that payment isn't
- * built yet, so nothing on this page shows them.
+ * used are only counted here. They are paid for (FULL_HISTORY_PRICE) and open only on the buyer's own
+ * payment page (/pay/[token], features/platform/payments), never here: anyone can scan the sticker.
  */
 export async function getPublicVehicle(token: string) {
   if (!isQrToken(token)) return null;
@@ -122,6 +125,17 @@ export async function getPublicVehicle(token: string) {
   // The free view leaves out the parts; the complaint is the owner's own words, so it stays.
   const lastVisit = last ? { garageName: last.garageName, jobNumber: last.jobNumber, checkedInAt: last.checkedInAt, odometerIn: last.odometerIn, complaint: last.complaint, services: last.services } : null;
   return { ...shown, lastVisit, earlierVisits: Math.max(0, total - 1) };
+}
+
+/** The registration behind a sticker, for buying its full history. Null when there is nothing to sell. */
+export async function historyForSale(token: string): Promise<{ registrationKey: string; registrationNo: string } | null> {
+  if (typeof token !== "string" || !isQrToken(token)) return null;
+  const [row] = await db
+    .select({ registrationKey: vehicle.registrationKey, registrationNo: vehicle.registrationNo })
+    .from(vehicle)
+    .innerJoin(garage, eq(vehicle.garageId, garage.id))
+    .where(and(eq(vehicle.qrToken, token), isNull(vehicle.deletedAt), isNull(garage.deletedAt)));
+  return row && (await countVisitsByRegistration(row.registrationKey)) > 0 ? row : null;
 }
 
 /**

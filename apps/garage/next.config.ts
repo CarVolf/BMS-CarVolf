@@ -128,6 +128,10 @@ const nextConfig: NextConfig = {
     // beforeFiles: forwarded before any route here could match (this app has no /api routes left).
     return { beforeFiles: [{ source: "/api/:path*", destination: `${apiOrigin()}${apiForwardPrefix()}/api/:path*` }], afterFiles: [], fallback: [] };
   },
+  // Platform Branding moved from Master DB to Settings; keep old links and bookmarks working.
+  async redirects() {
+    return [{ source: "/admin/branding", destination: "/admin/settings/branding", permanent: true }];
+  },
   async headers() {
     return [
       {

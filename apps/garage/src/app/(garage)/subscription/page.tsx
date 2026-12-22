@@ -7,8 +7,9 @@ import { PageHeader } from "@/components/layout/page-header";
 import { StatusBadge } from "@/components/carvolf/status-badge";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@bms-carvolf/ui/card";
 import { ALWAYS_ON, CURRENT_RELEASE, MODULES } from "@bms-carvolf/config/modules";
+import { PayPlanButton } from "@/features/payments-to-carvolf/pay-plan-button";
 import { UpgradePlanButton } from "@/features/subscription/upgrade-plan";
-import { getSubscriptionOverview } from "@bms-carvolf/core/features/subscription/queries";
+import { getSubscriptionOverview, type SubscriptionOverview } from "@bms-carvolf/core/features/subscription/queries";
 import { CYCLE_LABELS, daysUntil, periodPrice } from "@bms-carvolf/core/features/subscription/rules";
 import { UsageMeters } from "@/features/subscription/usage-meters";
 import { can } from "@bms-carvolf/authorization/access";
@@ -19,6 +20,22 @@ import { subscriptionStatus, activeState } from "@bms-carvolf/core/config/status
 export const metadata: Metadata = { title: "Plan Details" };
 
 const UNIT_LABELS: Record<string, string> = { month: "a month", booking: "a booking", user: "a user a month", branch: "a branch a month", credit_pack: "a credit pack", gb: "a GB a month" };
+
+type PendingRequest = NonNullable<SubscriptionOverview["pendingRequest"]>;
+
+/** Something to pay (or pay again after a rejection), and nothing already on its way. */
+const canPayRequest = (r: PendingRequest) => Boolean(r.amountDue) && (!r.payment || r.payment.status === "rejected");
+
+function requestNote(r: PendingRequest, canPay: boolean): string {
+  const p = r.payment;
+  if (p?.status === "rejected") return `CarVolf couldn't confirm your payment, reference ${p.reference}.`;
+  if (p) {
+    const paid = `Your payment of ${formatINR(p.amount / 100)} for ${p.planName} (${CYCLE_LABELS[p.cycle].toLowerCase()}) is ${p.status === "confirmed" ? "confirmed" : "being checked"}.`;
+    return `${paid} CarVolf switches your plan after approving the request.`;
+  }
+  if (r.amountDue && canPay) return "Pay now, and CarVolf switches your plan after confirming the payment. Choosing another plan replaces this request.";
+  return "CarVolf will contact you to arrange payment. Choosing another plan replaces this request.";
+}
 
 export default async function SubscriptionPage() {
   const ctx = await requireModule("subscription");
@@ -42,10 +59,12 @@ export default async function SubscriptionPage() {
         {pendingRequest && (
           <div role="status" className="flex items-start gap-3 rounded-md border border-warning/30 bg-warning-subtle p-3 text-sm text-warning-text">
             <Clock className="mt-0.5 size-4 shrink-0" aria-hidden />
-            <p>
-              Request for {pendingRequest.planName} ({CYCLE_LABELS[pendingRequest.cycle].toLowerCase()}) sent {formatDate(pendingRequest.createdAt)}. CarVolf will contact you to arrange
-              payment. Choosing another plan replaces this request.
-            </p>
+            <div className="flex flex-1 flex-wrap items-center justify-between gap-3">
+              <p>
+                Request for {pendingRequest.planName} ({CYCLE_LABELS[pendingRequest.cycle].toLowerCase()}) sent {formatDate(pendingRequest.createdAt)}. {requestNote(pendingRequest, canSwitch)}
+              </p>
+              {canSwitch && canPayRequest(pendingRequest) && <PayPlanButton label={pendingRequest.payment ? "Check Payment" : `Pay ${formatINR(pendingRequest.amountDue! / 100)}`} />}
+            </div>
           </div>
         )}
 

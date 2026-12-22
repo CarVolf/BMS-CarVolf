@@ -138,6 +138,6 @@ export const PLATFORM_AREAS = [
   { key: "locations", label: "Locations", href: "/admin/master/locations" },
   { key: "parts_master", label: "Parts Master", href: "/admin/master/parts" },
   { key: "admins", label: "Admin Users", href: "/admin/users" },
-  { key: "branding", label: "Branding", href: "/admin/branding" },
+  { key: "branding", label: "Branding", href: "/admin/settings/branding" },
 ] as const;
 export type PlatformArea = (typeof PLATFORM_AREAS)[number]["key"];

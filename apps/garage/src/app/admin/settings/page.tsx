@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { asc, sql } from "drizzle-orm";
 import { PageHeader } from "@/components/layout/page-header";
-import { PageTabs } from "@/components/layout/page-tabs";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@bms-carvolf/ui/tabs";
 import type { PlatformArea } from "@bms-carvolf/config/modules";
 import { saveAlertDefaults, savePaymentMethods } from "@bms-carvolf/core/features/platform/console-settings/actions";
 import { allConsoleSettings } from "@bms-carvolf/core/features/platform/console-settings/store";
+import { SettingsTabs, settingsTabsFor } from "@/features/platform/settings/settings-tabs";
 import { DocumentTermsCard, NameListCard, RolesCard, TaxDefaultsCard } from "@/features/platform/console-settings/ui";
 import { AlertsForm } from "@/features/settings/alerts-form";
 import { EmailPreview } from "@/features/platform/console-settings/email-preview";
@@ -17,10 +17,13 @@ import { requirePlatform } from "@bms-carvolf/core/server/auth/session";
 
 export const metadata: Metadata = { title: "Console Settings" };
 
-/** Console Settings: Super Admins only. Console team setup, and defaults garages use. */
+/**
+ * Console Settings: Super Admins only. Console team setup, and defaults garages use. Admins who can
+ * open another Settings tab (Platform Branding) go to that one.
+ */
 export default async function ConsoleSettingsPage() {
   const ctx = await requirePlatform();
-  if (ctx.platform.role !== "super_admin") redirect("/admin");
+  if (ctx.platform.role !== "super_admin") redirect(settingsTabsFor(ctx.platform)[0]?.href ?? "/admin");
   const [settings, roles] = await Promise.all([
     allConsoleSettings(),
     db
@@ -38,7 +41,7 @@ export default async function ConsoleSettingsPage() {
   return (
     <>
       <PageHeader title="Console Settings" description="Your console team's roles, and the defaults garages use. Super Admins only." />
-      <PageTabs tabs={[{ href: "/admin/settings", label: "Console Settings" }]} label="Console Settings" />
+      <SettingsTabs />
       <Tabs defaultValue="roles">
         <TabsList>
           <TabsTrigger value="roles">Roles</TabsTrigger>

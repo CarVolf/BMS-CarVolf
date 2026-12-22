@@ -107,6 +107,13 @@ export function ApprovalCard({ card }: { card: Card }) {
       {pending && card.invalid && <Notice tone="error">{card.invalid} Reject the request and ask the garage to file it again.</Notice>}
       {pending && card.warnings.map((w) => <Notice key={w} tone="warning">{w}</Notice>)}
 
+      {card.payment && (
+        <p className="text-sm">
+          <span className="text-muted-foreground">Payment: </span>
+          {card.payment}
+        </p>
+      )}
+
       {!pending && (
         <p className="text-sm text-muted-foreground">
           {tag.label} by {card.reviewedBy ?? "CarVolf"}

@@ -114,6 +114,7 @@ garage, set by a Super Admin.
 | Admin Users | ✓ | view | invite, resend invite, update, enable/disable admins |
 | Branding | ✓ | ✓ (text) | upload/remove brand assets |
 | Console settings (payment methods, tax/document/alert defaults, console roles, test email) | ✓ | ✗ | all |
+| Receiving account (Settings → Receiving Account) and Payments: request, confirm, reject, cancel (since 22 Dec 2026) | ✓ | ✗ | all |
 | "Open Garage" (support mode); needs the garage's one-time support code (since 9 Dec 2026) | ✓ | ✗ | all |
 | Directory: every garage's vehicles and customers, read-only (since 21 Dec 2026; off unless `CONSOLE_DIRECTORY_ENABLED=true`); needs a reason, lasts 60 minutes | ✓ | ✗ | all |
 
@@ -366,6 +367,18 @@ dropping the grant-owner condition makes it fail), `tests/unit/console-directory
 reason, every query checks the grant and logs), `e2e/flows/console-directory.spec.ts` (the screens
 end to end; an Admin gets no menu entry and is sent back).
 
+### Payments to CarVolf (22 Dec 2026)
+
+| | Rule | Where |
+|---|---|---|
+| Receiving account | Super Admin only. Shown to anyone with a payment link; the account number is masked in the activity log and on payment records | `features/platform/payments/actions.ts → saveReceivingAccount` |
+| Confirm, reject, cancel, request | Super Admin only, logged (in the garage's history too when a garage pays) | `payments/actions.ts`, `service.ts` |
+| Pay for a plan request | **Plan Details S**, own garage only; the amount is the plan's price on the server | `payments/garage-actions.ts → payForPlanRequest` |
+| Payment page | No sign-in: a random 24-byte token, limits per IP and per link. Never shows the payer's name or phone. A submitted reference is a claim and unlocks nothing | `payments/public-actions.ts`, `app/pay/[token]/page.tsx` |
+
+Customers' payments for a garage's own repair invoices are not collected here: CarVolf taking money on
+a garage's behalf may fall under RBI's payment aggregator rules (`api-platform-database.md` §4.8).
+
 ### Cross-garage service history (21 Dec 2026, not released)
 
 A vehicle row belongs to one garage, so a car serviced at two garages is two rows with one
@@ -376,8 +389,11 @@ notice should say so before release (the same DPDP question as the Customer dire
 | | Rule | Where |
 |---|---|---|
 | Garage | Vehicle page → Service History, with **Vehicles V** on a live vehicle of the person's own garage (no new right). Shows every garage's visits on that registration: garage name, job ID, date, odometer, complaint, stage and parts used with quantities. Never another garage's owner, phone, billed customer or amounts. At most 50 visits | `features/vehicles/history.ts → getVehicleServiceHistory`, `app/(garage)/vehicles/[id]/page.tsx` |
-| Public (QR) | `/v/[token]`, no sign-in, same per-IP limit as before. Free: the vehicle, next service and the last visit at any garage (date, garage, job ID, odometer, complaint, services). The earlier visits and parts are counted, not shown; they are the paid full history (₹149 including GST), whose payment isn't built yet | `features/vehicles/history.ts → getPublicVehicle`, `app/v/[token]/page.tsx` |
+| Public (QR) | `/v/[token]`, no sign-in, same per-IP limit as before. Free: the vehicle, next service and the last visit at any garage (date, garage, job ID, odometer, complaint, services). The earlier visits and parts are counted, not shown; they are the paid full history (₹149 including GST). Buying it is offered only while CarVolf has a receiving account set | `features/vehicles/history.ts → getPublicVehicle`, `app/v/[token]/page.tsx` |
+| Buyer | `/pay/[token]`, no sign-in: the full history opens only on the buyer's own payment link, only after a Super Admin confirms the payment, and only up to the day it was confirmed. Whoever holds that link can read it. The sticker's token never opens it | `features/platform/payments/queries.ts → getPayPage` |
 | Left out | Cancelled visits, deleted vehicles, archived garages | `history.ts → onRegistration` |
+
+**Setting a receiving account switches this sale on**, so the privacy sign-off above is needed first.
 
 Lookup by registration across garages uses `vehicle_registration_key_idx` (migration 0053).
 

@@ -2,8 +2,10 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BrandLogo } from "@/components/brand/brand-logo";
+import { BuyHistoryForm } from "@/features/payments-to-carvolf/buy-history-form";
 import { Skeleton } from "@bms-carvolf/ui/skeleton";
 import { FULL_HISTORY_PRICE, getPublicVehicle } from "@bms-carvolf/core/features/vehicles/history";
+import { acceptsPayments } from "@bms-carvolf/core/features/platform/payments/queries";
 import { vehicleTitle } from "@bms-carvolf/core/features/vehicles/schemas";
 import { formatDate, formatKm, formatNumber, formatPricePaise } from "@bms-carvolf/utils/format";
 import { limitByIp, RATE_LIMITS, tooManyMessage } from "@bms-carvolf/core/server/rate-limit";
@@ -39,7 +41,7 @@ async function VehicleHistory({ params }: { params: Promise<{ token: string }> }
       </section>
     );
   }
-  const v = await getPublicVehicle(token);
+  const [v, accepting] = await Promise.all([getPublicVehicle(token), acceptsPayments()]);
   if (!v) notFound();
 
   return (
@@ -105,7 +107,11 @@ async function VehicleHistory({ params }: { params: Promise<{ token: string }> }
             {v.earlierVisits === 0 ? "The parts used at this visit" : `${formatNumber(v.earlierVisits)} earlier ${v.earlierVisits === 1 ? "visit" : "visits"} and the parts used at each`}, from every garage on CarVolf.{" "}
             <span className="tabular-nums text-foreground">{formatPricePaise(FULL_HISTORY_PRICE)}</span> including GST.
           </p>
-          <p className="mt-2 text-sm text-muted-foreground">Online payment isn’t available yet. Ask {v.garageName} for your service records meanwhile.</p>
+          {accepting ? (
+            <BuyHistoryForm qrToken={token} />
+          ) : (
+            <p className="mt-2 text-sm text-muted-foreground">Online payment isn’t available yet. Ask {v.garageName} for your service records meanwhile.</p>
+          )}
         </section>
       ) : null}
     </>
