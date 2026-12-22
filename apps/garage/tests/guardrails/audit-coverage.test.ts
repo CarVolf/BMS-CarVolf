@@ -11,6 +11,9 @@ const NOT_AUDITED: Record<string, string> = {
   "packages/core/src/features/notifications/actions.ts#markNotificationReadAction": "marks the signed-in person's own notification read; not business data",
   "packages/core/src/features/notifications/actions.ts#markAllNotificationsReadAction": "marks the signed-in person's own notifications read; not business data",
   "packages/core/src/features/ratings/public-actions.ts#submitRating": "public rating link, no signed-in person; the rating is kept with its time on job_rating",
+  "packages/core/src/features/platform/payments/public-actions.ts#submitPaymentReference":
+    "public payment page, no signed-in person; the reference and its time are kept on platform_payment, and confirming or rejecting it is logged",
+  "packages/core/src/features/platform/payments/public-actions.ts#buyServiceHistory": "public sticker page, no signed-in person; the buyer and time are kept on platform_payment",
   "packages/core/src/features/platform/owner-emails/unsubscribe-actions.ts#unsubscribeGarage": "public link in an offer email, no signed-in person; the opt-out is kept with its time in garage_setting",
   "packages/core/src/features/account/password-reset-action.ts#requestPasswordReset":
     "public Forgot Password form, no signed-in person; it writes only the rate-limit counter and a reset link, and records the request in security_event (password_reset_requested)",

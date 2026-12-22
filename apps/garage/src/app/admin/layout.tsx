@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { BookUser, Boxes, Building2, CircleGauge, ClipboardCheck, Database, Layers, Mail, Settings, ToggleRight, UserCog } from "lucide-react";
+import { BookUser, Boxes, Building2, CircleGauge, ClipboardCheck, Database, IndianRupee, Layers, Mail, Settings, ToggleRight, UserCog } from "lucide-react";
 import { AppShell, type NavGroup } from "@/components/layout/app-shell";
 import { ShellFallback } from "@/components/layout/shell-fallback";
 import { PLATFORM_AREAS, type PlatformArea } from "@bms-carvolf/config/modules";
@@ -67,9 +67,14 @@ async function ConsoleShell({ children }: { children: React.ReactNode }) {
     const garagesGroup = groups.find((g) => g.label === "Garages");
     garagesGroup?.items.push({ key: "directory", label: "Vehicles & Customers", href: "/admin/directory", icon: <BookUser /> });
   }
-  // Emails: Super Admins only. Settings: anyone who can open one of its tabs.
+  // Payments and Emails: Super Admins only. Settings: anyone who can open one of its tabs.
   const platformItems: NavGroup["items"] = [];
-  if (ctx.platform.role === "super_admin") platformItems.push({ key: "owner_emails", label: "Emails", href: "/admin/emails", icon: <Mail /> });
+  if (ctx.platform.role === "super_admin") {
+    platformItems.push(
+      { key: "platform_payments", label: "Payments", href: "/admin/payments", icon: <IndianRupee /> },
+      { key: "owner_emails", label: "Emails", href: "/admin/emails", icon: <Mail /> },
+    );
+  }
   const settings = settingsTabsFor(ctx.platform);
   if (settings.length) platformItems.push({ key: "console_settings", label: "Settings", href: settings[0]!.href, icon: <Settings />, match: ["/admin/settings"] });
   groups.find((g) => g.label === "Platform")!.items.push(...platformItems);

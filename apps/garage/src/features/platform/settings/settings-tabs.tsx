@@ -9,6 +9,7 @@ type SettingsTab = { area?: PlatformArea; href: string; label: string };
 const SETTINGS_TABS: SettingsTab[] = [
   { href: "/admin/settings", label: "Console Settings" },
   { area: "branding", href: "/admin/settings/branding", label: "Platform Branding" },
+  { href: "/admin/settings/receiving-account", label: "Receiving Account" },
 ];
 
 /** The Settings tabs this admin can open. The first one is where the sidebar entry leads. */

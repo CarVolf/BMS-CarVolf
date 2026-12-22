@@ -230,6 +230,15 @@ export const approvalStatus = {
   rejected: { label: "Rejected", color: "error" },
 } as const satisfies TagMap;
 
+/** Payments to CarVolf (platform_payment.status). */
+export const platformPaymentStatus = {
+  submitted: { label: "To Confirm", color: "pending" },
+  awaiting: { label: "Not Paid Yet", color: "neutral" },
+  confirmed: { label: "Confirmed", color: "success" },
+  rejected: { label: "Rejected", color: "error" },
+  cancelled: { label: "Cancelled", color: "neutral" },
+} as const satisfies TagMap;
+
 /** Shared master data rows (vehicles, services, parts, locations). */
 export const masterStatus = {
   active: { label: "Active", color: "success" },

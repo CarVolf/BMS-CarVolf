@@ -7,5 +7,6 @@ export * from "./crm";
 export * from "./service";
 export * from "./inventory";
 export * from "./finance";
+export * from "./platform-payment";
 export * from "./system";
 export * from "./backup";

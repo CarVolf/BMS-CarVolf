@@ -68,7 +68,8 @@ const label = (name: string, cycle: BillingCycle) => `${name} (${CYCLE_LABELS[cy
 /**
  * Move a garage to another plan or cycle. Refused when current usage is over the target plan's
  * limits (only possible on a downgrade). A running trial carries over with its end date;
- * otherwise the new period starts now.
+ * otherwise the new period starts now. `paid`: CarVolf has confirmed payment for this plan and
+ * cycle, so a full period starts now even during a trial.
  */
 export async function changePlan(
   tx: Tx,
@@ -76,7 +77,7 @@ export async function changePlan(
   garageId: string,
   planId: string,
   cycle: BillingCycle,
-  opts: { note?: string; requestId?: string } = {},
+  opts: { note?: string; requestId?: string; paid?: boolean } = {},
 ): Promise<{ subscriptionId: string; status: "trialing" | "active" }> {
   const g = await lockGarage(tx, actor, garageId);
   const [target] = await tx.select().from(plan).where(and(eq(plan.id, planId), eq(plan.isActive, true)));
@@ -91,7 +92,7 @@ export async function changePlan(
   if (live) {
     await tx.update(garageSubscription).set({ status: "expired", currentPeriodEnd: now }).where(and(eq(garageSubscription.id, live.id), eq(garageSubscription.garageId, garageId)));
   }
-  const keepTrial = live?.status === "trialing" && live.trialEndsAt != null && live.trialEndsAt > now;
+  const keepTrial = !opts.paid && live?.status === "trialing" && live.trialEndsAt != null && live.trialEndsAt > now;
   const status = keepTrial ? ("trialing" as const) : ("active" as const);
   const [row] = await tx
     .insert(garageSubscription)

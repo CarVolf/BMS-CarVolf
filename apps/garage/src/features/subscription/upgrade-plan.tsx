@@ -28,8 +28,8 @@ export function UpgradePlanButton({ plans, current, usage }: { plans: PlanCard[]
               <DialogHeader>
                 <DialogTitle>{current ? "Change Plan" : "Choose a Plan"}</DialogTitle>
                 <DialogDescription>
-                  Moving to a cheaper plan within its limits takes effect now. Upgrades and yearly billing go to CarVolf as a request; CarVolf contacts you to arrange
-                  payment.
+                  Moving to a cheaper plan within its limits takes effect now. Upgrades and yearly billing go to CarVolf as a request; Plan Details then shows
+                  what happens next.
                 </DialogDescription>
               </DialogHeader>
               <PlanPicker plans={plans} current={current} usage={usage} canSwitch />

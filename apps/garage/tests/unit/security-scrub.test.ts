@@ -8,6 +8,7 @@ describe("Sentry PII scrubbing", () => {
     expect(scrubUrl("https://app.example.in/set-password?token=abc&uid=u1")).toBe("https://app.example.in/set-password");
     expect(scrubUrl("/delivery/gate?token=xyz")).toBe("/delivery/gate");
     expect(scrubUrl("/v/Qa1b2c3d4e5f6g7h8")).toBe("/v/[token]");
+    expect(scrubUrl("/pay/RXy0NUzoweMcrFk0i6PAtLRTF")).toBe("/pay/[token]");
     expect(scrubUrl("/jobs?q=MH12&otp=123456")).toBe("/jobs?q=MH12&otp=[filtered]");
     expect(scrubUrl("/invoices?page=2")).toBe("/invoices?page=2");
   });
