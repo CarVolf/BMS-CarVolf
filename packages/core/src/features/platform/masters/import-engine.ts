@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { fieldErrorsFrom } from "../../../lib/action";
 import type { PlatformContext } from "../../../server/auth/session";
 import type { Tx } from "../../../server/db/types";
+import { vehicleModelLabels } from "../../../server/inventory/model-labels";
 import { IMPORT_LISTS, type MasterListKind } from "./import-columns";
 import { cleanCell, gstToBp, headerKey, nonEmptyRows, rupeesCell, yesNo } from "./import-format";
 import {
@@ -100,6 +101,7 @@ const PREPARERS: Record<MasterListKind, (tx: Tx, ctx: PlatformContext, opts: Opt
     const cats = await nameMap(tx, sql`select lower(name) as k, id from part_category_master`);
     const brands = await nameMap(tx, sql`select lower(name) as k, id from part_brand_master`);
     const models = await nameMap(tx, sql`select lower(mk.name) || ' - ' || lower(m.name) as k, m.id from vehicle_model m join vehicle_make mk on mk.id = m.make_id`);
+    const labels = await vehicleModelLabels(tx);
     const fits = new Map<string, string[]>();
     for (const f of (await tx.execute<{ item_id: string; model_id: string }>(sql`select item_id, vehicle_model_id as model_id from inventory_master_fit`)).rows) {
       fits.set(f.item_id, [...(fits.get(f.item_id) ?? []), f.model_id]);
@@ -148,7 +150,7 @@ const PREPARERS: Record<MasterListKind, (tx: Tx, ctx: PlatformContext, opts: Opt
       });
       if (!parsed.success) return { fields: fieldErrorsFrom(parsed.error) };
       const key = parsed.data.partNumber || null;
-      const spec = await inventorySpec(tx, existing, parsed.data);
+      const spec = await inventorySpec(tx, existing, parsed.data, labels);
       if (spec.generated) notes.set("numbers", "Rows with a blank Part Number are added as new items with the next CV- number. Importing the same file again adds them again.");
       return { key, spec };
     };

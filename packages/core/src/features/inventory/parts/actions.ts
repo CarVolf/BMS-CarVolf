@@ -15,7 +15,7 @@ import { fieldErrorsFrom, type ActionResult } from "../../../lib/action";
 import { formatQty, fromMilli, toMilli } from "../../../lib/quantity";
 import { adjustStockSchema, BULK_DELETE_LIMIT, CUSTOM_BRAND, partSchema, partToInput, STOCK_REASON_LABELS, type AdjustStockInput, type PartInput, type PartValues } from "./schemas";
 import { getVehicleMaster } from "../../master/vehicle-master";
-import { nameWithModels } from "../../../server/inventory/model-labels";
+import { nameWithModels, vehicleModelLabels } from "../../../server/inventory/model-labels";
 import { partNumberPrefix, partNumberPrefixFor, suggestPartNumber, type PartNumberSource } from "./stock-helpers";
 import { matchingPartIds, partNumbersWithPrefix, STOCK_FILTERS } from "./queries";
 import { isUuid, GONE_RESULT } from "../../../lib/validation";
@@ -53,8 +53,8 @@ async function numberTaken(garageId: string, partNumber: string, excludeId?: str
 async function toRow(garageId: string, v: PartValues) {
   const catId = v.categoryId || undefined;
   const brandPick = v.brandId && v.brandId !== CUSTOM_BRAND ? v.brandId : undefined;
-  const [name, [sharedCat], [ownCat], [sharedBrand], [ownBrand]] = await Promise.all([
-    nameWithModels(v.name, v.isUniversal, v.modelIds),
+  const [labels, [sharedCat], [ownCat], [sharedBrand], [ownBrand]] = await Promise.all([
+    vehicleModelLabels(),
     catId ? db.select({ id: partCategoryMaster.id, name: partCategoryMaster.name }).from(partCategoryMaster).where(eq(partCategoryMaster.id, catId)) : [],
     catId
       ? db
@@ -73,7 +73,7 @@ async function toRow(garageId: string, v: PartValues) {
   const cat = sharedCat ?? ownCat;
   const brand = sharedBrand ?? ownBrand;
   return {
-    name,
+    name: nameWithModels(v.name, v.isUniversal, v.modelIds, labels),
     partNumber: v.partNumber,
     type: v.type,
     categoryId: sharedCat?.id ?? null,
