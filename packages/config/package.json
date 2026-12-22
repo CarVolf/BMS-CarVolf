@@ -2,9 +2,10 @@
   "name": "@bms-carvolf/config",
   "version": "0.0.0",
   "private": true,
-  "description": "Garage modules, rights, plan defaults, role templates, navigation and platform areas. Pure data: safe on server and client.",
+  "description": "Garage modules, product lines, rights, plan defaults, role templates, navigation and platform areas. Pure data: safe on server and client.",
   "exports": {
     "./modules": "./src/modules.ts",
+    "./products": "./src/products.ts",
     "./role-templates": "./src/role-templates.ts",
     "./navigation": "./src/navigation.ts",
     "./module-descriptions": "./src/module-descriptions.ts"

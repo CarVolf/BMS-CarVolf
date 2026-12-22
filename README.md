@@ -14,7 +14,7 @@ One repository holds two independently deployed Next.js apps and the packages th
 | `apps/volfconsole` | `volfconsole-carvolf` | CVBMS VolfConsole, the platform console for CarVolf staff | volfconsole.carvolf.com (see [Deployment](#deployment)) |
 | `packages/core` | `@bms-carvolf/core` | Server code moved out of `apps/garage` so a separate API app can share it: features (actions, queries, schemas, services), auth, db, API helpers, env, lib, config. Same layout as the app's `src`; import `@bms-carvolf/core/<path>` | n/a |
 | `packages/database` | `@bms-carvolf/database` | Schema, migrations, tenant scoping (see its README) | n/a |
-| `packages/config` | `@bms-carvolf/config` | Modules, rights, plan defaults, role templates, navigation, platform areas | n/a |
+| `packages/config` | `@bms-carvolf/config` | Modules, product lines, rights, plan defaults, role templates, navigation, platform areas | n/a |
 | `packages/authorization` | `@bms-carvolf/authorization` | Pure access rules (`can`, role rights ∩ garage modules) and app-surface rules | n/a |
 | `packages/ui` | `@bms-carvolf/ui` | CarVolf UI kit (Ghost-UI on Base UI / Radix), hooks, module icons | n/a |
 | `packages/design-tokens` | `@bms-carvolf/design-tokens` | Colours (brand #1C70D4 / #FF1619), component slot styles, data-* variants | n/a |
