@@ -5,6 +5,7 @@ import { ChevronDown, Plus } from "lucide-react";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@bms-carvolf/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@bms-carvolf/ui/popover";
 import { cn } from "@bms-carvolf/ui/utils";
+import { searchRank } from "@bms-carvolf/utils/search";
 
 /*
  * Catalogue picker for services and parts: a select-style box that opens a list with a search
@@ -14,6 +15,17 @@ import { cn } from "@bms-carvolf/ui/utils";
 
 export type CatalogItem = { value: string; label: string; sub?: string; keywords?: string; disabled?: boolean };
 export type CatalogGroup = { label: string; items: CatalogItem[] };
+
+/** Between the parts of an option's cmdk value (name, details, id): only the first two are searched. */
+const SEP = "\u001f";
+const CREATE = "__create__";
+
+/** Only options with every typed word; Add "…" always stays, below them. */
+function filterOption(value: string, search: string): number {
+  if (value === CREATE) return 0.01;
+  const [name = "", details = ""] = value.split(SEP);
+  return searchRank(name, details, search);
+}
 
 export function CatalogPicker({
   value,
@@ -109,7 +121,7 @@ export function CatalogPicker({
           searchRef.current?.focus();
         }}
       >
-        <Command loop>
+        <Command loop filter={filterOption}>
           <CommandInput ref={searchRef} placeholder={searchPlaceholder} value={query} onValueChange={setQuery} enterKeyHint="search" />
           <CommandList className="max-h-80">
             {!canCreate && <CommandEmpty>{waiting ? "Type to search." : onCreate ? "Type a name to add it." : emptyText}</CommandEmpty>}
@@ -119,7 +131,7 @@ export function CatalogPicker({
                   {g.items.map((i) => (
                     <CommandItem
                       key={i.value}
-                      value={`${i.label} ${i.sub ?? ""} ${i.keywords ?? ""} ${i.value}`}
+                      value={[i.label, `${i.sub ?? ""} ${i.keywords ?? ""}`, i.value].join(SEP)}
                       disabled={i.disabled}
                       data-checked={i.value === value}
                       onSelect={() => {
@@ -140,7 +152,7 @@ export function CatalogPicker({
             {canCreate && (
               <CommandGroup heading="Not in the list">
                 <CommandItem
-                  value={`${text} __create__`}
+                  value={CREATE}
                   onSelect={() => {
                     onCreate?.(text);
                     close(false);
