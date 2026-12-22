@@ -114,7 +114,7 @@ The spaced, letter-tracked capitals on the brand artwork ("S E R V I C E / C A R
 
 ## 4. Logo
 
-The CarVolf mark is a wolf's head over a car silhouette, the wordmark "CarVolf" with the blue V, three red flag blocks and the word "GARAGE" below, framed by two blue speed lines.
+The CarVolf mark is a wolf's head over a car silhouette, the wordmark "CarVolf" with the blue V, a blue and a red flag block and the word "GARAGE" below, framed by two blue speed lines.
 
 ### 4.1 Files
 
@@ -123,6 +123,7 @@ The CarVolf mark is a wolf's head over a car silhouette, the wordmark "CarVolf" 
 | `public/brand/carvolf-logo.svg` | Dark lettering, for light backgrounds. Master file |
 | `public/brand/carvolf-logo-white.svg` | White lettering, for dark backgrounds and photos with a dark, calm area |
 | `public/brand/carvolf-logo-email.png` | Raster copy for tools that won't take SVG (Canva, some ad managers) |
+| `public/brand/carvolf-console-logo.svg`, `carvolf-console-logo-white.svg` | The same logo reading "CONSOLE", for the Super Admin console only. Never on garage or customer material |
 | `public/brand/thank-you-lettering.svg` | Thank-you lettering for invoices and receipts |
 | `src/app/icon.png`, `apple-icon.png` | App icon (512 × 512) for the app, browser tab and home screen |
 
@@ -131,12 +132,12 @@ The CarVolf mark is a wolf's head over a car silhouette, the wordmark "CarVolf" 
 ../../public/brand/carvolf-logo.svg | grey | Primary logo on Studio Grey #F6F8F9
 ../../public/brand/carvolf-logo-white.svg | dark | White lettering on Matte Black #202020
 ../../public/brand/carvolf-logo-white.svg | black | White lettering on Night #131416
-../../public/brand/carvolf-logo-email.png | light | Raster copy (PNG, 1084 × 240) for tools that won't take SVG
+../../public/brand/carvolf-logo-email.png | light | Raster copy (PNG, 1080 × 600) for tools that won't take SVG
 ../../public/brand/thank-you-lettering.svg | light | Thank-you lettering for invoices and receipts
 ../../src/app/icon.png | grey | App icon
 ```
 
-The logo's proportions are 528 × 179 (about 2.95 : 1). Always scale it from a corner, never from one side.
+The logo's proportions are 360 × 200 (1.8 : 1). Always scale it from a corner, never from one side.
 
 ### 4.2 Rules
 

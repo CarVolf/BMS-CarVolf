@@ -138,7 +138,7 @@ function PreviewDocument({ preview, seal }: { preview: BrandingPreview; seal: Br
             // eslint-disable-next-line @next/next/no-img-element -- garage icon from storage
             <img src={icon} alt="" className="h-10 w-20 shrink-0 object-contain" />
           ) : (
-            <Logo className="w-20 shrink-0" />
+            <Logo product="garage" className="w-20 shrink-0" />
           )}
           <div className="flex min-w-0 flex-col">
             <span className="truncate text-sm font-semibold">{g?.name ?? "CarVolf Garage"}</span>
@@ -157,9 +157,9 @@ function PreviewDocument({ preview, seal }: { preview: BrandingPreview; seal: Br
                   <span className="text-[10px] text-muted-foreground">Powered by</span>
                   {preview.logoSrc ? (
                     // eslint-disable-next-line @next/next/no-img-element -- uploaded brand logo
-                    <img src={preview.logoSrc} alt="CarVolf" className="h-3.5 w-auto" />
+                    <img src={preview.logoSrc} alt="CarVolf" className="h-7 w-auto max-w-20 object-contain" />
                   ) : (
-                    <Logo className="w-14" />
+                    <Logo product="garage" className="w-14" />
                   )}
                 </span>
               )

@@ -78,6 +78,7 @@ async function ConsoleShell({ children }: { children: React.ReactNode }) {
   return (
     <AppShell
       context="Platform Console"
+      product="console"
       groups={visible}
       user={{ name: ctx.user.name, subtitle: ctx.platform.role === "super_admin" ? "Super Admin" : "Admin", profileHref: "/admin/profile" }}
     >

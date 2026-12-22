@@ -83,7 +83,7 @@ export default async function GatePassPrintPage({ params }: PageProps<"/delivery
                   // eslint-disable-next-line @next/next/no-img-element -- printed as is, like the document letterhead
                   <img src={lh.issuer.logoUrl} alt={lh.issuer.name} className="h-[0.22in] w-auto max-w-[0.9in] shrink-0 object-contain" />
                 ) : (
-                  <Logo variant="dark" className="h-[0.18in] w-auto shrink-0" />
+                  <Logo variant="dark" className="h-[0.22in] w-auto shrink-0" />
                 )}
                 <p className="text-[11px] leading-none font-bold tracking-wide">GATE PASS</p>
               </div>

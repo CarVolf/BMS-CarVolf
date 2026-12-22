@@ -16,6 +16,7 @@ export function carvolfBrand(): EmailBrand {
   return {
     name: "CarVolf Garage",
     logoUrl: abs("/brand/carvolf-logo-email.png"),
+    logoHeight: 72,
     footer: ["Garage management for Indian workshops", new URL(garageAppUrl()).host],
     poweredBy: false,
     stripeBase: abs("/email/"),
