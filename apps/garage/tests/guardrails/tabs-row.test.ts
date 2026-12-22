@@ -55,7 +55,7 @@ export function primaryTabsOutsidePageTabs(src: string): boolean {
 export function firstTabsNotPageTabs(src: string): boolean {
   if (/\/\/ tabs-row:/.test(src) || !/<PageHeader\b/.test(src)) return false;
   const hasTabs = /<(QueryTabs|TabsList)\b/.test(src);
-  return hasTabs && !/<(PageTabs|QcOverview|PlansHeader)\b/.test(src);
+  return hasTabs && !/<(PageTabs|QcOverview|PlansHeader|SettingsTabs)\b/.test(src);
 }
 
 describe("tabs row guardrail", () => {

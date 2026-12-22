@@ -236,7 +236,7 @@ export async function issuerGstin(branchId: string) {
   return row?.branchGstin ?? row?.garageGstin ?? null;
 }
 
-export type EstimateFormOptions = Awaited<ReturnType<typeof lineCatalogue>> & { car: CarFit };
+export type EstimateFormOptions = Awaited<ReturnType<typeof lineCatalogue>> & { car: CarFit | null };
 
 /**
  * Service catalogue (garage-wide and this branch's), active parts with live available stock at the

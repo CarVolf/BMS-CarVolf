@@ -104,6 +104,7 @@ export function ComboboxInput({
   onCreate,
   createLabel = addLabel,
   autoOpen,
+  searchFirst,
   footer,
   ...a11y
 }: A11y & {
@@ -120,6 +121,8 @@ export function ComboboxInput({
   createLabel?: (text: string) => string;
   /** Grouped lists only (they use CatalogPicker): open with the cursor in the search box on mount. */
   autoOpen?: boolean;
+  /** Grouped lists only: list nothing until something is typed, for long lists like parts. */
+  searchFirst?: boolean;
   /** Grouped lists only: shown under the list, e.g. the part pickers' Show All Parts switch. */
   footer?: ReactNode | ((query: string) => ReactNode);
 }) {
@@ -158,6 +161,7 @@ export function ComboboxInput({
         emptyText={emptyText}
         className={className}
         autoOpen={autoOpen}
+        searchFirst={searchFirst}
         footer={footer}
       />
     );

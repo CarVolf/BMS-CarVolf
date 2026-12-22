@@ -22,7 +22,7 @@ import type { Tx } from "../../../server/db/types";
 import { syncGarageCopies } from "./garage-sync";
 import { nameWithModels } from "../../../server/inventory/model-labels";
 import { MASTER_TAGS, UUID_RE, type SaveSpec } from "./server";
-import { optionProblem, OPTION_LISTS } from "./vehicle-option-tables";
+import { optionProblem } from "./vehicle-option-tables";
 import {
   categorySchema,
   citySchema,
@@ -30,15 +30,12 @@ import {
   inventoryItemSchema,
   makeSchema,
   modelSchema,
-  optionCodeFrom,
   partBrandSchema,
   partCategorySchema,
   rupeesInputToPaise,
   serviceSchema,
   stateSchema,
   variantSchema,
-  vehicleOptionSchema,
-  type VehicleOptionKind,
 } from "./schemas";
 
 /*
@@ -125,32 +122,6 @@ export const variantSpec = (id: string | null, v: Out<typeof variantSchema>): Sa
     return dup ? { name: [`This model already has ${v.name} with the same fuel and transmission.`] } : null;
   },
 });
-
-/** Fuel types, transmissions and segments. The code is made from the name on create and never changes. */
-export function vehicleOptionSpec(kind: VehicleOptionKind, id: string | null, v: Out<typeof vehicleOptionSchema>): SaveSpec | { fieldErrors: Record<string, string[]> } {
-  const { table, entityType, noun } = OPTION_LISTS[kind];
-  const code = optionCodeFrom(v.name);
-  if (!id && !code) return { fieldErrors: { name: ["Use at least one English letter or digit in the name."] } };
-  const self = id && UUID_RE.test(id) ? ne(table.id, id) : undefined;
-  return {
-    table,
-    entityType,
-    noun,
-    id,
-    values: id ? v : { ...v, code, sortOrder: sql`(select coalesce(max(${table.sortOrder}) + 1, 0) from ${table})` },
-    audit: id ? undefined : { ...v, code },
-    label: v.name,
-    tag: MASTER_TAGS.vehicles,
-    conflict: async (tx) => {
-      const [dup] = await tx
-        .select({ id: table.id })
-        .from(table)
-        .where(and(id ? sql`lower(${table.name}) = lower(${v.name})` : or(sql`lower(${table.name}) = lower(${v.name})`, eq(table.code, code)), self))
-        .limit(1);
-      return dup ? { name: [`${v.name} is already in the list.`] } : null;
-    },
-  };
-}
 
 // ---------- Locations ----------
 

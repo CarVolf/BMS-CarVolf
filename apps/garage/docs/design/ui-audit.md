@@ -289,7 +289,7 @@ Every feature folder uses `PageHeader`, `Button`, `Badge`, `EmptyState`, the for
 | `/admin/plans/addons` | issues | D1, RC5 |
 | `/admin/plans/subscriptions` | issues | T2 contrast, Tb5 chips |
 | `/admin/users` | issues | D1 |
-| `/admin/branding` | ✓ | |
+| `/admin/settings/branding` | ✓ | |
 
 Totals: 88 page routes; 85 opened (2 skipped for lack of an inspection in the seed, 1 dev-only); 36 with no page-specific issue, 49 with at least one.
 

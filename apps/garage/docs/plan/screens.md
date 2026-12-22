@@ -401,7 +401,7 @@ Feed of staff events (checked in, sent to QC, invoice raised, payment received, 
 - **Data:** `vehicle_make/model/variant`, `service_category`, `service_master`, `plan_service`, `state`, `city`, `part_category_master`, `part_brand_master`.
 
 ### 8.6 Admin Users and Branding
-*`/admin/users`, `/admin/branding`*
+*`/admin/users`, `/admin/settings/branding` (Settings → Platform Branding; `/admin/branding` redirects)*
 
 - **Admin users:** stats (Total, Super Admins, Admins, Pending Invites); table with role, areas, status, added; invite by email (no default passwords); Super Admin can't remove themself or the last Super Admin; Admins can't manage admins.
 - **Branding:** Powered-by seal upload with preview.
