@@ -8,7 +8,7 @@ import { logPlatformActivity } from "../../../server/platform-audit";
 import { offsetOf, type ListParams } from "../../../lib/list-params";
 import { registrationKey } from "../../../lib/numbering";
 import { assertDirectoryAccess } from "./access";
-import { DIRECTORY_MAX_PAGE_SIZE, maskPhone, type DirectoryFilters, type DirectoryTab } from "./schemas";
+import { DIRECTORY_LINKED_VEHICLES, DIRECTORY_MAX_PAGE_SIZE, maskPhone, type DirectoryFilters, type DirectoryTab } from "./schemas";
 import type { PlatformContext } from "../../../server/auth/session";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -40,12 +40,14 @@ export type DirectoryCustomerRow = {
   companyName: string | null;
   phone: string;
   garage: { id: string; name: string; code: string };
+  /** How many vehicles are linked; `linkedVehicles` names the newest few. */
   vehicles: number;
+  linkedVehicles: { id: string; registrationNo: string; vehicle: string }[];
   lastVisit: string | null;
   addedAt: string;
 };
 
-/** Customers every garage added, newest first. Phone numbers are masked here, on the server. */
+/** Customers every garage added, newest first, with their linked vehicles. Phone numbers are masked here, on the server. */
 export async function listDirectoryCustomers(rawParams: ListParams, filters: DirectoryFilters) {
   const ctx = await assertDirectoryAccess();
   const params = capped(rawParams);
@@ -58,6 +60,7 @@ export async function listDirectoryCustomers(rawParams: ListParams, filters: Dir
     q ? or(ilike(customer.name, `%${q}%`), ilike(customer.code, `%${q}%`), ilike(customer.companyName, `%${q}%`), digits.length >= 4 ? ilike(customer.phone, `%${digits}%`) : undefined) : undefined,
   );
   const vehicles = sql<number>`(select count(*)::int from vehicle v where v.customer_id = "customer"."id" and v.garage_id = "customer"."garage_id" and v.deleted_at is null)`;
+  const linkedVehicles = sql<DirectoryCustomerRow["linkedVehicles"]>`(select coalesce(json_agg(json_build_object('id', x.id, 'registrationNo', x.registration_no, 'vehicle', concat_ws(' ', x.make, x.model)) order by x.created_at desc, x.id desc), '[]'::json) from (select v.id, v.registration_no, v.make, v.model, v.created_at from vehicle v where v.customer_id = "customer"."id" and v.garage_id = "customer"."garage_id" and v.deleted_at is null order by v.created_at desc, v.id desc limit ${DIRECTORY_LINKED_VEHICLES}) x)`;
   const lastVisit = sql<string | null>`(select max(j.checked_in_at) from job j where j.customer_id = "customer"."id" and j.garage_id = "customer"."garage_id")`;
   const [rows, [{ total } = { total: 0 }]] = await Promise.all([
     db
@@ -71,6 +74,7 @@ export async function listDirectoryCustomers(rawParams: ListParams, filters: Dir
         garageName: garage.name,
         garageCode: garage.code,
         vehicles,
+        linkedVehicles,
         lastVisit,
         addedAt: customer.createdAt,
       })
@@ -93,6 +97,7 @@ export async function listDirectoryCustomers(rawParams: ListParams, filters: Dir
         phone: maskPhone(r.phone),
         garage: { id: r.garageId, name: r.garageName, code: r.garageCode },
         vehicles: r.vehicles,
+        linkedVehicles: r.linkedVehicles,
         lastVisit: r.lastVisit ? new Date(r.lastVisit).toISOString() : null,
         addedAt: r.addedAt.toISOString(),
       }),

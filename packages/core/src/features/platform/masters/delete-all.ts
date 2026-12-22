@@ -3,6 +3,7 @@ import { sql, type SQL } from "drizzle-orm";
 import type { PlatformArea } from "@bms-carvolf/config/modules";
 import type { Tx } from "../../../server/db/types";
 import { countOf, lockMaster, MASTER_TAGS, plural } from "./server";
+import { OPTION_LISTS } from "./vehicle-option-tables";
 import { DELETE_ALL_KINDS, type DeleteAllKind } from "./schemas";
 
 /*
@@ -10,7 +11,8 @@ import { DELETE_ALL_KINDS, type DeleteAllKind } from "./schemas";
  * whole table, not the filtered view, and follows the same rules as a Super Admin's single delete:
  *
  *   - garage records keep their own copy of the name and lose the link (ON DELETE SET NULL);
- *   - rows nothing may override stay: states on invoices (tax records);
+ *   - rows nothing may override stay: states on invoices (tax records) and fuel types,
+ *     transmissions and segments that records still use (their code is a restrict foreign key);
  *   - rows that hang under a deleted row go first (a make's models and variants, a state's cities,
  *     a category's services), since those links are restrict.
  *
@@ -68,6 +70,28 @@ function vehicleSpec(level: "make" | "model" | "variant"): Spec {
   };
 }
 
+function optionSpec(kind: "fuel" | "transmission" | "segment"): Spec {
+  const { entityType, noun, uses } = OPTION_LISTS[kind];
+  const table = sql.raw(`"${entityType}"`);
+  return {
+    area: "vehicle_master",
+    entityType,
+    locks: [entityType],
+    title: `all ${noun}s`,
+    effects: [`A ${noun} that vehicles or the Vehicle Master still use stays; set it to Inactive instead.`],
+    tag: MASTER_TAGS.vehicles,
+    preview: async (tx) => ({
+      deletes: nonZero([[await n(tx, sql`select count(*) as n from ${table} where ${uses} = 0`), noun]]),
+      keeps: nonZero([[await n(tx, sql`select count(*) as n from ${table} where ${uses} > 0`), `${noun} in use`, `${noun}s in use`]]),
+    }),
+    run: async (tx) => {
+      const kept = await n(tx, sql`select count(*) as n from ${table} where ${uses} > 0`);
+      const deleted = await del(tx, sql`delete from ${table} where ${uses} = 0`);
+      return { deleted: nonZero([[deleted, noun]]), kept: nonZero([[kept, `${noun} in use`, `${noun}s in use`]]) };
+    },
+  };
+}
+
 /** States used as an invoice's place of supply: tax records, so they stay. */
 const ON_INVOICE = sql`exists (select 1 from invoice i where i.place_of_supply_state_id = state.id)`;
 
@@ -117,6 +141,9 @@ const SPECS: Record<DeleteAllKind, Spec> = {
   makes: vehicleSpec("make"),
   models: vehicleSpec("model"),
   variants: vehicleSpec("variant"),
+  fuel: optionSpec("fuel"),
+  transmission: optionSpec("transmission"),
+  segment: optionSpec("segment"),
   states: {
     area: "locations",
     entityType: "state",

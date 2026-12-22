@@ -13,6 +13,7 @@
  * - A car placed by make only: parts linked to any model of that make.
  * - A part with no models recorded that isn't universal: not shown as fitting (Show All Parts).
  */
+import { matchesSearch } from "@bms-carvolf/utils/search";
 
 /** Where a car sits in the Vehicle Master; both null when it can't be placed. No car at all is null. */
 export type CarFit = { modelId: string | null; makeId: string | null };
@@ -76,12 +77,10 @@ export function hiddenMatches<P extends PartFitment & { id: string; name: string
   query: string,
   keep?: ReadonlySet<string>,
 ): number {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!canFilter(car) || words.length === 0) return 0;
+  if (!canFilter(car) || !query.trim()) return 0;
   return parts.filter((p) => {
     if (partFits(p, car) || keep?.has(p.id)) return false;
-    const text = `${p.name} ${p.partNumber} ${p.brand ?? ""} ${p.fits}`.toLowerCase();
-    return words.every((w) => text.includes(w));
+    return matchesSearch(`${p.name} ${p.partNumber} ${p.brand ?? ""} ${p.fits}`, query);
   }).length;
 }
 

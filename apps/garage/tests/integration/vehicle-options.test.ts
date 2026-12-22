@@ -40,6 +40,7 @@ describe.skipIf(!url)("vehicle option lists (integration)", () => {
   const optionName = `Zz Fuel ${stamp}`;
 
   let vehicles: typeof import("@bms-carvolf/core/features/platform/masters/vehicle-actions");
+  let options: typeof import("@bms-carvolf/core/features/platform/masters/vehicle-option-actions");
 
   const signIn = (role: "admin" | "super_admin") => {
     h.ctx = { user: { id: userId, name: "Test Console Admin", email: `${userId}@example.test` }, platform: { role, areas: ["vehicle_master"] }, garage: null, staff: null };
@@ -48,6 +49,7 @@ describe.skipIf(!url)("vehicle option lists (integration)", () => {
   beforeAll(async () => {
     await db.insert(schema.user).values({ id: userId, name: "Test Console Admin", email: `${userId}@example.test` });
     vehicles = await import("@bms-carvolf/core/features/platform/masters/vehicle-actions");
+    options = await import("@bms-carvolf/core/features/platform/masters/vehicle-option-actions");
   });
 
   afterAll(async () => {
@@ -65,10 +67,31 @@ describe.skipIf(!url)("vehicle option lists (integration)", () => {
     await pool.end();
   });
 
-  it("checks variant and make codes against the lists", async () => {
+  it("lets only a Super Admin add options, codes them from the name and keeps the code on rename", async () => {
+    signIn("admin");
+    expect((await options.saveVehicleOption("fuel", null, { name: optionName, status: "active" })).ok).toBe(false);
+
+    signIn("super_admin");
+    const added = await options.saveVehicleOption("fuel", null, { name: optionName, status: "active" });
+    expect(added.ok).toBe(true);
+    const id = added.ok ? added.data.id : "";
+    const [row] = await db.select().from(schema.fuelMaster).where(eq(schema.fuelMaster.id, id));
+    expect(row?.code).toBe(`zz_fuel_${stamp}`);
+    expect(h.tags).toContain("master:vehicles");
+
+    const dup = await options.saveVehicleOption("fuel", null, { name: optionName.toUpperCase(), status: "active" });
+    expect(dup.ok).toBe(false);
+
+    expect((await options.saveVehicleOption("fuel", id, { name: `${optionName} Renamed`, status: "active" })).ok).toBe(true);
+    const [renamed] = await db.select().from(schema.fuelMaster).where(eq(schema.fuelMaster.id, id));
+    expect(renamed?.code).toBe(`zz_fuel_${stamp}`);
+    expect(renamed?.name).toBe(`${optionName} Renamed`);
+  });
+
+  it("checks variant and make codes against the lists, and blocks deleting a code in use", async () => {
     signIn("super_admin");
     const code = `zz_fuel_${stamp}`;
-    const [opt] = await db.insert(schema.fuelMaster).values({ code, name: optionName }).returning();
+    const [opt] = await db.select().from(schema.fuelMaster).where(eq(schema.fuelMaster.code, code));
 
     expect((await vehicles.saveMake(null, { name: T("Bad Segment"), segment: "no_such_segment", country: "", status: "active" })).ok).toBe(false);
     const make = await vehicles.saveMake(null, { name: T("Option Motors"), segment: "premium", country: "", status: "active" });
@@ -85,8 +108,14 @@ describe.skipIf(!url)("vehicle option lists (integration)", () => {
     const variantId = v.ok ? v.data.id : "";
 
     // Inactive: not for new rows, but a row that already has it can still be saved.
-    await db.update(schema.fuelMaster).set({ status: "inactive" }).where(eq(schema.fuelMaster.id, opt!.id));
+    expect((await options.saveVehicleOption("fuel", opt!.id, { name: opt!.name, status: "inactive" })).ok).toBe(true);
     expect((await vehicles.saveVariant(null, { modelId, name: "Y", fuel: code, transmission: "manual", engineCc: "", status: "active" })).ok).toBe(false);
     expect((await vehicles.saveVariant(variantId, { modelId, name: "X", fuel: code, transmission: "automatic", engineCc: "1500", status: "active" })).ok).toBe(true);
+
+    const blocked = await options.deleteVehicleOption("fuel", opt!.id);
+    expect(blocked.ok).toBe(false);
+
+    await db.delete(schema.vehicleVariant).where(eq(schema.vehicleVariant.id, variantId));
+    expect((await options.deleteVehicleOption("fuel", opt!.id)).ok).toBe(true);
   });
 });

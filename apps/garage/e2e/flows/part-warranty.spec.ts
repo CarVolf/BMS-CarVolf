@@ -17,6 +17,11 @@ test("Add Part on a job card: nothing listed until typing, and a part under warr
   await expect(picker.getByText("Type to search.")).toBeVisible();
   await expect(picker.getByRole("option")).toHaveCount(0);
 
+  // Only parts with every typed word: "oil filter" never lists engine oil.
+  await search.fill("oil filter");
+  await expect(picker.getByRole("option", { name: /Oil Filter K11/ })).toBeVisible();
+  await expect(picker.getByRole("option", { name: /Engine Oil/ })).toHaveCount(0);
+
   await search.fill("WB-20");
   await expect(picker.getByRole("option", { name: /Wiper Blade 20/ })).toBeVisible();
   await search.fill("");

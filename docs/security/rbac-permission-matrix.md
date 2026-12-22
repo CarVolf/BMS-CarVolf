@@ -107,7 +107,7 @@ garage, set by a Super Admin.
 | Pending Approvals | ✓ | ✓ | — |
 | Plans | ✓ | view | every change: save/delete plan, add-ons, plan access, plan services |
 | Garage Features | ✓ | ✓ | — |
-| Vehicle Master | ✓ | ✓ | delete make/model/variant (force delete); Delete All on makes, models and variants. Fuel types, transmissions and segments have no screen since 22 Dec 2026: a migration changes them |
+| Vehicle Master | ✓ | ✓ | delete make/model/variant (force delete); Delete All on makes, models, variants and each option list (options in use stay); add, edit and delete fuel types, transmissions and segments (Options tabs, since 3 Dec 2026; an option in use can't be deleted by anyone) |
 | Service Master | ✓ | ✓ | delete service, offer services on plans; Delete All services and categories; Delete All facilities |
 | Locations | ✓ | ✓ | delete state/city; Delete All states and cities (states on invoices stay) |
 | Parts Master (Inventory Master sidebar entry) | ✓ | ✓ | delete brand/category; Delete All part categories, brands or Inventory Master items |
@@ -120,7 +120,7 @@ garage, set by a Super Admin.
 
 Master imports (since 8 Dec 2026): the Import button on a master list takes a CSV or Excel file and
 adds or updates rows with the same right as adding and editing that list, checked on the server
-(facilities: Super Admin only, as for their Add). An import
+(fuel types, transmissions, segments and facilities: Super Admin only, as for their Add). An import
 never deletes or renames; any row with an error stops the whole import. Download Current List
 (`/admin/master/export/<kind>`) needs only the list's area, like the other console exports.
 The Inventory Master template (since 16 Dec 2026, `/admin/master/inventory/template`, an .xlsx with
@@ -358,7 +358,7 @@ reads across garages **without the garage's support code**, so it stays off
 |---|---|---|
 | Who | Super Admins only: the menu entry, the pages (`requireDirectoryPage`) and every query (`assertDirectoryAccess` → `assertPlatform(…, { superAdmin: true })`). Admins are sent back to `/admin` | `features/platform/directory/access.ts` |
 | Access | Opens directly, with no reason and no time limit (owner decision, 22 Dec 2026; until then a reason opened it for 60 minutes). `directory_grant` (migration 0052) is no longer written and keeps the earlier records | `directory/access.ts` |
-| Lists | Customers and Vehicles, at most 50 rows a page, no export. Mobile numbers are masked on the server (`98•••••007`); vehicles show the owner's name only. Archived garages and deleted records are left out | `directory/queries.ts`, `directory/schemas.ts` |
+| Lists | Customers and Vehicles, at most 50 rows a page, no export. Mobile numbers are masked on the server (`98•••••007`); customers show their newest 3 linked vehicles (registration, make and model; since 22 Dec 2026) and how many more; vehicles show the owner's name only. Archived garages and deleted records are left out | `directory/queries.ts`, `directory/schemas.ts` |
 | Profile | Read-only: full contact details, vehicles, last 20 visits. Changes still need Open Garage and the garage's code | `app/admin/directory/customers/[id]` |
 | Audit | `directory_viewed` for every list page (view, page, garage filter, whether a search was typed, row count; never the search text) and every profile. Each profile view is also written to that garage's activity log ("CarVolf viewed customer CU-…"), so the garage can see it | `security_event`, `activity_log` |
 

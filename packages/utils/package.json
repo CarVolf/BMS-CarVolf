@@ -5,6 +5,7 @@
   "description": "Small framework-free helpers shared by server and UI code (formatting, image size limits and compression).",
   "exports": {
     "./format": "./src/format.ts",
+    "./search": "./src/search.ts",
     "./image-fit": "./src/image-fit.ts",
     "./image-compress": "./src/image-compress.ts",
     "./image-fit-server": "./src/image-fit-server.ts"
