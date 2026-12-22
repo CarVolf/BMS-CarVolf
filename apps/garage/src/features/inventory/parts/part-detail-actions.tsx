@@ -26,6 +26,7 @@ export function PartDetailActions({
   options,
   adjustable,
   branchName,
+  hasJobs,
   can,
   isAvailable = null,
   archived = false,
@@ -37,6 +38,7 @@ export function PartDetailActions({
   options: PartFormOptions;
   adjustable: AdjustablePart | null;
   branchName: string;
+  hasJobs: boolean;
   can: { edit: boolean; delete: boolean };
   /** Set only when the garage doesn't count stock: the part's hand-marked In Stock / Out of Stock. */
   isAvailable?: boolean | null;
@@ -112,7 +114,7 @@ export function PartDetailActions({
       )}
       <Presence open={editOpen}>{(o) => <PartForm open={o} onOpenChange={setEditOpen} options={options} partId={partId} defaults={defaults} branchName={branchName} trackQuantity={isAvailable === null} />}</Presence>
       <PresenceFor value={adjustOpen ? adjustable : null}>
-        {(part, o) => <AdjustStockDialog open={o} onOpenChange={setAdjustOpen} parts={[part]} partId={partId} branchName={branchName} />}
+        {(part, o) => <AdjustStockDialog open={o} onOpenChange={setAdjustOpen} parts={[part]} partId={partId} branchName={branchName} hasJobs={hasJobs} />}
       </PresenceFor>
       <RemovePartsDialog
         open={deleteOpen}

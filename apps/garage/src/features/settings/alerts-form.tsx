@@ -16,10 +16,13 @@ import { useUnsavedChanges } from "@/components/forms/use-unsaved-changes";
 import { saveAlertSettings } from "@bms-carvolf/core/features/settings/actions";
 import type { ActionResult } from "@bms-carvolf/core/lib/action";
 import { timeSlotOptions } from "./time-slots";
-import { ALERT_CHANNEL_LABELS, ALERT_CHANNELS, ALERT_EVENT_LABELS, ALERT_EVENTS, alertSettingsSchema, type AlertSettings } from "@bms-carvolf/core/features/settings/settings-schemas";
+import { ALERT_CHANNEL_LABELS, ALERT_CHANNELS, ALERT_EVENT_LABELS, ALERT_EVENTS, alertSettingsSchema, JOB_ALERT_EVENTS, type AlertSettings } from "@bms-carvolf/core/features/settings/settings-schemas";
 
-/** `save`: the garage's own alerts by default; Console Settings passes its own action for the platform defaults. */
-export function AlertsForm({ defaults, canEdit, save = saveAlertSettings }: { defaults: AlertSettings; canEdit: boolean; save?: (v: AlertSettings) => Promise<ActionResult> }) {
+/**
+ * `save`: the garage's own alerts by default; Console Settings passes its own action for the platform defaults.
+ * `hasJobs` false leaves out the job events (their saved values are kept).
+ */
+export function AlertsForm({ defaults, canEdit, hasJobs = true, save = saveAlertSettings }: { defaults: AlertSettings; canEdit: boolean; hasJobs?: boolean; save?: (v: AlertSettings) => Promise<ActionResult> }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const form = useForm<AlertSettings>({
@@ -51,7 +54,7 @@ export function AlertsForm({ defaults, canEdit, save = saveAlertSettings }: { de
     <form method="post" onSubmit={handleSubmit(submit)} className="flex max-w-[720px] flex-col gap-4" noValidate>
       <p className="flex items-center gap-2 rounded-md bg-background p-3 text-sm text-muted-foreground">
         <Info className="size-4 shrink-0" aria-hidden />
-        Email goes to customers now for check-in, estimates, vehicle ready, invoices and payments, when they have an email address. WhatsApp and SMS start in Release 2.
+        Email goes to customers now for {hasJobs ? "check-in, estimates, vehicle ready, invoices and payments" : "invoices and payments"}, when they have an email address. WhatsApp and SMS start in Release 2.
       </p>
       <div className="overflow-hidden rounded-xl border border-border bg-card">
         <Table label="Alert channels">
@@ -66,7 +69,7 @@ export function AlertsForm({ defaults, canEdit, save = saveAlertSettings }: { de
             </TableRow>
           </TableHeader>
           <TableBody>
-            {ALERT_EVENTS.map((e) => (
+            {ALERT_EVENTS.filter((e) => hasJobs || !JOB_ALERT_EVENTS.includes(e)).map((e) => (
               <TableRow key={e}>
                 <TableCell>{ALERT_EVENT_LABELS[e]}</TableCell>
                 {ALERT_CHANNELS.map((c) => (

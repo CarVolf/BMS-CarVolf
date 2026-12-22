@@ -73,6 +73,15 @@ export function can(access: Access | null | undefined, module: ModuleKey, right:
   return access.permissions[module]?.includes(right) ?? false;
 }
 
+/**
+ * Whether the garage has this module, whatever this person's role allows. For figures and wording
+ * that make no sense without it (job counts where there are no job cards); it never opens a
+ * screen: use `can` for that.
+ */
+export function hasModule(access: Access | null | undefined, module: ModuleKey): boolean {
+  return Boolean(access?.modules.includes(module));
+}
+
 /** A feature switch (ModuleDef.feature) the garage has on. Features carry no role rights. */
 export function hasFeature(access: Access | null | undefined, feature: ModuleKey): boolean {
   return Boolean(access?.modules.includes(feature));

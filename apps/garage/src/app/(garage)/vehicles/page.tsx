@@ -15,7 +15,7 @@ import { listVehicles, VEHICLE_SORT, vehicleStats } from "@bms-carvolf/core/feat
 import { VEHICLE_STATUSES } from "@bms-carvolf/core/features/vehicles/schemas";
 import { getVehicleMaster } from "@bms-carvolf/core/features/master/vehicle-master";
 import { optionChoices } from "@bms-carvolf/core/features/vehicles/options";
-import { can } from "@bms-carvolf/authorization/access";
+import { can, hasModule } from "@bms-carvolf/authorization/access";
 import { parseListParams } from "@bms-carvolf/core/lib/list-params";
 import { requireGarage, type GarageContext } from "@bms-carvolf/core/server/auth/session";
 import { vehicleStatus } from "@bms-carvolf/core/config/status";
@@ -64,7 +64,7 @@ async function VehicleList({ ctx, sp }: { ctx: GarageContext; sp: SP }) {
       />
       <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="Total Vehicles" value={stats.total} />
-        <StatCard label="In Workshop" value={stats.inWorkshop} />
+        {hasModule(ctx.access, "job_sheets") && <StatCard label="In Workshop" value={stats.inWorkshop} />}
         <StatCard label="Insurance Due" value={stats.insuranceDue} hint="Expired or due within 30 days" />
         <StatCard label="PUC Due" value={stats.pucDue} hint="Expired or due within 30 days" />
       </div>

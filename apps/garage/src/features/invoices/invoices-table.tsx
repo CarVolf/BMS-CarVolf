@@ -50,7 +50,13 @@ const columns: Columns<InvoiceListRow> = [
   }),
 ];
 
-export function InvoicesTable({ rows, filtered, canCreate }: { rows: InvoiceListRow[]; filtered: boolean; canCreate: boolean }) {
+/** What the empty list says; a garage without job cards bills only over the counter. */
+function emptyText(canCreate: boolean, hasJobs: boolean) {
+  if (!hasJobs) return canCreate ? "Create a counter sale for parts sold over the counter." : "Counter sales appear here once they are created.";
+  return canCreate ? "A draft appears here when a Job Card is completed. Create a counter sale for parts sold over the counter." : "Invoices appear here once Job Cards are completed.";
+}
+
+export function InvoicesTable({ rows, filtered, canCreate, hasJobs }: { rows: InvoiceListRow[]; filtered: boolean; canCreate: boolean; hasJobs: boolean }) {
   const router = useRouter();
   return (
     <DataTable
@@ -72,7 +78,7 @@ export function InvoicesTable({ rows, filtered, canCreate }: { rows: InvoiceList
           <EmptyState
             icon={ReceiptText}
             title="No invoices yet"
-            description={canCreate ? "A draft appears here when a Job Card is completed. Create a counter sale for parts sold over the counter." : "Invoices appear here once Job Cards are completed."}
+            description={emptyText(canCreate, hasJobs)}
             action={
               canCreate ? (
                 <Button variant="outline" asChild><Link href="/invoices/new">Create Counter Sale</Link></Button>

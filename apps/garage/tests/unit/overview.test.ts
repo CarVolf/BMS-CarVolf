@@ -89,7 +89,7 @@ describe("engineer sorting", () => {
 
 describe("overview CSV", () => {
   it("writes headline numbers then the monthly series, money in rupees", () => {
-    const csv = overviewCsv({
+    const input = {
       garage: "Shree Auto Works",
       branch: "=Baner",
       period: "This Month",
@@ -101,7 +101,8 @@ describe("overview CSV", () => {
         pending: { value: 15000_50, invoices: 3, overdue: 1 },
       },
       series: [{ month: "2026-11", invoiced: 16000_00, collected: 9000_00 }],
-    });
+    };
+    const csv = overviewCsv(input);
     const lines = csv.trim().split("\r\n");
     expect(lines[0]).toBe("Metric,Value");
     expect(lines).toContain("Branch,'=Baner");
@@ -109,5 +110,9 @@ describe("overview CSV", () => {
     expect(lines).toContain("Total Revenue (issued in period),16000.00");
     expect(lines).toContain("Pending Payments (now),15000.50");
     expect(lines.slice(-2)).toEqual(["Month,Invoiced,Collected", "Nov 2026,16000.00,9000.00"]);
+    expect(lines).toContain("Active Jobs (now),3");
+    const withoutJobs = overviewCsv({ ...input, hasJobs: false });
+    expect(withoutJobs).not.toMatch(/Jobs|Awaiting Parts|Workshop|Delivery/);
+    expect(withoutJobs).toContain("Pending Payments (now),15000.50");
   });
 });

@@ -29,7 +29,7 @@ export async function QcOverview({
   access: Access;
 }) {
   const stats = await qcStats();
-  const jobCardTabs = sectionTabs("service_order", visibleModules(access)).length >= 2;
+  const jobCardTabs = sectionTabs("service_order", visibleModules(access), access.modules).length >= 2;
   return (
     <>
       <PageHeader title="Quality Control" description="Pass/fail checks before delivery." />

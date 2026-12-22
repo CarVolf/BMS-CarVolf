@@ -10,7 +10,7 @@ import { getSettingsData } from "@bms-carvolf/core/features/settings/queries";
 import { AddTaxRateButton, TaxRatesTable } from "@/features/settings/tax-rates";
 import { AlertsForm } from "@/features/settings/alerts-form";
 import { WorkflowForm } from "@/features/settings/workflow-form";
-import { can } from "@bms-carvolf/authorization/access";
+import { can, hasModule } from "@bms-carvolf/authorization/access";
 import { requireModule } from "@bms-carvolf/core/server/auth/session";
 import { listRoles } from "@bms-carvolf/core/features/staff/queries";
 import { NewRoleButton, RolesTable } from "@/features/staff/roles-table";
@@ -89,7 +89,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
       {/* CarVolf Super Admin only: each series issues numbers in order and never reuses one. */}
       {tab === "numbering" && data && <NumberingForm rows={data.numbering} garageCode={ctx.garage.code} />}
 
-      {tab === "alerts" && data && <AlertsForm defaults={data.alerts} canEdit={canConfigure} />}
+      {tab === "alerts" && data && <AlertsForm defaults={data.alerts} canEdit={canConfigure} hasJobs={hasModule(ctx.access, "job_sheets")} />}
 
       {tab === "backups" && backups && (
         // CarVolf support mode can look but not change or restore: the garage's own admin decides.

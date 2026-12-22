@@ -29,12 +29,12 @@ import { ClearFiltersButton } from "@/components/data-table/clear-filters";
 
 type Rights = { create: boolean; edit: boolean; export: boolean; delete: boolean };
 /** trackQuantity off (Track Inventory on the Parts Catalogue): no quantities, no Adjust Stock; parts are marked In Stock / Out of Stock by hand. */
-type Shared = { options: PartFormOptions; parts: AdjustablePart[]; branchName: string; can: Rights; trackQuantity: boolean };
+type Shared = { options: PartFormOptions; parts: AdjustablePart[]; branchName: string; can: Rights; trackQuantity: boolean; hasJobs: boolean };
 
 const col = columnHelper<PartRow>();
 
 /** Header buttons: Export, Adjust Stock, Add Part (each only with its right). */
-export function PartsHeaderActions({ options, parts, branchName, can, trackQuantity }: Shared) {
+export function PartsHeaderActions({ options, parts, branchName, can, trackQuantity, hasJobs }: Shared) {
   const params = useSearchParams();
   const [addOpen, setAddOpen] = useState(false);
   const [adjustOpen, setAdjustOpen] = useState(false);
@@ -62,7 +62,7 @@ export function PartsHeaderActions({ options, parts, branchName, can, trackQuant
       )}
       <Presence open={addOpen}>{(o) => <PartForm open={o} onOpenChange={setAddOpen} options={options} branchName={branchName} trackQuantity={trackQuantity} />}</Presence>
       <Presence open={importOpen}>{(o) => <ImportFromMasterDialog open={o} onOpenChange={setImportOpen} branchName={branchName} />}</Presence>
-      <Presence open={adjustOpen}>{(o) => <AdjustStockDialog open={o} onOpenChange={setAdjustOpen} parts={parts} branchName={branchName} />}</Presence>
+      <Presence open={adjustOpen}>{(o) => <AdjustStockDialog open={o} onOpenChange={setAdjustOpen} parts={parts} branchName={branchName} hasJobs={hasJobs} />}</Presence>
     </>
   );
 }
@@ -85,6 +85,7 @@ export function PartsTable({
   branchName,
   can,
   trackQuantity,
+  hasJobs,
 }: Shared & { rows: PartRow[]; total: number; filtered: boolean; archived?: boolean }) {
   const router = useRouter();
   const params = useSearchParams();
@@ -351,7 +352,7 @@ export function PartsTable({
         )}
       </PresenceFor>
       <PresenceFor value={adjusting}>
-        {(id, o) => <AdjustStockDialog open={o} onOpenChange={(next) => !next && setAdjusting(null)} parts={parts} partId={id} branchName={branchName} />}
+        {(id, o) => <AdjustStockDialog open={o} onOpenChange={(next) => !next && setAdjusting(null)} parts={parts} partId={id} branchName={branchName} hasJobs={hasJobs} />}
       </PresenceFor>
     </>
   );

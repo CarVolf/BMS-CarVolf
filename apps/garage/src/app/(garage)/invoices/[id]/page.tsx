@@ -173,7 +173,9 @@ export default async function InvoicePage({ params }: Props) {
                   ["GST", inv.kind === "payment_memo" ? "Not charged" : inv.isInterState ? "IGST (inter-state)" : "CGST + SGST"],
                   [
                     "Job ID",
-                    data.job ? (
+                    data.job && !can(ctx.access, "job_sheets", "view") ? (
+                      <span className="font-mono">{data.job.jobNumber}</span>
+                    ) : data.job ? (
                       <Link href={`/job-sheets?q=${encodeURIComponent(data.job.jobNumber)}`} {...NEW_TAB} className="font-mono text-primary hover:underline">
                         {data.job.jobNumber}
                       </Link>

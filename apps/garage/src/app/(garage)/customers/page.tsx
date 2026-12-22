@@ -13,7 +13,7 @@ import { Card } from "@bms-carvolf/ui/card";
 import { OwnersTable } from "@/features/customers/owners-table";
 import { CUSTOMER_SORT, customerStats, listCustomers } from "@bms-carvolf/core/features/customers/queries";
 import { CUSTOMER_TYPE_LABELS, CUSTOMER_TYPES } from "@bms-carvolf/core/features/customers/schemas";
-import { can } from "@bms-carvolf/authorization/access";
+import { can, hasModule } from "@bms-carvolf/authorization/access";
 import { parseListParams } from "@bms-carvolf/core/lib/list-params";
 import { requireModule, type GarageContext } from "@bms-carvolf/core/server/auth/session";
 import { seesCustomerList } from "@bms-carvolf/core/features/customers/visibility";
@@ -58,7 +58,7 @@ async function OwnersAndVehicles({ ctx, sp }: { ctx: GarageContext; sp: SP }) {
       />
       <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="Total Customers" value={stats.total} icon={Users} />
-        <StatCard label="In Workshop" value={stats.inWorkshop} hint="Customers with an open job" icon={Wrench} />
+        {hasModule(ctx.access, "job_sheets") && <StatCard label="In Workshop" value={stats.inWorkshop} hint="Customers with an open job" icon={Wrench} />}
         <StatCard label="Vehicles" value={stats.vehicles} icon={CarFront} />
         <StatCard label="Multi-Vehicle" value={stats.multiVehicle} hint="Customers with two or more" icon={Car} />
       </div>

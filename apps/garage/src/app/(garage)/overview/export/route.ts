@@ -3,6 +3,7 @@ import { overviewCsv } from "@bms-carvolf/core/features/overview/export";
 import { ALL_BRANCHES, OVERVIEW_PERIOD_LABELS, overviewRange, parseOverviewFilters } from "@bms-carvolf/core/features/overview/periods";
 import { headline, revenueSeries } from "@bms-carvolf/core/features/overview/queries";
 import type { GarageContext } from "@bms-carvolf/core/server/auth/session";
+import { hasModule } from "@bms-carvolf/authorization/access";
 import { exportCsv } from "@bms-carvolf/core/server/export";
 
 /**
@@ -32,7 +33,7 @@ export function GET(request: Request) {
       const [h, series] = await Promise.all([headline(scope, range, today), revenueSeries(scope, today)]);
       const period = OVERVIEW_PERIOD_LABELS[f.period];
       return {
-        csv: overviewCsv({ garage: ctx.garage.name, branch: name, period, range, headline: h, series }),
+        csv: overviewCsv({ garage: ctx.garage.name, branch: name, period, range, headline: h, series, hasJobs: hasModule(ctx.access, "job_sheets") }),
         audit: { entityType: "dashboard", summary: `Exported the overview (${name}, ${period.toLowerCase()})` },
       };
     },

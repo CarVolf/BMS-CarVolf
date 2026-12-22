@@ -1,7 +1,8 @@
 import { partsForExport, STOCK_FILTERS } from "@bms-carvolf/core/features/inventory/parts/queries";
 import { fitsLabel, stockView } from "@bms-carvolf/core/features/inventory/parts/stock-helpers";
 import { stockStatus } from "@bms-carvolf/core/config/status";
-import { formatQty } from "@bms-carvolf/core/lib/quantity";
+import { hasModule } from "@bms-carvolf/authorization/access";
+import { formatQty, toMilli } from "@bms-carvolf/core/lib/quantity";
 import { exportCsv, param } from "@bms-carvolf/core/server/export";
 
 const rupees = (paise: number | null) => (paise == null ? "" : (paise / 100).toFixed(2));
@@ -23,7 +24,9 @@ export function GET(request: Request) {
         archived: param(sp, "view") === "archived",
       });
       // Garages that don't count stock export In Stock / Out of Stock only, never quantities.
-      const qtyHeader = track ? ["On Hand", "Reserved", "Available", "Reorder Level"] : [];
+      // Reserved and Available go with job cards, unless older ones still hold stock.
+      const held = hasModule(ctx.access, "job_sheets") || rows.some((r) => toMilli(r.reserved) !== 0);
+      const qtyHeader = track ? ["On Hand", ...(held ? ["Reserved", "Available"] : []), "Reorder Level"] : [];
       return {
         header: ["Part No.", "Name", "Category", "Brand", "Fits", "Unit", "HSN", "GST %", "Purchase Price", "Selling Price", ...qtyHeader, "Status"],
         rows: rows.map((r) => [
@@ -37,7 +40,7 @@ export function GET(request: Request) {
           r.taxRate / 100,
           rupees(r.purchasePrice),
           rupees(r.sellingPrice),
-          ...(track ? [formatQty(r.onHand), formatQty(r.reserved), r.available, r.reorderLevel ? formatQty(r.reorderLevel) : ""] : []),
+          ...(track ? [formatQty(r.onHand), ...(held ? [formatQty(r.reserved), r.available] : []), r.reorderLevel ? formatQty(r.reorderLevel) : ""] : []),
           stockStatus[stockView(r, track).status].label,
         ]),
         audit: { entityType: "part", summary: `Exported ${rows.length} parts (${ctx.branch.name})` },

@@ -23,6 +23,7 @@ import {
   TableHeader,
   TableRow,
 } from "@bms-carvolf/ui/table";
+import { cn } from "@bms-carvolf/ui/utils";
 import { todayIST } from "@bms-carvolf/core/features/invoices/billing";
 import { EngineerTable } from "@/features/overview/engineer-table";
 import { OverviewFilters } from "@/features/overview/overview-filters";
@@ -48,7 +49,7 @@ import {
 } from "@bms-carvolf/core/features/overview/queries";
 import { RevenueChart } from "@/features/overview/revenue-chart";
 import { WorkshopStatus } from "@/features/overview/workshop-status";
-import { can } from "@bms-carvolf/authorization/access";
+import { can, hasModule } from "@bms-carvolf/authorization/access";
 import { formatAgo, formatDate, formatINR, formatNumber } from "@bms-carvolf/utils/format";
 import { requireModule, type GarageContext } from "@bms-carvolf/core/server/auth/session";
 import { PageTabs } from "@/components/layout/page-tabs";
@@ -107,7 +108,9 @@ export default async function OverviewPage({
   const today = todayIST();
   const f = parseOverviewFilters(sp, ctx.branches, ctx.branch.id);
   const range = overviewRange(f.period, today);
-  const tab = sp.tab === "engineers" ? "engineers" : "overview";
+  // Job figures and the engineers behind them need job cards.
+  const hasJobs = hasModule(ctx.access, "job_sheets");
+  const tab = hasJobs && sp.tab === "engineers" ? "engineers" : "overview";
   const scope: Scope = { garageId: ctx.garage.id, branchIds: f.branchIds };
   const qs = overviewQuery(f, ctx.branch.id);
   const branchName =
@@ -132,7 +135,7 @@ export default async function OverviewPage({
       />
       <PageTabs
         label="Overview view"
-        tabs={TABS.map((t) => ({ label: t.label, href: `/overview?${new URLSearchParams([...new URLSearchParams(qs), ...(t.value === "overview" ? [] : [["tab", t.value]])])}`.replace(/\?$/, "") }))}
+        tabs={TABS.filter((t) => hasJobs || t.value !== "engineers").map((t) => ({ label: t.label, href: `/overview?${new URLSearchParams([...new URLSearchParams(qs), ...(t.value === "overview" ? [] : [["tab", t.value]])])}`.replace(/\?$/, "") }))}
         actions={<ExportCsvButton href="/overview/export" params={new URLSearchParams(qs)} access={ctx.access} module="dashboard" />}
       />
       {tab === "overview" ? (
@@ -189,16 +192,17 @@ function OverviewTab({
   period: OverviewPeriod;
   filters: React.ReactNode;
 }) {
+  const hasJobs = hasModule(ctx.access, "job_sheets");
   return (
     <>
       {/* The period and branch filters sit above the cards they drive; Quick Operations follow the cards. */}
       <TabsRow filters={filters} />
-      <Suspense fallback={<StatsSkeleton />}>
-        <Headlines scope={scope} range={range} today={today} period={period} />
+      <Suspense fallback={<StatsSkeleton hasJobs={hasJobs} />}>
+        <Headlines scope={scope} range={range} today={today} period={period} hasJobs={hasJobs} />
       </Suspense>
       <QuickOperations ctx={ctx} />
       <div className="mb-4 grid gap-4 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
+        <Card className={hasJobs ? "xl:col-span-2" : "xl:col-span-3"}>
           <CardHeader>
             <CardTitle>Revenue Trend · Last 6 Months</CardTitle>
           </CardHeader>
@@ -212,7 +216,7 @@ function OverviewTab({
             </Suspense>
           </CardContent>
         </Card>
-        <Card>
+        {hasJobs && <Card>
           <CardHeader>
             <CardTitle>Workshop Status</CardTitle>
           </CardHeader>
@@ -226,7 +230,7 @@ function OverviewTab({
               />
             </Suspense>
           </CardContent>
-        </Card>
+        </Card>}
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="gap-0 pb-0">
@@ -270,37 +274,39 @@ async function Headlines({
   range,
   today,
   period,
+  hasJobs,
 }: {
   scope: Scope;
   range: Range;
   today: string;
   period: OverviewPeriod;
+  hasJobs: boolean;
 }) {
   const [h, rating] = await Promise.all([headlineFor(scope, range, today), ratingSummary(scope, range)]);
   return (
-    <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-5">
+    <div className={cn("mb-4 grid grid-cols-2 gap-4", hasJobs && "lg:grid-cols-5")}>
       <StatCard
         label="Total Revenue"
         value={formatINR(h.revenue.value / 100)}
         hint={`${plural(h.revenue.invoices, "invoice")} issued ${PERIOD_PHRASE[period]}`}
       />
-      <StatCard
+      {hasJobs && <StatCard
         label="Active Jobs"
         value={h.activeJobs.value}
         hint={`${formatNumber(h.activeJobs.awaitingParts)} awaiting parts`}
-      />
-      <StatCard
+      />}
+      {hasJobs && <StatCard
         label="Vehicles in Workshop"
         value={h.workshop.value}
         hint={`${formatNumber(h.workshop.ready)} ready for delivery`}
-      />
+      />}
       <StatCard
         label="Pending Payments"
         value={formatINR(h.pending.value / 100)}
         hint={`${plural(h.pending.invoices, "invoice")}${h.pending.overdue ? ` · ${formatNumber(h.pending.overdue)} overdue` : ""}`}
       />
-      {/* Fifth card: full width on phones so the 2-column grid has no gap. */}
-      <div className="col-span-2 grid lg:col-span-1">
+      {/* Ratings are for finished visits. Fifth card: full width on phones so the 2-column grid has no gap. */}
+      {hasJobs && <div className="col-span-2 grid lg:col-span-1">
         <StatCard
           label="Customer Rating"
           icon={Star}
@@ -311,7 +317,7 @@ async function Headlines({
               : `No ratings ${PERIOD_PHRASE[period]}`
           }
         />
-      </div>
+      </div>}
     </div>
   );
 }
@@ -521,7 +527,7 @@ async function RecentActivity({ ctx }: { ctx: GarageContext }) {
       <EmptyState
         icon={History}
         title="No activity yet"
-        description="Check-ins, job cards, invoices and payments are recorded here as they happen."
+        description={hasModule(ctx.access, "job_sheets") ? "Check-ins, job cards, invoices and payments are recorded here as they happen." : "Stock changes, invoices and payments are recorded here as they happen."}
       />
     );
   }
@@ -593,15 +599,15 @@ async function Engineers({
 
 // ---------- Skeletons ----------
 
-function StatsSkeleton() {
+function StatsSkeleton({ hasJobs }: { hasJobs: boolean }) {
   return (
     <div
       role="status"
       aria-busy="true"
       aria-label="Loading"
-      className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-5"
+      className={cn("mb-4 grid grid-cols-2 gap-4", hasJobs && "lg:grid-cols-5")}
     >
-      {[0, 1, 2, 3, 4].map((i) => (
+      {(hasJobs ? [0, 1, 2, 3, 4] : [0, 1]).map((i) => (
         <div key={i} className={`h-[92px] rounded-xl bg-muted${i === 4 ? " col-span-2 lg:col-span-1" : ""}`} />
       ))}
     </div>

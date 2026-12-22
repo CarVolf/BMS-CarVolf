@@ -21,7 +21,7 @@ import { NEW_TAB } from "@bms-carvolf/core/lib/new-tab";
 import { CHANNEL_LABELS, CUSTOMER_TYPE_LABELS, GENDER_LABELS } from "@bms-carvolf/core/features/customers/schemas";
 import { getLocationOptions } from "@bms-carvolf/core/features/master/locations";
 import { jobStage, type TagColor, activeState, reminderStatus } from "@bms-carvolf/core/config/status";
-import { can } from "@bms-carvolf/authorization/access";
+import { can, hasModule } from "@bms-carvolf/authorization/access";
 import { formatDate, formatINR, formatRelativeDate } from "@bms-carvolf/utils/format";
 import { formatMobile } from "@bms-carvolf/core/lib/validation";
 import { requireModule } from "@bms-carvolf/core/server/auth/session";
@@ -224,7 +224,7 @@ export default async function CustomerProfilePage({ params, searchParams }: Page
               <EmptyState
                 icon={ReceiptText}
                 title="No invoices yet"
-                description="A draft invoice is created when this customer's Job Card is completed."
+                description={hasModule(ctx.access, "job_sheets") ? "A draft invoice is created when this customer's Job Card is completed." : "Counter sales to this customer appear here."}
               />
             ) : (
               <Table label="Invoices">

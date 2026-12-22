@@ -4,7 +4,7 @@ import { InvoiceForm } from "@/features/invoices/invoice-form";
 import { invoiceFormOptions } from "@bms-carvolf/core/features/invoices/queries";
 import { blankLine } from "@bms-carvolf/core/features/invoices/schemas";
 import { getDocumentSettings } from "@bms-carvolf/core/features/settings/settings-store";
-import { can } from "@bms-carvolf/authorization/access";
+import { can, hasModule } from "@bms-carvolf/authorization/access";
 import { requireModule } from "@bms-carvolf/core/server/auth/session";
 
 export const metadata: Metadata = { title: "Create Counter Sale" };
@@ -16,7 +16,7 @@ export default async function NewInvoicePage() {
 
   return (
     <>
-      <PageHeader back="/invoices" title="Create Counter Sale" description="Parts or services sold without a job card." />
+      <PageHeader back="/invoices" title="Create Counter Sale" description={hasModule(ctx.access, "job_sheets") ? "Parts or services sold without a job card." : "Parts or services sold over the counter."} />
       <InvoiceForm
         defaults={{
           customerId: "",

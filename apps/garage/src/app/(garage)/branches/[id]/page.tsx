@@ -16,7 +16,7 @@ import { getBranch } from "@bms-carvolf/core/features/branches/queries";
 import { formatAddress, maskAccountNumber, type AddressValue } from "@bms-carvolf/core/features/branches/schemas";
 import { getLocationOptions } from "@bms-carvolf/core/features/master/locations";
 import { PendingChangeNote } from "@/features/settings/pending-change";
-import { can } from "@bms-carvolf/authorization/access";
+import { can, hasModule } from "@bms-carvolf/authorization/access";
 import { formatMobile } from "@bms-carvolf/core/lib/validation";
 import { requireModule } from "@bms-carvolf/core/server/auth/session";
 import { markerColor, recordStatus } from "@bms-carvolf/core/config/status";
@@ -53,7 +53,8 @@ export default async function BranchPage({ params, searchParams }: PageProps<"/b
         label="Branch sections"
         tabs={[
           { href: `/branches/${id}`, label: "Overview" },
-          { href: `/branches/${id}?tab=bays`, label: `Bays (${data.bays.length})` },
+          // Bays are where job cards are worked on.
+          ...(hasModule(ctx.access, "job_sheets") ? [{ href: `/branches/${id}?tab=bays`, label: `Bays (${data.bays.length})` }] : []),
           { href: `/branches/${id}?tab=hours`, label: "Hours" },
           { href: `/branches/${id}?tab=facilities`, label: "Facilities" },
         ]}

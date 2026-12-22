@@ -13,7 +13,7 @@ import { PartDetailActions } from "@/features/inventory/parts/part-detail-action
 import { getPart, partFormOptions } from "@bms-carvolf/core/features/inventory/parts/queries";
 import { PART_TYPE_LABELS, partToInput, STOCK_REASON_LABELS } from "@bms-carvolf/core/features/inventory/parts/schemas";
 import { formatDateTime, signedQty, stockView } from "@bms-carvolf/core/features/inventory/parts/stock-helpers";
-import { can } from "@bms-carvolf/authorization/access";
+import { can, hasModule } from "@bms-carvolf/authorization/access";
 import { formatDate, formatINR } from "@bms-carvolf/utils/format";
 import { unitName, formatQty, toMilli } from "@bms-carvolf/core/lib/quantity";
 import { cn } from "@bms-carvolf/ui/utils";
@@ -39,6 +39,9 @@ export default async function PartPage({ params }: PageProps<"/inventory/parts/[
   const here = data.levels.find((l) => l.branchId === data.activeBranch.id);
   const available = here?.available ?? "0";
   const track = data.trackQuantity;
+  // Job cards reserve stock. Without them the column goes, unless some is still held by older ones.
+  const hasJobs = hasModule(ctx.access, "job_sheets");
+  const showReserved = hasJobs || data.levels.some((l) => toMilli(l.reserved) !== 0);
   const status = stockStatus[stockView({ available, reorderLevel: p.reorderLevel, isAvailable: p.isAvailable }, track).status];
   const fits = p.isUniversal ? "Universal" : data.models.map((m) => `${m.make} ${m.model}`).join(", ");
 
@@ -82,6 +85,7 @@ export default async function PartPage({ params }: PageProps<"/inventory/parts/[
               isAvailable={track ? null : p.isAvailable}
               adjustable={track ? { id: p.id, name: p.name, partNumber: p.partNumber, category: p.category ?? null, unit: p.unit, onHand: here?.onHand ?? "0", reserved: here?.reserved ?? "0" } : null}
               branchName={data.activeBranch.name}
+              hasJobs={hasJobs}
               can={rights}
               archived={archivedAt != null}
             />
@@ -155,8 +159,8 @@ export default async function PartPage({ params }: PageProps<"/inventory/parts/[
                 <TableRow className="border-t">
                   <TableHead>Branch</TableHead>
                   <TableHead className="text-right">On Hand</TableHead>
-                  <TableHead className="text-right">Reserved</TableHead>
-                  <TableHead className="text-right">Available</TableHead>
+                  {showReserved && <TableHead className="text-right">Reserved</TableHead>}
+                  {showReserved && <TableHead className="text-right">Available</TableHead>}
                   <TableHead>Rack / Shelf</TableHead>
                 </TableRow>
               </TableHeader>
@@ -168,8 +172,8 @@ export default async function PartPage({ params }: PageProps<"/inventory/parts/[
                       {l.branchId === data.activeBranch.id && <span className="ml-1.5 text-xs text-muted-foreground">(current)</span>}
                     </TableCell>
                     <TableCell className="text-right tabular-nums whitespace-nowrap">{formatQty(l.onHand, p.unit)}</TableCell>
-                    <TableCell className="text-right tabular-nums whitespace-nowrap">{formatQty(l.reserved, p.unit)}</TableCell>
-                    <TableCell className="text-right tabular-nums whitespace-nowrap">{formatQty(l.available, p.unit)}</TableCell>
+                    {showReserved && <TableCell className="text-right tabular-nums whitespace-nowrap">{formatQty(l.reserved, p.unit)}</TableCell>}
+                    {showReserved && <TableCell className="text-right tabular-nums whitespace-nowrap">{formatQty(l.available, p.unit)}</TableCell>}
                     <TableCell>{[l.rack, l.shelf].filter(Boolean).join(" / ") || "—"}</TableCell>
                   </TableRow>
                 ))}
@@ -186,7 +190,7 @@ export default async function PartPage({ params }: PageProps<"/inventory/parts/[
           <CardDescription>Every movement at {data.activeBranch.name}, newest first, with the balance after each.</CardDescription>
         </CardHeader>
         {data.ledger.length === 0 ? (
-          <EmptyState icon={History} title="No movements yet" description="Opening stock, receipts, adjustments and job card issues are recorded here." />
+          <EmptyState icon={History} title="No movements yet" description={hasJobs ? "Opening stock, receipts, adjustments and job card issues are recorded here." : "Opening stock, receipts, adjustments and counter sales are recorded here."} />
         ) : (
           <Table label="Stock card">
             <TableHeader>

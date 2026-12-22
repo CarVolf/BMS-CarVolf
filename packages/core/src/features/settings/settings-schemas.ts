@@ -133,6 +133,10 @@ export const ALERT_EVENTS = [
   "daily_summary",
 ] as const;
 export type AlertEvent = (typeof ALERT_EVENTS)[number];
+/** Events of the job flow: a garage without job cards never raises them, so its settings leave them out. */
+export const JOB_ALERT_EVENTS: readonly AlertEvent[] = [
+  "vehicle_checked_in", "estimate_sent", "sent_to_qc", "vehicle_ready", "estimate_decided", "vehicle_delivered", "rating_received",
+];
 export const ALERT_EVENT_LABELS: Record<AlertEvent, string> = {
   vehicle_checked_in: "Vehicle Checked In",
   estimate_sent: "Estimate Sent",

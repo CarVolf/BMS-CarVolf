@@ -1,6 +1,6 @@
 # Product lines: project plan
 
-- **Status:** accepted, 22 Dec 2026. Stage 1 in progress: changes 1 (registry), 2 (data) and 3 (access rule) are built.
+- **Status:** accepted, 22 Dec 2026. Stage 1 in progress: changes 1 (registry), 2 (data), 3 (access rule) and 4 (Inventory without Garage) are built.
 - **Source:** "Product lines plan: handoff" (18 Dec 2026), checked against `main` at `032cc8e2`.
 - **Covers:** what to build, in what order, and what must be true before each step. The handoff still describes each product line's screens and records; this plan doesn't repeat them.
 
@@ -253,4 +253,6 @@ The handoff asks whether `job.product_key` should go in before the pilot. It doe
 
 ## 10. Next step
 
-Change 4: Inventory without Garage. With Garage off, Job Cards still shows in the sidebar through its Payments tab, and inventory screens still link to job cards.
+Change 5: the console's Product Lines tab, with switching off refused until the gate in section 5 opens.
+
+Left from change 4 on purpose: the role editor marks modules of a line that is off as "Not in Plan" (change 6 gives it the right wording), and vehicle and customer profiles keep Service History, because old visits are still the record.

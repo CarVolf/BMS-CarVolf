@@ -32,9 +32,13 @@ export type NavEntry = {
   soloLabel?: string;
 };
 
-/** A section screen guarded by `module`, at its own URL. */
-export type NavScreen = { module: ModuleKey; href: string; label: string };
+/**
+ * A section screen guarded by `module`, at its own URL. `needs` is a module the garage must also
+ * have for the screen to make sense, whatever the person's own rights on it.
+ */
+export type NavScreen = { module: ModuleKey; href: string; label: string; needs?: ModuleKey };
 
+const screenFits = (sc: NavScreen, garageModules: readonly ModuleKey[]) => !sc.needs || garageModules.includes(sc.needs);
 const screensOf = (e: NavEntry): NavScreen[] => (e.tabs ?? []).filter((t): t is NavScreen => typeof t !== "string");
 
 export const NAV_ENTRIES = [
@@ -47,8 +51,9 @@ export const NAV_ENTRIES = [
     label: "Job Cards",
     group: "service",
     modules: ["check_in", "inspections", "job_sheets", "qc", "delivery", "completed"],
-    // Payments holds a completed vehicle until its bill is paid; it is part of this section.
-    tabs: ["check_in", "inspections", "job_sheets", "qc", { module: "payments", href: "/job-sheets/payments", label: "Payments" }, "delivery", "completed"],
+    // Payments holds a completed vehicle until its bill is paid; it is part of this section, and
+    // goes with it when the garage has no job cards.
+    tabs: ["check_in", "inspections", "job_sheets", "qc", { module: "payments", href: "/job-sheets/payments", label: "Payments", needs: "job_sheets" }, "delivery", "completed"],
     icon: "job_sheets",
   },
   { key: "estimates", label: "Estimates", group: "service", modules: ["estimates"] },
@@ -86,10 +91,11 @@ export type NavSection = { key: ModuleGroup; label: string; items: NavItem[] };
 
 /**
  * Sidebar groups for the modules this person can see (already release- and access-filtered).
+ * `garageModules` is everything the garage has (Access.modules), for screens that need more.
  * A visible module no entry claims (a later-release screen) gets its own item in its group,
  * so a new module never goes missing from navigation.
  */
-export function buildNav(visible: readonly ModuleDef[]): NavSection[] {
+export function buildNav(visible: readonly ModuleDef[], garageModules: readonly ModuleKey[]): NavSection[] {
   const byKey = new Map(visible.map((m) => [m.key, m]));
   const claimed = new Set<string>(NAV_ENTRIES.flatMap((e) => e.modules));
   return MODULE_GROUPS.map((g) => {
@@ -97,13 +103,13 @@ export function buildNav(visible: readonly ModuleDef[]): NavSection[] {
     for (const e of NAV_ENTRIES as readonly NavEntry[]) {
       if (e.group !== g.key) continue;
       const mods = e.modules.map((k) => byKey.get(k)).filter((m): m is ModuleDef => !!m);
-      const screens = screensOf(e).filter((sc) => byKey.has(sc.module));
+      const screens = screensOf(e).filter((sc) => byKey.has(sc.module) && screenFits(sc, garageModules));
       if (mods.length === 0 && screens.length === 0) continue;
       items.push({
         key: e.key,
         label: e.soloLabel && screens.length === 0 && mods.length === 1 && mods[0]!.key === e.modules[0] ? e.soloLabel : e.label,
         // A section opens on its first tab (Payments & Invoices → Invoices), like PageTabs shows it.
-        href: e.href ?? sectionTabs(e.key as NavEntryKey, visible)[0]?.href ?? mods[0]?.href ?? screens[0]!.href,
+        href: e.href ?? sectionTabs(e.key as NavEntryKey, visible, garageModules)[0]?.href ?? mods[0]?.href ?? screens[0]!.href,
         icon: e.icon ?? ((mods[0]?.key ?? screens[0]!.module) as ModuleKey),
         match: e.match ? [...e.match] : e.href ? [e.href] : [...mods.map((m) => m.href), ...screens.map((sc) => sc.href)],
       });
@@ -131,11 +137,11 @@ export function activeNavKey(items: readonly Pick<NavItem, "key" | "match">[], p
 }
 
 /** Tabs across the pages one sidebar entry covers, limited to those this person can open. */
-export function sectionTabs(entry: NavEntryKey, visible: readonly ModuleDef[]): { href: string; label: string }[] {
+export function sectionTabs(entry: NavEntryKey, visible: readonly ModuleDef[], garageModules: readonly ModuleKey[]): { href: string; label: string }[] {
   const e: NavEntry = NAV_ENTRIES.find((x) => x.key === entry)!;
   const byKey = new Map(visible.map((m) => [m.key, m]));
   return (e.tabs ?? e.modules).flatMap((t) => {
-    if (typeof t !== "string") return byKey.has(t.module) ? [{ href: t.href, label: t.label }] : [];
+    if (typeof t !== "string") return byKey.has(t.module) && screenFits(t, garageModules) ? [{ href: t.href, label: t.label }] : [];
     const m = byKey.get(t);
     return m ? [{ href: m.href, label: m.label }] : [];
   });

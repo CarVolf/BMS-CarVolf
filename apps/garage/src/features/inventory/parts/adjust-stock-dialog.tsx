@@ -11,7 +11,7 @@ import { Input } from "@bms-carvolf/ui/input";
 import { Textarea } from "@bms-carvolf/ui/textarea";
 import { FormField } from "@/components/forms/form-field";
 import { FormCombobox, SelectInput } from "@/components/forms/fields";
-import { formatQty, isPositiveQty } from "@bms-carvolf/core/lib/quantity";
+import { formatQty, isPositiveQty, toMilli } from "@bms-carvolf/core/lib/quantity";
 import { cn } from "@bms-carvolf/ui/utils";
 import { adjustPartStock } from "@bms-carvolf/core/features/inventory/parts/actions";
 import type { AdjustablePart } from "@bms-carvolf/core/features/inventory/parts/queries";
@@ -24,9 +24,11 @@ type Props = {
   parts: AdjustablePart[];
   partId?: string;
   branchName: string;
+  /** Job cards reserve stock; without them Reserved shows only while older ones still hold some. */
+  hasJobs: boolean;
 };
 
-export function AdjustStockDialog({ open, onOpenChange, parts, partId, branchName }: Props) {
+export function AdjustStockDialog({ open, onOpenChange, parts, partId, branchName, hasJobs }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [formError, setFormError] = useState<string | null>(null);
@@ -84,8 +86,12 @@ export function AdjustStockDialog({ open, onOpenChange, parts, partId, branchNam
             <dl className="grid grid-cols-3 gap-2 rounded-md bg-background p-3">
               {[
                 ["On Hand", selected.onHand],
-                ["Reserved", selected.reserved],
-                ["Available", availableOf(selected.onHand, selected.reserved)],
+                ...(!hasJobs && toMilli(selected.reserved) === 0
+                  ? []
+                  : [
+                      ["Reserved", selected.reserved],
+                      ["Available", availableOf(selected.onHand, selected.reserved)],
+                    ]),
               ].map(([label, value]) => (
                 <div key={label}>
                   <dt className="text-xs text-muted-foreground">{label}</dt>

@@ -5,9 +5,9 @@ import type { Headline, MonthPoint, Range } from "./queries";
 
 /**
  * Overview CSV: the period's headline numbers, then the six-month series, as two blocks
- * separated by a blank line. Money is rupees with two decimals so spreadsheets read numbers.
+ * separated by a blank line. `hasJobs` false leaves out the job figures, as the page does. Money is rupees with two decimals so spreadsheets read numbers.
  */
-export function overviewCsv(o: { garage: string; branch: string; period: string; range: Range; headline: Headline; series: MonthPoint[] }): string {
+export function overviewCsv(o: { garage: string; branch: string; period: string; range: Range; headline: Headline; series: MonthPoint[]; hasJobs?: boolean }): string {
   const h = o.headline;
   const summary = toCsv(
     ["Metric", "Value"],
@@ -19,10 +19,14 @@ export function overviewCsv(o: { garage: string; branch: string; period: string;
       ["To", addDays(o.range.to, -1)],
       ["Total Revenue (issued in period)", paiseToCsv(h.revenue.value)],
       ["Invoices Issued (in period)", h.revenue.invoices],
-      ["Active Jobs (now)", h.activeJobs.value],
-      ["Awaiting Parts (now)", h.activeJobs.awaitingParts],
-      ["Vehicles in Workshop (now)", h.workshop.value],
-      ["Ready for Delivery (now)", h.workshop.ready],
+      ...(o.hasJobs === false
+        ? []
+        : [
+            ["Active Jobs (now)", h.activeJobs.value],
+            ["Awaiting Parts (now)", h.activeJobs.awaitingParts],
+            ["Vehicles in Workshop (now)", h.workshop.value],
+            ["Ready for Delivery (now)", h.workshop.ready],
+          ]),
       ["Pending Payments (now)", paiseToCsv(h.pending.value)],
       ["Invoices with Balance Due (now)", h.pending.invoices],
       ["Overdue Invoices (now)", h.pending.overdue],

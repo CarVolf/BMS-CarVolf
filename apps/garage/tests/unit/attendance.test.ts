@@ -184,12 +184,12 @@ describe("attendance access", () => {
     expect(can(tech, "attendance")).toBe(false);
     expect(hasSelfAttendance(tech)).toBe(true);
     expect(attendanceTabs(tech)).toEqual([{ href: "/attendance/me", label: "My Attendance" }]);
-    const item = buildNav(navModules(tech)).flatMap((g) => g.items).find((i) => i.key === "attendance");
+    const item = buildNav(navModules(tech), tech.modules).flatMap((g) => g.items).find((i) => i.key === "attendance");
     expect(item?.href).toBe("/attendance/me");
   });
   it("shows nothing when the garage doesn't have the module", () => {
     const without = { modules: MODULE_KEYS.filter((m) => m !== "attendance"), permissions: roleTemplate("garage_admin")!.permissions };
     expect(hasSelfAttendance(without)).toBe(false);
-    expect(buildNav(navModules(without)).flatMap((g) => g.items).some((i) => i.key === "attendance")).toBe(false);
+    expect(buildNav(navModules(without), without.modules).flatMap((g) => g.items).some((i) => i.key === "attendance")).toBe(false);
   });
 });

@@ -16,7 +16,7 @@ import { DateRangeFilter } from "@/features/invoices/date-range-filter";
 import { InvoicesTable } from "@/features/invoices/invoices-table";
 import { INVOICE_SORT, invoiceStats, listInvoices } from "@bms-carvolf/core/features/invoices/queries";
 import { INVOICE_FILTERS, INVOICE_KIND_LABELS, INVOICE_KINDS } from "@bms-carvolf/core/features/invoices/schemas";
-import { can } from "@bms-carvolf/authorization/access";
+import { can, hasModule } from "@bms-carvolf/authorization/access";
 import { formatINR, formatNumber } from "@bms-carvolf/utils/format";
 import { parseListParams } from "@bms-carvolf/core/lib/list-params";
 import { requireModule } from "@bms-carvolf/core/server/auth/session";
@@ -71,7 +71,7 @@ export default async function InvoicesPage({ searchParams }: Props) {
         }
       />
       <Card className="gap-0 py-0">
-        <InvoicesTable rows={rows} filtered={Boolean(params.q || filters.status || filters.kind || filters.from || filters.to)} canCreate={canCreate} />
+        <InvoicesTable rows={rows} filtered={Boolean(params.q || filters.status || filters.kind || filters.from || filters.to)} canCreate={canCreate} hasJobs={hasModule(ctx.access, "job_sheets")} />
         <Pagination total={total} page={params.page} size={params.size} />
       </Card>
     </>
