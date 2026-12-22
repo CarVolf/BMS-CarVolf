@@ -33,7 +33,7 @@ export default async function DirectoryCustomerPage({ params }: PageProps<"/admi
   return (
     <>
       <PageHeader
-        back="/admin/directory"
+        back="/admin/directory?tab=customers"
         title={c.name}
         description={
           <>

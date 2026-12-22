@@ -21,8 +21,8 @@ describe("console directory", () => {
   });
 
   it("reads the tab and garage filter from the URL, ignoring anything else", () => {
-    expect(parseDirectoryTab({ tab: "vehicles" })).toBe("vehicles");
-    expect(parseDirectoryTab({ tab: "anything" })).toBe("customers");
+    expect(parseDirectoryTab({ tab: "customers" })).toBe("customers");
+    expect(parseDirectoryTab({ tab: "anything" })).toBe("vehicles");
     expect(parseDirectoryFilters({ garage: "not-a-uuid" })).toEqual({ garageId: undefined });
     const id = "0193f3b2-1c2d-7e8f-9a0b-1c2d3e4f5a6b";
     expect(parseDirectoryFilters({ garage: id })).toEqual({ garageId: id });

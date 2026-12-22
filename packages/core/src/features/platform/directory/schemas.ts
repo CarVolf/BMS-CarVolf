@@ -7,7 +7,7 @@
 /** The directory lists never show more than this many rows a page (no bulk copying). */
 export const DIRECTORY_MAX_PAGE_SIZE = 50;
 
-export const DIRECTORY_TABS = ["customers", "vehicles"] as const;
+export const DIRECTORY_TABS = ["vehicles", "customers"] as const;
 export type DirectoryTab = (typeof DIRECTORY_TABS)[number];
 
 /** Filters on both lists: a garage, and the search box. */
@@ -22,7 +22,7 @@ export function parseDirectoryFilters(sp: Record<string, string | string[] | und
 
 export function parseDirectoryTab(sp: Record<string, string | string[] | undefined>): DirectoryTab {
   const tab = Array.isArray(sp.tab) ? sp.tab[0] : sp.tab;
-  return tab === "vehicles" ? "vehicles" : "customers";
+  return tab === "customers" ? "customers" : "vehicles";
 }
 
 /**

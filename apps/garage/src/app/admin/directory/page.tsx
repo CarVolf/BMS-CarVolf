@@ -39,8 +39,8 @@ export default async function DirectoryPage({ searchParams }: PageProps<"/admin/
       <PageTabs
         label="Vehicles & Customers"
         tabs={[
-          { href: "/admin/directory", label: "Customers" },
-          { href: "/admin/directory?tab=vehicles", label: "Vehicles" },
+          { href: "/admin/directory", label: "Vehicles" },
+          { href: "/admin/directory?tab=customers", label: "Customers" },
         ]}
       />
       <TabsRow
