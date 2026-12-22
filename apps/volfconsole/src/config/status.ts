@@ -59,6 +59,9 @@ export const lineStock = {
   out_of_stock: { label: "Out of Stock", color: "error" },
 } as const satisfies Record<string, { label: string; color: TagColor }>;
 
+/** A job card part the customer isn't charged for. */
+export const warrantyTag = { label: "Warranty", color: "info" } as const satisfies { label: string; color: TagColor };
+
 export const qcResult = {
   pass: { label: "Passed", color: "success" },
   fail: { label: "Failed", color: "error" },

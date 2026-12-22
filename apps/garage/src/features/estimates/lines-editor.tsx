@@ -333,6 +333,7 @@ export function LineCards({
                         <CatalogPicker
                           aria-label={`Part, line ${i + 1}`}
                           autoOpen={justAdded === "parts" && i === parts.fields.length - 1}
+                          searchFirst
                           aria-invalid={e?.partId || e?.description ? true : undefined}
                           value={field.value}
                           display={name}

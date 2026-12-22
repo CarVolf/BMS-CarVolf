@@ -377,15 +377,16 @@ export async function addSheetLine(tx: Tx, ctx: ServiceActor, woId: string, line
     .orderBy(sql`${workOrderLine.sortOrder} desc`)
     .limit(1);
   const short = added?.availability === "pending";
+  const warranty = line.kind === "part" && line.underWarranty ? " under warranty" : "";
   await addJobEvent(
     tx,
     ctx,
     jobRow.id,
     short ? "part_pending" : "line_added",
-    short ? `Added ${line.description} × ${line.quantity}; ${fromMilli(toMilli(added!.quantity) - toMilli(added!.reserved))} short, pending` : `Added ${line.description} × ${line.quantity}`,
+    short ? `Added ${line.description} × ${line.quantity}${warranty}; ${fromMilli(toMilli(added!.quantity) - toMilli(added!.reserved))} short, pending` : `Added ${line.description} × ${line.quantity}${warranty}`,
     { workOrderId: wo.id, kind: line.kind },
   );
-  await logActivity(tx, ctx, { action: "update", entityType: "work_order", entityId: wo.id, summary: `Added ${line.description} to ${wo.number}` });
+  await logActivity(tx, ctx, { action: "update", entityType: "work_order", entityId: wo.id, summary: `Added ${line.description} to ${wo.number}${warranty}` });
   return { number: wo.number, status: r.status, pending: short };
 }
 

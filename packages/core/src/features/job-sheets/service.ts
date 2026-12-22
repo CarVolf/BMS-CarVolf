@@ -56,6 +56,8 @@ export type PricedLineDraft = {
   discount?: number;
   /** Basis points. */
   taxRate: number;
+  /** Parts only: covered by warranty. The line is saved at 0, whatever price came with it. */
+  underWarranty?: boolean;
 };
 
 export type TaskDraft = {
@@ -146,13 +148,17 @@ async function resolveCatalogue(tx: Tx, garageId: string, lines: PricedLineDraft
     if (l.partId && !p) throw new WorkOrderError(`${l.description} isn't in the parts catalogue.`);
     const s = l.garageServiceId ? sById.get(l.garageServiceId) : undefined;
     if (l.garageServiceId && !s) throw new WorkOrderError(`${l.description} isn't in the service catalogue.`);
+    const kind = l.partId ? ("part" as const) : l.kind;
+    const underWarranty = kind === "part" && l.underWarranty === true;
     return {
       ...l,
+      ...(underWarranty ? { unitPrice: 0, discount: 0 } : {}),
+      underWarranty,
       quantity: fromMilli(q),
       description: l.description.trim(),
       hsnSac: l.hsnSac ?? p?.hsnCode ?? s?.sacCode ?? null,
       unit: l.unit ?? p?.unit ?? "nos",
-      kind: l.partId ? ("part" as const) : l.kind,
+      kind,
     };
   });
 }
@@ -189,6 +195,7 @@ async function insertLines(tx: Tx, ctx: Actor, wo: { id: string; branchId: strin
       ...amounts,
       availability: hold?.availability ?? null,
       reservedQuantity: hold?.reservedQuantity ?? "0",
+      underWarranty: l.underWarranty,
       sortOrder: order++,
     });
   }
@@ -356,7 +363,8 @@ export async function removeWorkOrderLine(tx: Tx, ctx: Actor, woId: string, line
  * Make the sheet's lines match an approved estimate. Lines match by part, catalogue service or
  * description. Matching lines take the new quantity and price (reservations grow or shrink);
  * new lines are added; un-issued lines the estimate dropped are removed. Fitted (issued) lines
- * stay. Tasks are added for new service and labour lines.
+ * stay. Tasks are added for new service and labour lines. A line under warranty stays free: it
+ * takes the estimate's quantity, never its price.
  */
 export async function syncWorkOrderLines(tx: Tx, ctx: Actor, woId: string, desired: PricedLineDraft[]) {
   const g = ctx.garage.id;
@@ -365,7 +373,8 @@ export async function syncWorkOrderLines(tx: Tx, ctx: Actor, woId: string, desir
   const j = await jobBranch(tx, g, wo.jobId);
   const want = await resolveCatalogue(tx, g, desired);
   const current = await tx.select().from(workOrderLine).where(eq(workOrderLine.workOrderId, woId)).orderBy(asc(workOrderLine.sortOrder));
-  const byKey = new Map(current.map((l) => [lineKey(l), l]));
+  // The same part can be on the card twice, once under warranty: the estimate prices the charged line.
+  const byKey = new Map([...current].sort((a, b) => Number(b.underWarranty) - Number(a.underWarranty)).map((l) => [lineKey(l), l]));
   const seen = new Set<string>();
   const added: typeof want = [];
   const scope = (partId: string) => ({ garageId: g, branchId: j.branchId, partId, userId: ctx.user.id });
@@ -403,9 +412,10 @@ export async function syncWorkOrderLines(tx: Tx, ctx: Actor, woId: string, desir
     } else if (existing.availability === "issued" && toMilli(l.quantity) < toMilli(existing.quantity)) {
       throw new WorkOrderError(`${existing.description} has been fitted; its quantity can't go below ${existing.quantity}.`);
     }
+    const price = existing.underWarranty ? { unitPrice: 0, discount: 0 } : { unitPrice: l.unitPrice, discount: l.discount ?? 0 };
     await tx
       .update(workOrderLine)
-      .set({ quantity: l.quantity, unitPrice: l.unitPrice, discount: l.discount ?? 0, taxRate: l.taxRate, description: l.description, ...priceLine(l), reservedQuantity, availability })
+      .set({ quantity: l.quantity, ...price, taxRate: l.taxRate, description: l.description, ...priceLine({ ...l, ...price }), reservedQuantity, availability })
       .where(eq(workOrderLine.id, existing.id));
   }
 

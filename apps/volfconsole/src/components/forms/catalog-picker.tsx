@@ -27,6 +27,7 @@ export function CatalogPicker({
   className,
   onBlur,
   autoOpen = false,
+  searchFirst = false,
   footer,
   ...a11y
 }: {
@@ -47,6 +48,8 @@ export function CatalogPicker({
    * with Add Part / Add Service, so the next tap types the name (on a phone, the keyboard opens).
    */
   autoOpen?: boolean;
+  /** List nothing until something is typed: for long lists nobody scrolls, like parts. */
+  searchFirst?: boolean;
   /** Under the list, inside the popover: e.g. the part pickers' Show All Parts switch. Given the search text when a function. */
   footer?: ReactNode | ((query: string) => ReactNode);
   id?: string;
@@ -69,6 +72,7 @@ export function CatalogPicker({
   }, []);
   const exact = groups.some((g) => g.items.some((i) => i.label.toLowerCase() === text.toLowerCase()));
   const canCreate = Boolean(onCreate) && text.length > 0 && !exact;
+  const waiting = searchFirst && text.length === 0;
 
   function close(next: boolean) {
     setOpen(next);
@@ -108,8 +112,8 @@ export function CatalogPicker({
         <Command loop>
           <CommandInput ref={searchRef} placeholder={searchPlaceholder} value={query} onValueChange={setQuery} enterKeyHint="search" />
           <CommandList className="max-h-80">
-            {!canCreate && <CommandEmpty>{onCreate ? "Type a name to add it." : emptyText}</CommandEmpty>}
-            {groups.map((g) =>
+            {!canCreate && <CommandEmpty>{waiting ? "Type to search." : onCreate ? "Type a name to add it." : emptyText}</CommandEmpty>}
+            {(waiting ? [] : groups).map((g) =>
               g.items.length ? (
                 <CommandGroup key={g.label} heading={g.label} className="**:[[cmdk-group-heading]]:tracking-wide **:[[cmdk-group-heading]]:uppercase">
                   {g.items.map((i) => (
@@ -151,7 +155,7 @@ export function CatalogPicker({
               </CommandGroup>
             )}
           </CommandList>
-          {footer && <div className="border-t border-border">{typeof footer === "function" ? footer(text) : footer}</div>}
+          {footer && !waiting && <div className="border-t border-border">{typeof footer === "function" ? footer(text) : footer}</div>}
         </Command>
       </PopoverContent>
     </Popover>

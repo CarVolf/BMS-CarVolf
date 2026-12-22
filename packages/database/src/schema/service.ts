@@ -316,6 +316,8 @@ export const workOrderLine = pgTable(
     availability: partAvailability(),
     /** Parts only: how much of `quantity` is held in stock_level.reserved. Less than quantity → pending. */
     reservedQuantity: qty().notNull().default("0"),
+    /** Parts only: covered by warranty, so the customer pays nothing (unit price 0). Stock moves as usual. */
+    underWarranty: boolean().notNull().default(false),
     ...pricedLine(),
   },
   (t) => [

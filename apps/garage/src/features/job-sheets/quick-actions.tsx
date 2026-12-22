@@ -10,6 +10,7 @@ import { CatalogPicker, type CatalogGroup } from "@/components/forms/catalog-pic
 import { Button } from "@bms-carvolf/ui/button";
 import { Checkbox } from "@bms-carvolf/ui/checkbox";
 import { Input } from "@bms-carvolf/ui/input";
+import { Label } from "@bms-carvolf/ui/label";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@bms-carvolf/ui/sheet";
 import { fieldErrorsFrom } from "@bms-carvolf/core/lib/action";
 import { formatDuration, formatPricePaise } from "@bms-carvolf/utils/format";
@@ -83,6 +84,7 @@ function AddLineForm({ mode, woId, services, parts, car, onDone }: { mode: Mode;
   const [unitPrice, setUnitPrice] = useState("");
   const [discount, setDiscount] = useState("");
   const [taxRate, setTaxRate] = useState("1800");
+  const [underWarranty, setUnderWarranty] = useState(false);
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   // The picked service's parts, all ticked by default.
   const [withParts, setWithParts] = useState<(ServicePartOption & { checked: boolean; qty: string })[]>([]);
@@ -121,13 +123,15 @@ function AddLineForm({ mode, woId, services, parts, car, onDone }: { mode: Mode;
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
+    // A part under warranty is free; the price typed before ticking comes back if it's unticked.
+    const partPrice = underWarranty ? { unitPrice: "0", discount: "", underWarranty } : { unitPrice, discount };
     const input =
       mode === "service"
         ? { kind: "service" as const, garageServiceId: itemId, quantity, unitPrice, discount, parts: withParts.filter((p) => p.checked).map((p) => ({ partId: p.partId, quantity: p.qty })) }
         : mode === "part"
           ? itemId
-            ? { kind: "part" as const, partId: itemId, quantity, unitPrice, discount }
-            : { kind: "part" as const, partId: "", description, quantity, unitPrice, discount, taxRate }
+            ? { kind: "part" as const, partId: itemId, quantity, ...partPrice }
+            : { kind: "part" as const, partId: "", description, quantity, ...partPrice, taxRate }
           : { kind: "labour" as const, description, unitPrice, discount, taxRate };
     const parsed = addLineSchema.safeParse(input);
     if (!parsed.success) {
@@ -175,6 +179,7 @@ function AddLineForm({ mode, woId, services, parts, car, onDone }: { mode: Mode;
                   display={selectedPart?.name ?? description}
                   groups={partGroups}
                   autoOpen
+                  searchFirst
                   onChange={(id) => {
                     setDescription("");
                     pick(id);
@@ -200,11 +205,11 @@ function AddLineForm({ mode, woId, services, parts, car, onDone }: { mode: Mode;
               {(p) => <Input {...p} value={quantity} onChange={(e) => setQuantity(e.target.value)} inputMode="decimal" className="tabular-nums" />}
             </FormField>
           )}
-          <FormField label={mode === "labour" ? "Amount (₹)" : "Unit Price (₹)"} required error={err("unitPrice")} help={mode === "labour" ? "For the whole job, before GST" : "Before GST"}>
-            {(p) => <Input {...p} value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} inputMode="decimal" className="tabular-nums" />}
+          <FormField label={mode === "labour" ? "Amount (₹)" : "Unit Price (₹)"} required error={err("unitPrice")} help={mode === "labour" ? "For the whole job, before GST" : underWarranty ? "Free under warranty" : "Before GST"}>
+            {(p) => <Input {...p} value={underWarranty ? "0" : unitPrice} disabled={underWarranty} onChange={(e) => setUnitPrice(e.target.value)} inputMode="decimal" className="tabular-nums" />}
           </FormField>
           <FormField label="Discount (₹)" error={err("discount")} help="On the whole line">
-            {(p) => <Input {...p} value={discount} onChange={(e) => setDiscount(e.target.value)} inputMode="decimal" className="tabular-nums" placeholder="0" />}
+            {(p) => <Input {...p} value={underWarranty ? "" : discount} disabled={underWarranty} onChange={(e) => setDiscount(e.target.value)} inputMode="decimal" className="tabular-nums" placeholder="0" />}
           </FormField>
           {(mode === "labour" || (mode === "part" && !itemId && description)) && (
             <FormField label="GST" required error={err("taxRate")}>
@@ -212,6 +217,15 @@ function AddLineForm({ mode, woId, services, parts, car, onDone }: { mode: Mode;
             </FormField>
           )}
         </div>
+        {mode === "part" && (
+          <div className="flex items-start gap-3">
+            <Checkbox id="under-warranty" className="mt-0.5" checked={underWarranty} onCheckedChange={(v) => setUnderWarranty(v === true)} aria-describedby="under-warranty-help" />
+            <div className="flex flex-col gap-0.5">
+              <Label htmlFor="under-warranty">Covered in Warranty</Label>
+              <p id="under-warranty-help" className="text-xs text-muted-foreground">The customer isn&apos;t charged for this part.</p>
+            </div>
+          </div>
+        )}
         {selectedService && (withParts.length > 0 || selectedService.missingParts.length > 0) && (
           <fieldset className="flex flex-col gap-2 rounded-lg border border-border p-4">
             <legend className="px-1 text-sm font-medium">Parts for This Service</legend>

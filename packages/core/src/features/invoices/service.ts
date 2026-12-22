@@ -143,7 +143,8 @@ export async function createDraftInvoiceFromWorkOrder(tx: Tx, ctx: Actor, workOr
           kind: l.kind,
           garageServiceId: l.garageServiceId,
           partId: l.partId,
-          description: l.description,
+          // The customer sees why the part is ₹0. Kept inside the invoice form's 200 characters.
+          description: l.underWarranty ? `${l.description.slice(0, 189)} (Warranty)` : l.description,
           hsnSac: l.hsnSac,
           quantity: l.quantity,
           unit: l.unit,

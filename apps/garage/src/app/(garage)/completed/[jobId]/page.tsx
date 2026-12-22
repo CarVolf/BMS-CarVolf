@@ -8,7 +8,7 @@ import { StatusBadge } from "@/components/carvolf/status-badge";
 import { Button } from "@bms-carvolf/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@bms-carvolf/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@bms-carvolf/ui/table";
-import { estimateStatus, inspectionStatus, invoiceStatus, workOrderStatus } from "@bms-carvolf/core/config/status";
+import { estimateStatus, inspectionStatus, invoiceStatus, warrantyTag, workOrderStatus } from "@bms-carvolf/core/config/status";
 import { LatePaymentButton } from "@/features/completed/late-payment-button";
 import { getCompletedJob, type CompletedJobDetail } from "@bms-carvolf/core/features/completed/queries";
 import { isOverdue } from "@bms-carvolf/core/features/invoices/billing";
@@ -44,7 +44,10 @@ function LineTable({ lines, empty, parts }: { lines: Line[]; empty: string; part
         {lines.map((l) => (
           <TableRow key={l.id}>
             <TableCell>
-              <div className="text-sm font-medium">{l.description}</div>
+              <div className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
+                {l.description}
+                {l.underWarranty && <StatusBadge tone={warrantyTag.color}>{warrantyTag.label}</StatusBadge>}
+              </div>
               {l.partNumber && <div className="font-mono text-xs whitespace-nowrap text-muted-foreground">{l.partNumber}</div>}
             </TableCell>
             <TableCell className="text-right tabular-nums whitespace-nowrap">{formatQty(l.quantity, l.unit)}</TableCell>
