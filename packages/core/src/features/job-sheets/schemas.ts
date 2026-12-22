@@ -68,6 +68,8 @@ export const addLineSchema = z.discriminatedUnion("kind", [
       quantity: qty,
       unitPrice: rupees,
       discount: optionalRupees,
+      /** Covered by warranty: saved at ₹0, whatever price was sent. */
+      underWarranty: z.boolean().optional(),
       taxRate: z
         .string()
         .optional()

@@ -418,14 +418,14 @@ export async function addLine(id: string, input: AddLineInput): Promise<ActionRe
         line = { kind: "service", garageServiceId: s.id, description: s.name, quantity: v.quantity, unitPrice: v.unitPrice, discount: v.discount, taxRate: s.taxRate };
       } else if (v.kind === "part" && !v.partId) {
         // Outside part: billed on the job card, not reserved or taken from stock.
-        line = { kind: "part", partId: null, description: v.description!, quantity: v.quantity, unitPrice: v.unitPrice, discount: v.discount, taxRate: v.taxRate! };
+        line = { kind: "part", partId: null, description: v.description!, quantity: v.quantity, unitPrice: v.unitPrice, discount: v.discount, taxRate: v.taxRate!, underWarranty: v.underWarranty };
       } else if (v.kind === "part") {
         const [p] = await tx
           .select({ id: part.id, name: part.name, taxRate: part.taxRate })
           .from(part)
           .where(and(eq(part.id, v.partId), eq(part.garageId, garageId), isNull(part.deletedAt), eq(part.isActive, true)));
         if (!p) throw new WorkOrderError("That part isn't in the catalogue.");
-        line = { kind: "part", partId: p.id, description: p.name, quantity: v.quantity, unitPrice: v.unitPrice, discount: v.discount, taxRate: p.taxRate };
+        line = { kind: "part", partId: p.id, description: p.name, quantity: v.quantity, unitPrice: v.unitPrice, discount: v.discount, taxRate: p.taxRate, underWarranty: v.underWarranty };
       } else {
         // Labour or another charge: one price for the job.
         line = { kind: v.kind, description: v.description, quantity: "1", unitPrice: v.unitPrice, discount: v.discount, taxRate: v.taxRate, unit: null };

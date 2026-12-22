@@ -379,6 +379,13 @@
       "when": 1797853404999,
       "tag": "0053_vehicle_registration_index",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1797913541697,
+      "tag": "0054_part_warranty",
+      "breakpoints": true
     }
   ]
 }

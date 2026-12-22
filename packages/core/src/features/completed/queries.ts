@@ -303,6 +303,7 @@ export async function getCompletedJob(garageId: string, branchIds: string[], job
             unit: workOrderLine.unit,
             unitPrice: workOrderLine.unitPrice,
             total: workOrderLine.total,
+            underWarranty: workOrderLine.underWarranty,
             partNumber: part.partNumber,
           })
           .from(workOrderLine)

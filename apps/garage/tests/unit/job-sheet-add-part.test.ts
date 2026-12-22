@@ -26,4 +26,10 @@ describe("addLineSchema: parts", () => {
     const r = addLineSchema.safeParse({ kind: "part", partId: "", description: "Wiper blade", quantity: "1", unitPrice: "350" });
     expect(r.error?.issues.map((i) => i.path.join("."))).toContain("taxRate");
   });
+
+  it("takes Covered in Warranty on a part and leaves it off by default", () => {
+    const part = { kind: "part" as const, partId: PART_ID, quantity: "1", unitPrice: "0" };
+    expect(addLineSchema.parse({ ...part, underWarranty: true })).toMatchObject({ underWarranty: true });
+    expect(addLineSchema.parse(part)).not.toHaveProperty("underWarranty");
+  });
 });

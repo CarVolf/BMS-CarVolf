@@ -11,7 +11,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { StatusBadge } from "@/components/carvolf/status-badge";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@bms-carvolf/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@bms-carvolf/ui/table";
-import { lineStock, partAvailability, purchaseOrderStatus, workOrderStatus } from "@bms-carvolf/core/config/status";
+import { lineStock, partAvailability, purchaseOrderStatus, warrantyTag, workOrderStatus } from "@bms-carvolf/core/config/status";
 import { lineStockOf } from "@bms-carvolf/core/features/job-sheets/line-stock";
 import { JobStrip } from "@/features/jobs/job-strip";
 import { JobTimeline } from "@/features/jobs/job-timeline";
@@ -147,7 +147,10 @@ export default async function JobSheetPage({ params }: PageProps<"/job-sheets/[i
               return (
                 <TableRow key={l.id}>
                   <TableCell>
-                    <div className="text-sm font-medium">{l.description}</div>
+                    <div className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
+                      {l.description}
+                      {l.underWarranty && <StatusBadge tone={warrantyTag.color}>{warrantyTag.label}</StatusBadge>}
+                    </div>
                     {(l.partNumber || l.hsnSac) && (
                       <div className="text-xs text-muted-foreground">
                         {l.partNumber && <span className="font-mono">{l.partNumber}</span>}

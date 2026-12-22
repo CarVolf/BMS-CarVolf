@@ -1,0 +1,1 @@
+ALTER TABLE "work_order_line" ADD COLUMN "under_warranty" boolean DEFAULT false NOT NULL;

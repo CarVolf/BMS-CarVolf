@@ -1,6 +1,6 @@
 import "server-only";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
-import { delivery, gatePass, invoice, invoiceLine, job } from "@bms-carvolf/database/schema";
+import { and, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
+import { delivery, gatePass, invoice, invoiceLine, job, workOrder, workOrderLine } from "@bms-carvolf/database/schema";
 import { allocateNumber } from "../../server/db/sequence";
 import type { Tx } from "../../server/db/types";
 import { logActivity } from "../../server/audit";
@@ -60,10 +60,22 @@ export async function lockInvoice(tx: Tx, scope: RecordScope, id: string): Promi
   return row;
 }
 
+/** A live job card of this visit has a part under warranty. */
+async function hasWarrantyPart(tx: Tx, garageId: string, jobId: string): Promise<boolean> {
+  const [row] = await tx
+    .select({ id: workOrderLine.id })
+    .from(workOrderLine)
+    .innerJoin(workOrder, eq(workOrder.id, workOrderLine.workOrderId))
+    .where(and(eq(workOrder.garageId, garageId), eq(workOrder.jobId, jobId), notInArray(workOrder.status, ["cancelled", "rwr"]), eq(workOrderLine.underWarranty, true)))
+    .limit(1);
+  return !!row;
+}
+
 /**
  * Issue a draft: allocates CVG001-0001 (CVG001/0001 for a payment memo), stamps the financial
  * year and issue time, and sets the due date (today unless one was set). Job invoices only
- * after QC pass.
+ * after QC pass. A ₹0 invoice is issued only for a job with parts under warranty, and counts as
+ * paid, so the vehicle can be handed over.
  */
 export async function issueInvoice(tx: Tx, ctx: Actor, id: string, opts: { dueDate?: string | null } = {}): Promise<{ number: string }> {
   const g = ctx.garage.id;
@@ -71,7 +83,9 @@ export async function issueInvoice(tx: Tx, ctx: Actor, id: string, opts: { dueDa
   if (inv.status !== "draft") throw new InvoiceError(inv.number ? `${inv.number} is already issued.` : "Only drafts can be issued.");
   const [{ n } = { n: 0 }] = await tx.select({ n: sql<number>`count(*)::int` }).from(invoiceLine).where(eq(invoiceLine.invoiceId, id));
   if (n === 0) throw new InvoiceError("Add at least one line before issuing.");
-  if (inv.total <= 0) throw new InvoiceError("The invoice total must be more than zero.");
+  // Nothing to pay is right only when the job's parts were covered by warranty.
+  const free = inv.total === 0 && !!inv.jobId && (await hasWarrantyPart(tx, g, inv.jobId));
+  if (inv.total <= 0 && !free) throw new InvoiceError("The invoice total must be more than zero.");
 
   let jobNumber: string | null = null;
   if (inv.jobId) {
@@ -88,7 +102,7 @@ export async function issueInvoice(tx: Tx, ctx: Actor, id: string, opts: { dueDa
   const number = await allocateNumber(tx, { garageId: g, garageCode: ctx.garage.code, kind: inv.kind === "payment_memo" ? "payment_memo" : "invoice", date: now });
   await tx
     .update(invoice)
-    .set({ status: "issued", number, financialYear: financialYear(now), issuedAt: now, issuedBy: ctx.user.id, dueDate, updatedAt: sql`now()` })
+    .set({ status: "issued", number, financialYear: financialYear(now), issuedAt: now, issuedBy: ctx.user.id, dueDate, ...(free ? { paymentStatus: "paid" as const } : {}), updatedAt: sql`now()` })
     .where(and(eq(invoice.id, id), eq(invoice.garageId, ctx.garage.id)));
   if (inv.jobId) await addJobEvent(tx, ctx, inv.jobId, "invoice_issued", `Invoice ${number} issued for ${formatINR(inv.total / 100)}`, { invoiceId: id });
   await logActivity(tx, ctx, {
