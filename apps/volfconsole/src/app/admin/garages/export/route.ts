@@ -1,9 +1,10 @@
+import { productDef } from "@bms-carvolf/config/products";
 import { garagesForExport } from "@/features/platform/garages/queries";
 import { parseGarageFilters } from "@/features/platform/garages/schemas";
 import { garageStatus } from "@/config/status";
 import { exportPlatformCsv } from "@/server/export";
 
-/** GET /admin/garages/export: garages with the list's filters (?q=&status=&plan=&city=). Console users with the Garages area only. */
+/** GET /admin/garages/export: garages with the list's filters (?q=&status=&plan=&city=&line=). Console users with the Garages area only. */
 export function GET(request: Request) {
   return exportPlatformCsv({
     area: "garages",
@@ -12,7 +13,7 @@ export function GET(request: Request) {
     build: async (_ctx, sp) => {
       const rows = await garagesForExport(parseGarageFilters(sp));
       return {
-        header: ["Code", "Garage", "Status", "Owner", "Owner Email", "City", "State", "Plan", "Cycle", "Vehicles", "Joined"],
+        header: ["Code", "Garage", "Status", "Owner", "Owner Email", "City", "State", "Plan", "Cycle", "Product Lines", "Vehicles", "Joined"],
         rows: rows.map((r) => [
           r.code,
           r.name,
@@ -23,6 +24,7 @@ export function GET(request: Request) {
           r.state,
           r.planName,
           r.cycle,
+          r.products.map((k) => productDef(k).label).join(", "),
           r.vehicles,
           r.createdAt.toISOString().slice(0, 10),
         ]),

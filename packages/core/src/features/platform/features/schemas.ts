@@ -37,6 +37,8 @@ export type FeatureRow = {
   planDefault: boolean;
   override: { enabled: boolean; reason: string | null; updatedBy: string | null; updatedAt: Date } | null;
   effective: boolean;
+  /** Set when none of the module's product lines is on: the line that would bring it. It can't open, whatever is set here. */
+  lineOff: string | null;
 };
 
 /** The registry, grouped as the garage sidebar groups it. */

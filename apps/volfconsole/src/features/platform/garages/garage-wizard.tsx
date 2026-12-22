@@ -17,6 +17,7 @@ import { useUnsavedChanges } from "@/components/forms/use-unsaved-changes";
 import { ComboboxInput, FormSelect } from "@/components/forms/fields";
 import { gstinChecksumValid } from "@/lib/validation";
 import { cn } from "@bms-carvolf/ui/utils";
+import { DEFAULT_PRODUCTS, isProductKey, PRODUCT_LINES_REMOVABLE, productDef, RELEASED_PRODUCTS, type ProductKey } from "@bms-carvolf/config/products";
 import type { LocationOptions } from "@/features/master/locations";
 import { BILLING_CYCLES, CYCLE_LABELS, planLimitsText, yearlySavingPercent, type BillingCycle } from "@/features/subscription/rules";
 import { createGarageAction, type InviteLink } from "./actions";
@@ -24,7 +25,7 @@ import { InviteLinkList, planPriceText } from "./garage-dialogs";
 import { GARAGE_TYPE_LABELS, GARAGE_TYPES, provisionSchema, ROLE_OPTIONS, WIZARD_STEPS, type ProvisionInput } from "./schemas";
 import type { ConsolePlan, WizardServiceOptions } from "./queries";
 
-type Props = { plans: ConsolePlan[]; services: WizardServiceOptions; locations: LocationOptions };
+type Props = { plans: ConsolePlan[]; services: WizardServiceOptions; locations: LocationOptions; superAdmin: boolean };
 type StepKey = (typeof WIZARD_STEPS)[number]["key"];
 
 const TYPE_OPTIONS = GARAGE_TYPES.map((t) => ({ value: t, label: GARAGE_TYPE_LABELS[t] }));
@@ -36,7 +37,7 @@ function stepOf(field: string): number {
   return i < 0 ? 0 : i;
 }
 
-export function GarageWizard({ plans, services, locations }: Props) {
+export function GarageWizard({ plans, services, locations, superAdmin }: Props) {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [pending, startTransition] = useTransition();
@@ -55,7 +56,7 @@ export function GarageWizard({ plans, services, locations }: Props) {
     defaultValues: {
       basic: { name: "", code: "", type: "independent", gstin: "", email: "", phone: "", addressLine1: "", addressLine2: "", stateId: "", cityId: "", pincode: "" },
       team: { owner: { name: "", email: "", phone: "" }, members: [] },
-      plan: { planId: firstPlan?.id ?? "", cycle: "monthly", startTrial: true, categoryIds: firstPlan ? planCategoryIds(firstPlan.id) : [] },
+      plan: { planId: firstPlan?.id ?? "", cycle: "monthly", startTrial: true, categoryIds: firstPlan ? planCategoryIds(firstPlan.id) : [], products: [...DEFAULT_PRODUCTS] },
       preferences: { requiresApproval: false },
     },
   });
@@ -107,6 +108,7 @@ export function GarageWizard({ plans, services, locations }: Props) {
     return [...out.entries()].map(([id, c]) => ({ id, ...c }));
   }, [services.services, offered]);
   const categoryIds = useWatch({ control, name: "plan.categoryIds" }) ?? [];
+  const products = (useWatch({ control, name: "plan.products" }) ?? []).filter(isProductKey);
   const tickedCategories = categories.filter((c) => categoryIds.includes(c.id));
   const tickedServiceCount = tickedCategories.reduce((n, c) => n + c.list.length, 0);
 
@@ -154,6 +156,13 @@ export function GarageWizard({ plans, services, locations }: Props) {
   function pickPlan(id: string) {
     setValue("plan.planId", id, { shouldDirty: true, shouldValidate: true });
     setValue("plan.categoryIds", planCategoryIds(id), { shouldDirty: true });
+  }
+
+  /** Only a Super Admin changes the lines, and a default one can't be left out while the gate is closed. */
+  const productLocked = (key: ProductKey) => !superAdmin || (DEFAULT_PRODUCTS.includes(key) && !PRODUCT_LINES_REMOVABLE);
+
+  function tickProduct(key: ProductKey, on: boolean) {
+    setValue("plan.products", RELEASED_PRODUCTS.filter((k) => (k === key ? on : products.includes(k))), { shouldDirty: true, shouldValidate: true });
   }
 
   function tickCategories(ids: string[], on: boolean) {
@@ -436,6 +445,25 @@ export function GarageWizard({ plans, services, locations }: Props) {
                 />
               )}
 
+              <fieldset className="flex flex-col gap-3 border-t border-border pt-5">
+                <legend className="sr-only">Product lines</legend>
+                <div>
+                  <h2 className="text-sm font-medium text-foreground">Product Lines</h2>
+                  <p className="text-sm text-muted-foreground">
+                    {RELEASED_PRODUCTS.every(productLocked) ? "Every new garage starts with these. " : ""}The plan still decides which of their screens the garage gets.
+                  </p>
+                  {errors.plan?.products?.message && <p className="text-sm text-destructive">{errors.plan.products.message}</p>}
+                </div>
+                <div className="flex flex-wrap gap-x-6 gap-y-2">
+                  {RELEASED_PRODUCTS.map((key) => (
+                    <label key={key} className="flex items-center gap-2 text-sm text-foreground">
+                      <Checkbox checked={products.includes(key)} disabled={productLocked(key)} onCheckedChange={(on) => tickProduct(key, Boolean(on))} />
+                      {productDef(key).label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+
               <div className="flex flex-wrap items-end justify-between gap-4 border-t border-border pt-5">
                 <div>
                   <h2 className="text-sm font-medium text-foreground">Services Offered</h2>
@@ -523,6 +551,7 @@ export function GarageWizard({ plans, services, locations }: Props) {
                     ["Plan", selectedPlan?.name],
                     ["Price", selectedPlan ? planPriceText(selectedPlan, cycle) : null],
                     ["Start", selectedPlan && v.plan.startTrial && selectedPlan.trialDays > 0 ? `${selectedPlan.trialDays}-day trial` : "Paid from today"],
+                    ["Product Lines", products.map((k) => productDef(k).label).join(", ")],
                     ["Services", `${tickedCategories.length} of ${categories.length} categories, ${tickedServiceCount} ${tickedServiceCount === 1 ? "service" : "services"}`],
                   ]}
                 />

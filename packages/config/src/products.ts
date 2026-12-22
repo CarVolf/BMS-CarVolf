@@ -62,6 +62,16 @@ export const SHARED_MODULES: readonly ModuleKey[] = [
 /** Lines a business has when none are stored: what every business had before product lines. */
 export const DEFAULT_PRODUCTS: readonly ProductKey[] = ["garage", "inventory"];
 
+/**
+ * Whether a business may lose a line: by switching it off, or by being created without a default
+ * one. Stays false until CarVolf-API applies product lines too; until then a phone would keep full
+ * access to a line the web hides (docs/architecture/product-lines-plan.md, section 5).
+ */
+export const PRODUCT_LINES_REMOVABLE: boolean = false;
+
+/** Lines CarVolf can switch on today. */
+export const RELEASED_PRODUCTS: readonly ProductKey[] = PRODUCTS.filter((p) => p.released).map((p) => p.key);
+
 export function isProductKey(value: string): value is ProductKey {
   return PRODUCTS.some((p) => p.key === value);
 }

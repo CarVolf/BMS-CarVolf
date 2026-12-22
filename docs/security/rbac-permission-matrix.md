@@ -106,7 +106,7 @@ garage, set by a Super Admin.
 
 | Area (`PLATFORM_AREAS`) | Super Admin | Admin (area assigned) | Super Admin only within the area |
 |---|:-:|:-:|---|
-| Garages | ✓ | ✓ | edit garage details (profile, legal name, GSTIN, PAN, primary address; enforced since 3 Dec 2026), set or reset the garage's brand colour (since 16 Dec 2026), set owner temporary password, add/edit garage members, archive / restore / erase a garage |
+| Garages | ✓ | ✓ | edit garage details (profile, legal name, GSTIN, PAN, primary address; enforced since 3 Dec 2026), set or reset the garage's brand colour (since 16 Dec 2026), set owner temporary password, add/edit garage members, archive / restore / erase a garage, switch product lines (Product Lines tab) or choose other than the default lines in Add Garage (since 22 Dec 2026) |
 | Pending Approvals | ✓ | ✓ | — |
 | Plans | ✓ | view | every change: save/delete plan, add-ons, plan access, plan services |
 | Garage Features | ✓ | ✓ | — |
@@ -130,6 +130,11 @@ The Inventory Master template (since 16 Dec 2026, `/admin/master/inventory/templ
 Category and Brand dropdowns from the Parts Master) is Super Admin only, checked in the route handler;
 it is rate-limited and logged like an export. Importing the filled template keeps the Import button's
 right (Parts Master area), and every Category and Brand is checked against the database on import.
+
+Product lines (since 22 Dec 2026): each switch needs a reason and writes one entry to the garage's
+activity log. A garage keeps at least one line. Switching a line off, or creating a garage without a
+default one, is refused on the server for everyone while `PRODUCT_LINES_REMOVABLE`
+(`packages/config/src/products.ts`) is false: CarVolf-API must apply product lines first.
 
 An Admin with no areas assigned can open nothing (deny by default). Super Admins get every area
 automatically.

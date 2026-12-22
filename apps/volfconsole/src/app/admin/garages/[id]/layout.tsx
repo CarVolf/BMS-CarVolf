@@ -30,6 +30,7 @@ export default async function GarageDetailLayout({ children, params }: LayoutPro
         tabs={[
           { href: base, label: "Overview" },
           { href: `${base}/subscription`, label: "Subscription" },
+          { href: `${base}/products`, label: "Product Lines" },
           { href: `${base}/usage`, label: "Usage" },
           { href: `${base}/services`, label: "Services" },
           { href: `${base}/team`, label: "Team" },

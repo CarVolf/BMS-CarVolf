@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import { PRODUCT_LINES_REMOVABLE, PRODUCTS, RELEASED_PRODUCTS } from "@bms-carvolf/config/products";
+import { newGarageLinesError, setProductLineSchema } from "@bms-carvolf/core/features/platform/products/schemas";
+
+const GARAGE = "0190a3b4-0000-7000-8000-000000000010";
+
+describe("product line rules", () => {
+  // Open it only once CarVolf-API applies product lines (docs/architecture/product-lines-plan.md, section 5).
+  it("keeps the gate closed", () => {
+    expect(PRODUCT_LINES_REMOVABLE).toBe(false);
+  });
+
+  it("switches only released lines, with a reason", () => {
+    const input = { garageId: GARAGE, productKey: "inventory", enabled: true, reason: "Owner asked for it" };
+    expect(setProductLineSchema.safeParse(input).success).toBe(true);
+    expect(setProductLineSchema.safeParse({ ...input, reason: " a " }).error?.issues[0]?.path).toEqual(["reason"]);
+    for (const p of PRODUCTS.filter((p) => !RELEASED_PRODUCTS.includes(p.key))) {
+      expect(setProductLineSchema.safeParse({ ...input, productKey: p.key }).success, p.key).toBe(false);
+    }
+  });
+
+  it("creates a business with the defaults, and nothing less while the gate is closed", () => {
+    expect(newGarageLinesError(["garage", "inventory"], false)).toBeNull();
+    expect(newGarageLinesError(["inventory"], true)).toMatch(/Garage can't be left out/);
+    expect(newGarageLinesError([], true)).toMatch(/at least one/);
+  });
+
+  it("lets only a Super Admin choose other lines once the gate is open", () => {
+    expect(newGarageLinesError(["inventory"], true, true)).toBeNull();
+    expect(newGarageLinesError(["inventory"], false, true)).toMatch(/Super Admin/);
+    expect(newGarageLinesError(["garage", "inventory", "body_shop"], false, true)).toMatch(/Super Admin/);
+    expect(newGarageLinesError(["garage", "inventory", "body_shop"], true)).toBeNull();
+  });
+});

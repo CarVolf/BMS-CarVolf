@@ -30,11 +30,11 @@ import { logPlatformActivity } from "../../server/platform-audit";
 import { copyMasterItems } from "../../server/inventory/master-import";
 import type { PlatformContext } from "../../server/auth/session";
 import { defaultGarageCode } from "../../lib/numbering";
-import { DEFAULT_PRODUCTS } from "@bms-carvolf/config/products";
 import { ROLE_TEMPLATES } from "@bms-carvolf/config/role-templates";
 import { hashInviteToken, INVITE_TTL_MS, inviteIdentifier, newInviteToken } from "../staff/invite-token";
 import { limitBreaches, periodEnd, periodPrice, trialEnd } from "../subscription/rules";
 import type { ProvisionValues } from "./garages/schemas";
+import { newGarageLinesError } from "./products/schemas";
 
 /*
  * Garage provisioning: everything a new tenant needs, created by the console in ONE transaction.
@@ -208,6 +208,9 @@ export async function provisionGarage(tx: Tx, ctx: PlatformContext, input: Provi
   if (p && limitBreaches({ branches: 1, staff: headcount, vehicles: 0, customers: 0, vehiclesThisMonth: 0, jobSheetsThisMonth: 0 }, p).length) {
     errors["team.members"] = [`${p.name} allows ${p.maxStaff} staff besides Garage Admins. Remove someone or choose a larger plan.`];
   }
+  const products = [...new Set(planStep.products)];
+  const linesError = newGarageLinesError(products, ctx.platform.role === "super_admin");
+  if (linesError) errors["plan.products"] = [linesError];
   // Every service the plan offers in the ticked categories (all of them when none are sent).
   // Unticked categories are stored so the Service Master sync (garage-sync.ts) never adds them.
   const offered = p ? await servicesForPlan(tx, p.id) : [];
@@ -244,7 +247,7 @@ export async function provisionGarage(tx: Tx, ctx: PlatformContext, input: Provi
     })
     .returning({ id: garage.id });
   const garageId = g!.id;
-  await tx.insert(garageProduct).values(DEFAULT_PRODUCTS.map((productKey) => ({ garageId, productKey, updatedBy: ctx.user.id })));
+  await tx.insert(garageProduct).values(products.map((productKey) => ({ garageId, productKey, updatedBy: ctx.user.id })));
 
   const [main] = await tx
     .insert(branch)
@@ -341,7 +344,7 @@ export async function provisionGarage(tx: Tx, ctx: PlatformContext, input: Provi
     entityType: "garage",
     entityId: garageId,
     summary: `Created ${basic.name} (${code}) on ${p!.name}, ${status === "pending" ? "waiting for approval" : status}`,
-    after: { code, status, planId: p!.id, plan: p!.name, cycle: planStep.cycle, trial, staff: headcount, services: services.length, excludedCategories, parts: starter.added.length },
+    after: { code, status, planId: p!.id, plan: p!.name, cycle: planStep.cycle, trial, staff: headcount, services: services.length, excludedCategories, products, parts: starter.added.length },
   });
 
   return { garageId, code: code!, name: basic.name, status, invites };

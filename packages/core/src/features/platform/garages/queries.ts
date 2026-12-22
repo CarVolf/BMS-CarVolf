@@ -7,6 +7,7 @@ import {
   branch,
   city,
   garage,
+  garageProduct,
   garageService,
   garageSubscription,
   plan,
@@ -23,6 +24,7 @@ import { LIVE_SUBSCRIPTION_STATUSES } from "../../subscription/rules";
 import { garageUsage, liveSubscription } from "../../subscription/usage";
 import { readBrandColor } from "../../garage-profile/brand-color-store";
 import { activeMasterServices } from "../provision";
+import { DEFAULT_PRODUCTS, productDef, productLines, RELEASED_PRODUCTS, type ProductKey } from "@bms-carvolf/config/products";
 import type { GarageFilters, GarageStatus } from "./schemas";
 
 /*
@@ -38,6 +40,13 @@ const ownerEmail = sql<string | null>`(select ${staff.email} from ${staff} inner
   where ${staff.garageId} = ${garage.id} and ${role.key} = 'garage_admin' and ${staff.deletedAt} is null order by ${staff.createdAt} limit 1)`;
 const vehicleCount = sql<number>`(select count(*) from ${vehicle} where ${vehicle.garageId} = "garage"."id" and ${vehicle.deletedAt} is null)`.mapWith(Number);
 
+const storedProducts = sql<string[]>`coalesce((select json_agg(gp.product_key) from garage_product gp where gp.garage_id = "garage"."id"), '[]'::json)`;
+/** The garage has this line: a row for it, or no rows at all and it is a default (`productLines`). */
+const hasProduct = (key: ProductKey) => {
+  const row = sql`exists (select 1 from garage_product gp where gp.garage_id = "garage"."id" and gp.product_key = ${key})`;
+  return DEFAULT_PRODUCTS.includes(key) ? sql`(${row} or not exists (select 1 from garage_product gp where gp.garage_id = "garage"."id"))` : row;
+};
+
 export type GarageRow = {
   id: string;
   name: string;
@@ -51,6 +60,8 @@ export type GarageRow = {
   planName: string | null;
   cycle: "monthly" | "yearly" | null;
   vehicles: number;
+  /** Product lines the garage has, in display order. */
+  products: ProductKey[];
   createdAt: Date;
   /** Set when the garage is archived (soft-deleted). */
   archivedAt: Date | null;
@@ -64,6 +75,7 @@ function baseQuery(filters: GarageFilters) {
     filters.status ? eq(garage.status, filters.status) : undefined,
     filters.planId ? eq(garageSubscription.planId, filters.planId) : undefined,
     filters.cityId ? eq(branch.cityId, filters.cityId) : undefined,
+    filters.product ? hasProduct(filters.product) : undefined,
   ) as SQL;
   return where;
 }
@@ -81,9 +93,12 @@ const rowSelect = {
   planName: plan.name,
   cycle: garageSubscription.cycle,
   vehicles: vehicleCount,
+  products: storedProducts,
   createdAt: garage.createdAt,
   archivedAt: garage.deletedAt,
 };
+
+const toRow = (r: { products: string[] }) => ({ ...r, products: productLines(r.products) }) as GarageRow;
 
 function listFrom() {
   return db
@@ -114,13 +129,13 @@ export async function listGarages(params: ListParams, filters: GarageFilters): P
       .leftJoin(garageSubscription, and(eq(garageSubscription.garageId, garage.id), inArray(garageSubscription.status, [...LIVE_SUBSCRIPTION_STATUSES])))
       .where(where),
   ]);
-  return { rows: rows as GarageRow[], total: totalRow!.total };
+  return { rows: rows.map(toRow), total: totalRow!.total };
 }
 
 /** Same rows as the list (all pages, capped) for CSV. Callers must have passed assertPlatform("garages"). */
 export async function garagesForExport(filters: GarageFilters): Promise<GarageRow[]> {
   const rows = await listFrom().where(baseQuery(filters)).orderBy(asc(garage.code)).limit(10_000);
-  return rows as GarageRow[];
+  return rows.map(toRow);
 }
 
 export async function garageStats() {
@@ -141,7 +156,7 @@ export async function garageStats() {
 
 export async function garageFilterOptions() {
   await requirePlatform("garages");
-  const [plans, cities] = await Promise.all([
+  const [plans, cities, stored] = await Promise.all([
     db.select({ id: plan.id, name: plan.name }).from(plan).where(isNull(plan.archivedAt)).orderBy(asc(plan.sortOrder)),
     // tenant-scope: console filter: cities of every garage's primary branch
     db
@@ -150,8 +165,19 @@ export async function garageFilterOptions() {
       .innerJoin(city, eq(branch.cityId, city.id))
       .where(and(eq(branch.isPrimary, true), isNull(branch.deletedAt)))
       .orderBy(asc(city.name)),
+    // tenant-scope: console filter: product lines of every live garage
+    db
+      .select({ id: garage.id, key: garageProduct.productKey })
+      .from(garage)
+      .leftJoin(garageProduct, eq(garageProduct.garageId, garage.id))
+      .where(isNull(garage.deletedAt)),
   ]);
-  return { plans, cities };
+  const byGarage = new Map<string, string[]>();
+  for (const r of stored) byGarage.set(r.id, [...(byGarage.get(r.id) ?? []), ...(r.key ? [r.key] : [])]);
+  const lines = [...byGarage.values()].map(productLines);
+  /** Each line with how many live garages have it. */
+  const products = RELEASED_PRODUCTS.map((key) => ({ key, label: productDef(key).label, garages: lines.filter((l) => l.includes(key)).length }));
+  return { plans, cities, products };
 }
 
 /** Plans a console user can move a garage to (any active plan, public or not). */

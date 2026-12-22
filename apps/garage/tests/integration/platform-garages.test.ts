@@ -301,6 +301,60 @@ describe.skipIf(!url)("platform garages (integration)", () => {
     if (!r2.ok) expect(r2.fieldErrors?.["team.members"]?.[0]).toMatch(/allows 3 staff/);
   });
 
+  it("switches product lines: Super Admin only, gated, logged, and never down to none", async () => {
+    const { setProductLine } = await import("@bms-carvolf/core/features/platform/products/service");
+    const { setProductLineAction } = await import("@bms-carvolf/core/features/platform/products/actions");
+    const { garageProductLines } = await import("@bms-carvolf/core/features/platform/products/queries");
+    const { garageFilterOptions, listGarages } = await import("@bms-carvolf/core/features/platform/garages/queries");
+    const r = await create(input({ owner: "lines" }));
+    if (!r.ok) throw new Error(JSON.stringify(r));
+    const { garageId, code } = r.result;
+    const stored = async () => (await db.select().from(schema.garageProduct).where(eq(schema.garageProduct.garageId, garageId))).map((l) => l.productKey).sort();
+    const change = (productKey: "garage" | "inventory", enabled: boolean, open = true) =>
+      db.transaction((tx) => setProductLine(tx, ctx, { garageId, productKey, enabled, reason: "Sells parts only" }, open));
+    const logged = async () =>
+      (await db.select().from(schema.activityLog).where(and(eq(schema.activityLog.garageId, garageId), eq(schema.activityLog.entityType, "garage_product")))).map((l) => l.summary);
+
+    // The action, as the console calls it: a Super Admin is stopped by the gate, an Admin by their role.
+    const off = { garageId, productKey: "garage", enabled: false, reason: "Sells parts only" };
+    session.user = { id: adminId, name: "CarVolf Admin", email: `${adminId}@example.test` };
+    expect(await setProductLineAction(off)).toMatchObject({ ok: false, message: expect.stringMatching(/Can't be switched off yet/) });
+    await db.update(schema.platformAdmin).set({ role: "admin", areas: ["garages", "features"] }).where(eq(schema.platformAdmin.userId, adminId));
+    expect(await setProductLineAction({ ...off, enabled: true })).toMatchObject({ ok: false, message: "Only a Super Admin can do that." });
+    await db.update(schema.platformAdmin).set({ role: "super_admin", areas: [] }).where(eq(schema.platformAdmin.userId, adminId));
+    expect(await stored()).toEqual(["garage", "inventory"]);
+    expect(await logged()).toEqual([]);
+
+    // With the gate open.
+    expect(await change("garage", false)).toMatchObject({ changed: true });
+    expect(await stored()).toEqual(["inventory"]);
+    expect(await change("garage", false)).toMatchObject({ changed: false });
+    await expect(change("inventory", false)).rejects.toThrow(/at least one product line/);
+    expect(await logged()).toEqual([expect.stringMatching(/switched Garage off for .*: Sells parts only/)]);
+    const lines = (await garageProductLines(garageId, db))!.lines;
+    expect(lines.map((l) => [l.key, l.on])).toEqual([["garage", false], ["inventory", true]]);
+    expect(lines[0]!.included).toContain("Job Cards");
+
+    // The list shows and filters by them.
+    const none = { q: code, status: undefined, archived: false, planId: undefined, cityId: undefined };
+    const list = async (product: "garage" | "inventory" | undefined) => (await listGarages({ page: 1, size: 100, sort: undefined }, { ...none, product })).rows.map((x) => x.products);
+    expect(await list(undefined)).toEqual([["inventory"]]);
+    expect(await list("inventory")).toEqual([["inventory"]]);
+    expect(await list("garage")).toEqual([]);
+
+    // Switching back on works while the gate is closed.
+    expect(await change("garage", true, false)).toMatchObject({ changed: true });
+    expect(await stored()).toEqual(["garage", "inventory"]);
+
+    // No rows is the defaults: they count in the filter, and one change keeps the rest.
+    await db.delete(schema.garageProduct).where(eq(schema.garageProduct.garageId, garageId));
+    expect(await list("garage")).toEqual([["garage", "inventory"]]);
+    expect((await garageFilterOptions()).products.every((p) => p.garages > 0)).toBe(true);
+    await change("inventory", false);
+    expect(await stored()).toEqual(["garage"]);
+    session.user = null;
+  });
+
   it("starts a garage pending when approval is required, then approves it", async () => {
     const r = await create(input({ owner: "pending", requiresApproval: true }));
     if (!r.ok) throw new Error(JSON.stringify(r));
@@ -474,8 +528,8 @@ describe.skipIf(!url)("platform garages (integration)", () => {
 
     const { listGarages } = await import("@bms-carvolf/core/features/platform/garages/queries");
     session.user = { id: adminId, name: "CarVolf Admin", email: `${adminId}@example.test` };
-    const live = await listGarages({ page: 1, size: 100, sort: undefined }, { q: code, status: undefined, archived: false, planId: undefined, cityId: undefined });
-    const archived = await listGarages({ page: 1, size: 100, sort: undefined }, { q: code, status: undefined, archived: true, planId: undefined, cityId: undefined });
+    const live = await listGarages({ page: 1, size: 100, sort: undefined }, { q: code, status: undefined, archived: false, planId: undefined, cityId: undefined, product: undefined });
+    const archived = await listGarages({ page: 1, size: 100, sort: undefined }, { q: code, status: undefined, archived: true, planId: undefined, cityId: undefined, product: undefined });
     expect(live.rows.map((x) => x.id)).not.toContain(id);
     expect(archived.rows.find((x) => x.id === id)?.archivedAt).toBeInstanceOf(Date);
     session.user = null;

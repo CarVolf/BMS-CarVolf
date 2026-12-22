@@ -5,6 +5,7 @@ import { branch, city, garage, garageModuleOverride, garageProduct, garageSubscr
 import type { DbOrTx } from "@/server/db/types";
 import { enabledModules } from "@bms-carvolf/authorization/access";
 import { ALWAYS_ON, MODULES, isModuleKey, type ModuleKey } from "@bms-carvolf/config/modules";
+import { moduleInLines, ownersOf, productDef, productLines, RELEASED_PRODUCTS } from "@bms-carvolf/config/products";
 import type { FeatureRow } from "./schemas";
 import { getInventorySettings } from "@bms-carvolf/core/features/settings/settings-store";
 
@@ -47,6 +48,10 @@ export async function garageFeatures(garageId: string, conn: DbOrTx = db): Promi
   const planSet = new Set(planKeys.map((r) => r.key));
   const enabled = enabledModules({ planModules: [...planSet], overrides, products: products.map((r) => r.key) });
   const enabledSet = new Set(enabled);
+  const lines = productLines(products.map((r) => r.key));
+  /** The released lines that would bring a module this garage's lines don't. */
+  const lineOff = (key: ModuleKey) =>
+    moduleInLines(key, lines) ? null : ownersOf(key).filter((p) => RELEASED_PRODUCTS.includes(p)).map((p) => productDef(p).label).join(" or ");
   const byKey = new Map(overrides.filter((o) => isModuleKey(o.moduleKey)).map((o) => [o.moduleKey, o]));
   const rows: FeatureRow[] = MODULES.map((m) => {
     const alwaysOn = "alwaysOn" in m && Boolean(m.alwaysOn);
@@ -59,6 +64,7 @@ export async function garageFeatures(garageId: string, conn: DbOrTx = db): Promi
       planDefault: alwaysOn || planSet.has(m.key),
       override: o && !alwaysOn ? { enabled: o.enabled, reason: o.reason, updatedBy: o.updatedBy, updatedAt: o.updatedAt } : null,
       effective: enabledSet.has(m.key),
+      lineOff: lineOff(m.key),
     };
   });
   return { garage: { id: g.id, name: g.name, code: g.code, status: g.status }, plan: g.planId ? { id: g.planId, name: g.planName! } : null, rows, enabled, trackQuantity: inventory.trackQuantity };

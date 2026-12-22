@@ -1,6 +1,6 @@
 # Product lines: project plan
 
-- **Status:** accepted, 22 Dec 2026. Stage 1 in progress: changes 1 (registry), 2 (data), 3 (access rule) and 4 (Inventory without Garage) are built.
+- **Status:** accepted, 22 Dec 2026. Stage 1 in progress: changes 1 (registry), 2 (data), 3 (access rule), 4 (Inventory without Garage) and 5 (console) are built.
 - **Source:** "Product lines plan: handoff" (18 Dec 2026), checked against `main` at `032cc8e2`.
 - **Covers:** what to build, in what order, and what must be true before each step. The handoff still describes each product line's screens and records; this plan doesn't repeat them.
 
@@ -68,7 +68,7 @@ Seven changes, in order, each its own pull request. Revert them newest first, si
 | 2 | **Data.** `garage_product`, `branch_product`, `job.product_key`; backfill; new businesses get both lines; demo data and seed | `packages/database/src/schema/{tenancy,service}.ts`, migration, `platform/provision.ts` (both copies), `server/backup/tables.ts` | Every business has two rows, a new one gets them in the same transaction, and the backup guardrail passes |
 | 3 | **Access rule.** Product lines become a required argument, so a missed caller fails typecheck | `authorization/src/access.ts`; `core/src/server/auth/session.ts` and the console copy; `notifications/{notify,rules}.ts`; `settings/settings-store.ts`; `platform/features/queries.ts` (both copies) | The before-and-after test below passes |
 | 4 | **Inventory without Garage.** Job Cards tab fix; hide job-card links, reserved quantity and "used on job cards" when `job_sheets` is off; Overview without job figures | `config/src/navigation.ts`, inventory and overview screens | An Inventory-only business has no link that ends in `/no-access` |
-| 5 | **Console.** Product Lines tab, new-business checkboxes, list column and filter, Garage Features grouped by line | `apps/garage/src/app/admin/garages/[id]/products` (new), `platform/products/*` (new), ported to `apps/volfconsole` | Only a Super Admin can switch; each switch needs a reason and writes one activity entry |
+| 5 | **Console.** Product Lines tab, new-business checkboxes, list column and filter, Garage Features locked and marked for a line that is off (it keeps the side menu's order, which staff already know) | `apps/garage/src/app/admin/garages/[id]/products` (new), `platform/products/*` (new), ported to `apps/volfconsole` | Only a Super Admin can switch; each switch needs a reason and writes one activity entry |
 | 6 | **Branch narrowing.** Lines per branch, both module sets in the session, the job branch check | `/branches/[id]`, `session.ts`, `jobs/service.ts` | Switching branch changes the sidebar; a job can't be created at a branch without its line |
 | 7 | **Jobs and Overview by line.** Set `product_key` on create, the picker and list filter, one Overview section per line | `jobs/service.ts`, `job-sheets/*`, `overview/*` | The picker and filter stay hidden while a branch has one job line; Overview looks the same for today's businesses |
 
@@ -120,7 +120,7 @@ The gate opens in two steps:
 1. **For switching off and new businesses:** the migration is live, and CarVolf-API has copied the four packages as of change 3 or later and is deployed.
 2. **For branch narrowing:** CarVolf-API has also copied change 6 and is deployed.
 
-One constant in `products.ts` per step holds the gate, so opening it is a reviewed code change.
+One constant in `products.ts` per step holds the gate, so opening it is a reviewed code change. The first is `PRODUCT_LINES_REMOVABLE`; change 6 adds the second.
 
 What this project needs from the others, each done in its own repository and session:
 
@@ -253,6 +253,9 @@ The handoff asks whether `job.product_key` should go in before the pilot. It doe
 
 ## 10. Next step
 
-Change 5: the console's Product Lines tab, with switching off refused until the gate in section 5 opens.
+Either of these, which don't depend on each other:
+
+- **Change 6 or 7** here: branch narrowing, then jobs and Overview by line.
+- **CarVolf-API**, in its own project: copy the packages, apply the rule, deploy, then set `PRODUCT_LINES_REMOVABLE` to true here.
 
 Left from change 4 on purpose: the role editor marks modules of a line that is off as "Not in Plan" (change 6 gives it the right wording), and vehicle and customer profiles keep Service History, because old visits are still the record.

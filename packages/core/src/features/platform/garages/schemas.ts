@@ -12,7 +12,9 @@ import {
   requiredText,
 } from "../../../lib/validation";
 import { GARAGE_CODE_PATTERN } from "../../../lib/numbering";
+import { DEFAULT_PRODUCTS, isProductKey, RELEASED_PRODUCTS } from "@bms-carvolf/config/products";
 import { ROLE_TEMPLATES } from "@bms-carvolf/config/role-templates";
+import { productKeySchema } from "../products/schemas";
 
 import { BILLING_CYCLES } from "../../subscription/rules";
 import { optionalWebsite } from "../../settings/settings-schemas";
@@ -90,6 +92,8 @@ export const planStepSchema = z.object({
   serviceIds: z.array(z.uuid()).max(2000).default([]),
   /** Service categories ticked in the wizard. Absent means every category the plan offers. */
   categoryIds: z.array(z.uuid()).max(500).optional(),
+  /** Product lines the garage starts with. Absent means the defaults; who may change them is checked on the server. */
+  products: z.array(productKeySchema).min(1, "Choose at least one product line.").default([...DEFAULT_PRODUCTS]),
 });
 
 export const preferencesSchema = z.object({
@@ -172,6 +176,7 @@ export const ARCHIVED_FILTER = "archived";
 export function parseGarageFilters(sp: Record<string, string | string[] | undefined> | URLSearchParams) {
   const get = (k: string) => (sp instanceof URLSearchParams ? sp.get(k) : typeof sp[k] === "string" ? (sp[k] as string) : null) ?? undefined;
   const status = get("status");
+  const line = get("line");
   const uuid = (v?: string) => (v && /^[0-9a-f-]{36}$/i.test(v) ? v : undefined);
   return {
     q: get("q")?.trim() || undefined,
@@ -180,6 +185,7 @@ export function parseGarageFilters(sp: Record<string, string | string[] | undefi
     archived: status === ARCHIVED_FILTER,
     planId: uuid(get("plan")),
     cityId: uuid(get("city")),
+    product: line && isProductKey(line) && RELEASED_PRODUCTS.includes(line) ? line : undefined,
   };
 }
 export type GarageFilters = ReturnType<typeof parseGarageFilters>;

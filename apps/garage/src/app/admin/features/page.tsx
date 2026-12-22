@@ -47,6 +47,7 @@ export default async function FeaturesPage({ searchParams }: PageProps<"/admin/f
                 on: r.effective,
                 planDefault: r.planDefault,
                 override: r.override,
+                lineOff: r.lineOff,
               }))}
             />
           ) : matrix.garages.length === 0 ? (

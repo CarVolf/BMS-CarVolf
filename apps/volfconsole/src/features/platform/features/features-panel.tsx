@@ -35,6 +35,8 @@ export type FeatureItem = {
   /** One garage: the plan's default and the override, if any. */
   planDefault?: boolean;
   override?: { enabled: boolean; reason: string | null; updatedBy: string | null; updatedAt: Date } | null;
+  /** One garage: the product line that is off and would bring this; the switch is locked while it is. */
+  lineOff?: string | null;
   /** All garages: how many have an override on it. */
   overridden?: number;
 };
@@ -75,7 +77,7 @@ export function FeaturesPanel({ scope, items, trackQuantity }: { scope: FeatureS
   const [active, setActive] = useState<string | null>(null);
   const all = scope.kind === "all";
   const n = all ? scope.garages : 1;
-  const switchable = items.filter((i) => !i.alwaysOn);
+  const switchable = items.filter((i) => !i.alwaysOn && !i.lineOff);
   const onCount = switchable.filter((i) => i.on).length;
   const overrides = all ? switchable.reduce((s, i) => s + (i.overridden ?? 0), 0) : switchable.filter((i) => i.override).length;
   const byKey = new Map(items.map((i) => [i.key, i]));
@@ -129,7 +131,7 @@ export function FeaturesPanel({ scope, items, trackQuantity }: { scope: FeatureS
 
   /** A section's pages (feature switches aside) and how many are on, for one garage or every garage. */
   function entryState(list: FeatureItem[]) {
-    const screens = list.filter((i) => !i.alwaysOn && !FEATURE_KEYS.includes(i.key));
+    const screens = list.filter((i) => !i.alwaysOn && !i.lineOff && !FEATURE_KEYS.includes(i.key));
     const onN = screens.filter((i) => (all ? (i.count ?? 0) === n && n > 0 : i.on)).length;
     return { screens, onN, someOn: screens.some((i) => (all ? (i.count ?? 0) > 0 : i.on)), allOn: screens.length > 0 && onN === screens.length };
   }
@@ -201,6 +203,7 @@ export function FeaturesPanel({ scope, items, trackQuantity }: { scope: FeatureS
             {label}
             {unbuilt(item) && <StatusBadge>Release {item.release}</StatusBadge>}
             {FEATURE_KEYS.includes(item.key) && <StatusBadge>Page Option</StatusBadge>}
+            {item.lineOff && <StatusBadge>Product Line Off</StatusBadge>}
           </p>
           <p className="text-sm text-muted-foreground">
             {MODULE_DESCRIPTIONS[item.key]}
@@ -208,6 +211,7 @@ export function FeaturesPanel({ scope, items, trackQuantity }: { scope: FeatureS
             {item.alwaysOn ? "Every garage has it" : all ? `On for ${formatNumber(item.count ?? 0)} of ${formatNumber(n)}` : sourceLine(item, scope.kind === "garage" ? scope.planName : null)}
             {note ? ` · ${note}` : ""}
           </p>
+          {item.lineOff && <p className="mt-0.5 text-xs text-muted-foreground">Comes with {item.lineOff}, which is off for this garage. A Super Admin switches it on the garage&apos;s Product Lines tab.</p>}
           {unbuilt(item) && <p className="mt-0.5 text-xs text-muted-foreground">{NOT_BUILT}</p>}
           {all && (item.overridden ?? 0) > 0 && <p className="mt-0.5 text-xs text-muted-foreground">{plural(item.overridden ?? 0, "garage")} set apart from their plan</p>}
           {!all && item.override?.reason && <p className="mt-0.5 text-xs text-muted-foreground">Reason: {item.override.reason}</p>}
@@ -225,6 +229,7 @@ export function FeaturesPanel({ scope, items, trackQuantity }: { scope: FeatureS
             {mixed && <span className="text-xs text-muted-foreground">Mixed</span>}
             <Switch
               checked={item.on}
+              disabled={Boolean(item.lineOff)}
               onCheckedChange={(v) => toggle(item, v)}
               aria-label={`${item.label}: ${all ? `on for ${item.count ?? 0} of ${n} garages` : item.on ? "on" : "off"}`}
             />
@@ -288,7 +293,7 @@ export function FeaturesPanel({ scope, items, trackQuantity }: { scope: FeatureS
                       >
                         <Icon className={cn("size-4 shrink-0", selected || st.someOn ? "text-primary" : "text-muted-foreground")} aria-hidden />
                         <span className={cn("min-w-0 flex-1 truncate text-sm", selected && "font-medium text-info-text")}>{entry.label}</span>
-                        <span className={cn("shrink-0 text-xs tabular-nums", selected ? "text-info-text" : "text-muted-foreground")}>{st.screens.length ? `${st.onN}/${st.screens.length}` : <Lock className="size-3.5" aria-label="Always on" />}</span>
+                        <span className={cn("shrink-0 text-xs tabular-nums", selected ? "text-info-text" : "text-muted-foreground")}>{st.screens.length ? `${st.onN}/${st.screens.length}` : <Lock className="size-3.5" aria-label={entry.items.some((i) => i.lineOff) ? "Product line off" : "Always on"} />}</span>
                       </button>
                     </li>
                   );
@@ -310,7 +315,7 @@ export function FeaturesPanel({ scope, items, trackQuantity }: { scope: FeatureS
                   <div className="min-w-0 flex-1">
                     <h3 className="text-base font-semibold">{current.label}</h3>
                     <p className="text-sm text-muted-foreground">
-                      {st.screens.length === 0 ? "Every garage has these pages" : `${st.onN} of ${st.screens.length} ${st.screens.length === 1 ? "page" : "pages"} on${all ? " for every garage" : ""}`}
+                      {st.screens.length === 0 ? (current.items.some((i) => i.lineOff) ? "Product line off for this garage" : "Every garage has these pages") : `${st.onN} of ${st.screens.length} ${st.screens.length === 1 ? "page" : "pages"} on${all ? " for every garage" : ""}`}
                       {also ? ` · ${also}` : ""}
                     </p>
                   </div>

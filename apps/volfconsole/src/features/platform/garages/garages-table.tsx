@@ -6,6 +6,7 @@ import { Archive, Building2 } from "lucide-react";
 import { StatusBadge } from "@/components/carvolf/status-badge";
 import { columnHelper, DataTable, type Columns } from "@/components/data-table/data-table";
 import { EmptyState } from "@/components/layout/empty-state";
+import { productDef } from "@bms-carvolf/config/products";
 import { formatDate, formatNumber } from "@bms-carvolf/utils/format";
 import { CYCLE_LABELS } from "@/features/subscription/rules";
 import { GarageActionsMenu } from "./garage-actions";
@@ -67,6 +68,10 @@ export function GaragesTable({
           ) : (
             <span className="text-muted-foreground">No live plan</span>
           ),
+      }),
+      col.accessor("products", {
+        header: "Product Lines",
+        cell: ({ row }) => row.original.products.map((k) => productDef(k).label).join(", ") || <span className="text-muted-foreground">None</span>,
       }),
       col.accessor("status", {
         header: "Status",

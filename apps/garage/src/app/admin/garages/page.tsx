@@ -26,7 +26,7 @@ export default async function GaragesPage({ searchParams }: PageProps<"/admin/ga
   const filters = parseGarageFilters(sp);
   const [{ rows, total }, stats, options, plans] = await Promise.all([listGarages(params, filters), garageStats(), garageFilterOptions(), plansForConsole()]);
   const qs = new URLSearchParams(
-    Object.entries({ q: filters.q, status: filters.archived ? ARCHIVED_FILTER : filters.status, plan: filters.planId, city: filters.cityId }).filter((e): e is [string, string] => Boolean(e[1])),
+    Object.entries({ q: filters.q, status: filters.archived ? ARCHIVED_FILTER : filters.status, plan: filters.planId, city: filters.cityId, line: filters.product }).filter((e): e is [string, string] => Boolean(e[1])),
   ).toString();
 
   return (
@@ -59,13 +59,14 @@ export default async function GaragesPage({ searchParams }: PageProps<"/admin/ga
           />
           <UrlSelectFilter param="plan" label="Plan" options={options.plans.map((p) => ({ value: p.id, label: p.name }))} />
           <UrlSelectFilter param="city" label="City" options={options.cities.map((c) => ({ value: c.id, label: c.name }))} />
+          <UrlSelectFilter param="line" label="Product Line" options={options.products.map((p) => ({ value: p.key, label: `${p.label} (${p.garages})` }))} />
         </TableToolbar>
         <GaragesTable
           rows={rows}
           plans={plans}
           superAdmin={superAdmin}
           archived={filters.archived}
-          filtered={Boolean(filters.q || filters.status || filters.planId || filters.cityId)}
+          filtered={Boolean(filters.q || filters.status || filters.planId || filters.cityId || filters.product)}
         />
         <Pagination total={total} page={params.page} size={params.size} />
       </Card>
