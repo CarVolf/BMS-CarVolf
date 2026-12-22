@@ -20,7 +20,7 @@ import { partNumberPrefix, suggestPartNumber } from "../../inventory/parts/stock
 import { fromMilli, toMilli } from "../../../lib/quantity";
 import type { Tx } from "../../../server/db/types";
 import { syncGarageCopies } from "./garage-sync";
-import { nameWithModels } from "../../../server/inventory/model-labels";
+import { nameWithModels, vehicleModelLabels } from "../../../server/inventory/model-labels";
 import { MASTER_TAGS, UUID_RE, type SaveSpec } from "./server";
 import { optionProblem, OPTION_LISTS } from "./vehicle-option-tables";
 import {
@@ -375,9 +375,15 @@ export const partBrandSpec = (id: string | null, v: Out<typeof partBrandSchema>)
 /**
  * An Inventory Master item and the models it fits. A blank part number keeps the item's own
  * number, or on a new item takes the next CV-<category prefix>-NNN (read in `tx`, so items
- * added earlier in the same import count).
+ * added earlier in the same import count). An import passes `labels`, so the models are read
+ * once and not for every row; otherwise they are read in `tx`.
  */
-export async function inventorySpec(tx: Tx, id: string | null, input: Out<typeof inventoryItemSchema>): Promise<SaveSpec & { partNumber: string; generated: boolean }> {
+export async function inventorySpec(
+  tx: Tx,
+  id: string | null,
+  input: Out<typeof inventoryItemSchema>,
+  labels?: ReadonlyMap<string, string>,
+): Promise<SaveSpec & { partNumber: string; generated: boolean }> {
   const { modelIds, ...v } = input;
   const generated = !v.partNumber;
   if (generated) {
@@ -390,7 +396,7 @@ export async function inventorySpec(tx: Tx, id: string | null, input: Out<typeof
   }
   const fits = v.isUniversal ? [] : [...new Set(modelIds)].sort();
   // "Oil Filter - (Volkswagen Polo, Volkswagen Vento)": the name carries the models it fits.
-  v.name = await nameWithModels(v.name, v.isUniversal, fits);
+  v.name = nameWithModels(v.name, v.isUniversal, fits, labels ?? (await vehicleModelLabels(tx)));
   return {
     partNumber: v.partNumber,
     generated,
