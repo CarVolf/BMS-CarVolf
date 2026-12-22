@@ -66,11 +66,22 @@ const CONSOLE: SessionPolicy = {
   mfa: "required",
 };
 
+/** The console on a developer's machine with DEV_SKIP_MFA=true: password only. */
+const CONSOLE_WITHOUT_MFA: SessionPolicy = { ...CONSOLE, mfa: "off" };
+
+/**
+ * Local testing only: DEV_SKIP_MFA=true signs in to the console without the one-time code. Works
+ * only under `next dev`; a build ignores it, and both apps' env.ts refuse it in production.
+ */
+function devSkipsMfa(): boolean {
+  return process.env.NODE_ENV === "development" && process.env.DEV_SKIP_MFA === "true";
+}
+
 const LOCAL: SessionPolicy = { ...GARAGE, app: "local", cookiePrefix: "cvbms-local" };
 
 export function sessionPolicy(surface: Surface): SessionPolicy {
   if (surface === "garage") return GARAGE;
-  if (surface === "console") return CONSOLE;
+  if (surface === "console") return devSkipsMfa() ? CONSOLE_WITHOUT_MFA : CONSOLE;
   return LOCAL;
 }
 

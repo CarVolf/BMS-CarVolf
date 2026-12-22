@@ -70,7 +70,7 @@ export function fitOf(index: Map<string, PartFit>, p: { id: string; isUniversal:
   return f ?? { modelIds: [], makeIds: [], fits: "" };
 }
 
-const NO_CAR: CarFit = { modelId: null, makeId: null };
+const UNPLACED: CarFit = { modelId: null, makeId: null };
 
 /**
  * Where each of the garage's vehicles sits in the Vehicle Master: through its variant when one was
@@ -110,13 +110,13 @@ export async function vehicleFits(garageId: string, vehicleIds: readonly string[
     }
     const makeId = makeIdOf.get(norm(c.make)) ?? null;
     const modelId = makeId ? (modelIdOf.get(`${makeId}|${norm(c.model)}`) ?? null) : null;
-    out.set(c.id, makeId ? { modelId, makeId } : NO_CAR);
+    out.set(c.id, makeId ? { modelId, makeId } : UNPLACED);
   }
   return out;
 }
 
-/** One vehicle's place in the master; unplaced (every part fits) when there is none. */
-export async function vehicleFit(garageId: string, vehicleId: string | null | undefined): Promise<CarFit> {
-  if (!vehicleId) return NO_CAR;
-  return (await vehicleFits(garageId, [vehicleId])).get(vehicleId) ?? NO_CAR;
+/** One vehicle's place in the master (unplaced when its make isn't there); null when there is no vehicle. */
+export async function vehicleFit(garageId: string, vehicleId: string | null | undefined): Promise<CarFit | null> {
+  if (!vehicleId) return null;
+  return (await vehicleFits(garageId, [vehicleId])).get(vehicleId) ?? UNPLACED;
 }

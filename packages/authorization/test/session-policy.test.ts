@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { authSecret } from "../src/auth-secret";
 import { sessionPolicy, sessionUsable } from "../src/session-policy";
 
@@ -24,6 +24,25 @@ describe("session policy per app", () => {
     expect(sessionPolicy("console").mfa).toBe("required");
     expect(sessionPolicy("garage").mfa).toBe("optional");
     expect(sessionPolicy("all").mfa).toBe("optional");
+  });
+
+  describe("DEV_SKIP_MFA", () => {
+    afterEach(() => vi.unstubAllEnvs());
+
+    it("skips the console's code under next dev, and changes nothing else", () => {
+      const normal = sessionPolicy("console");
+      vi.stubEnv("NODE_ENV", "development");
+      expect(sessionPolicy("console").mfa).toBe("required");
+      vi.stubEnv("DEV_SKIP_MFA", "true");
+      expect(sessionPolicy("console")).toEqual({ ...normal, mfa: "off" });
+      expect(sessionPolicy("garage").mfa).toBe("optional");
+    });
+
+    it.each(["production", "test"])("is ignored when NODE_ENV is %s", (nodeEnv) => {
+      vi.stubEnv("NODE_ENV", nodeEnv);
+      vi.stubEnv("DEV_SKIP_MFA", "true");
+      expect(sessionPolicy("console").mfa).toBe("required");
+    });
   });
 });
 

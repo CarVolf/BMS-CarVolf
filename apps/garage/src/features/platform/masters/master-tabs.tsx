@@ -10,7 +10,6 @@ export const MASTER_TABS: MasterTab[] = [
   { area: "vehicle_master", href: "/admin/master/vehicles", label: "Vehicle Master" },
   { area: "locations", href: "/admin/master/locations", label: "Location Master" },
   { area: "service_master", href: "/admin/master/facilities", label: "Facility Master" },
-  { area: "branding", href: "/admin/branding", label: "Platform Branding" },
 ];
 
 /**

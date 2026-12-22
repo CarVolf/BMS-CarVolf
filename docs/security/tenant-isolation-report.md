@@ -21,10 +21,10 @@ platform (CarVolf console staff). Reviewed 3 Dec 2026.
 5. **Support mode** is the bridge for working inside a garage: a Super Admin, a reason, one garage,
    60 minutes, revocable, audited (G2).
 6. **The customer directory** (since 21 Dec 2026, off unless `CONSOLE_DIRECTORY_ENABLED=true`) is the
-   one read-only view across garages: a Super Admin, a reason, 60 minutes (`directory_grant`), every
+   one read-only view across garages: Super Admins only, opened directly since 22 Dec 2026, every
    list and profile view logged, and each profile view also written to that garage's activity log.
    Its queries are cross-tenant by design (`tenant-scope-file` in
-   `packages/core/src/features/platform/directory/queries.ts`) and each one re-checks the grant.
+   `packages/core/src/features/platform/directory/queries.ts`) and each one re-checks for a Super Admin.
 
 ## Verified
 

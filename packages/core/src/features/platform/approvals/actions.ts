@@ -5,6 +5,7 @@ import { assertPlatform, ForbiddenError } from "../../../server/auth/session";
 import { fieldErrorsFrom, type ActionResult } from "../../../lib/action";
 import { approveSchema, rejectSchema, type ApproveInput, type RejectInput } from "./schemas";
 import { changePlan, SubscriptionError } from "../subscriptions";
+import { planRequestPaid } from "../payments/service";
 import { approveChangeRequest, ApprovalError, attachDecisionFile, rejectChangeRequest, type DecisionFile, type PlanChanger } from "./service";
 import { attachmentMatchesType, attachmentProblem, cleanFileName } from "../../../lib/attachments";
 import { fitImageBytes, ImageContentError, ImageTooLargeError } from "@bms-carvolf/utils/image-fit-server";
@@ -48,7 +49,9 @@ export async function approveChangeRequestAction(id: string, input: ApproveInput
   const file = await readDecisionFile(form);
   if (typeof file === "string") return { ok: false, message: file, fieldErrors: { file: [file] } };
   // Plan upgrade requests go through the Garages console's changePlan (limits, trial carry-over).
-  const planChanger: PlanChanger = (tx, _actor, garageId, planId, cycle) => changePlan(tx, { kind: "platform", ctx }, garageId, planId, cycle, { note, requestId: id });
+  // A garage that paid for exactly this plan gets its full period, even if it is still on trial.
+  const planChanger: PlanChanger = async (tx, _actor, garageId, planId, cycle) =>
+    changePlan(tx, { kind: "platform", ctx }, garageId, planId, cycle, { note, requestId: id, paid: await planRequestPaid(tx, garageId, { requestId: id, planId, cycle }) });
   try {
     await db.transaction(async (tx) => {
       await approveChangeRequest(tx, ctx, id, { note, acknowledgeStale, changePlan: planChanger });

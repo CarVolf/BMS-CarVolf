@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { fieldErrorsFrom } from "../../../lib/action";
 import type { PlatformContext } from "../../../server/auth/session";
 import type { Tx } from "../../../server/db/types";
+import { vehicleModelLabels } from "../../../server/inventory/model-labels";
 import { IMPORT_LISTS, type MasterListKind } from "./import-columns";
 import { cleanCell, gstToBp, headerKey, nonEmptyRows, rupeesCell, yesNo } from "./import-format";
 import {
@@ -17,7 +18,6 @@ import {
   serviceSpec,
   stateSpec,
   variantSpec,
-  vehicleOptionSpec,
 } from "./master-specs";
 import { saveMasterIn, type SaveSpec } from "./server";
 import {
@@ -35,7 +35,6 @@ import {
   serviceSchema,
   stateSchema,
   variantSchema,
-  vehicleOptionSchema,
   type VehicleOptionKind,
 } from "./schemas";
 import { OPTION_LISTS } from "./vehicle-option-tables";
@@ -100,6 +99,7 @@ const PREPARERS: Record<MasterListKind, (tx: Tx, ctx: PlatformContext, opts: Opt
     const cats = await nameMap(tx, sql`select lower(name) as k, id from part_category_master`);
     const brands = await nameMap(tx, sql`select lower(name) as k, id from part_brand_master`);
     const models = await nameMap(tx, sql`select lower(mk.name) || ' - ' || lower(m.name) as k, m.id from vehicle_model m join vehicle_make mk on mk.id = m.make_id`);
+    const labels = await vehicleModelLabels(tx);
     const fits = new Map<string, string[]>();
     for (const f of (await tx.execute<{ item_id: string; model_id: string }>(sql`select item_id, vehicle_model_id as model_id from inventory_master_fit`)).rows) {
       fits.set(f.item_id, [...(fits.get(f.item_id) ?? []), f.model_id]);
@@ -148,7 +148,7 @@ const PREPARERS: Record<MasterListKind, (tx: Tx, ctx: PlatformContext, opts: Opt
       });
       if (!parsed.success) return { fields: fieldErrorsFrom(parsed.error) };
       const key = parsed.data.partNumber || null;
-      const spec = await inventorySpec(tx, existing, parsed.data);
+      const spec = await inventorySpec(tx, existing, parsed.data, labels);
       if (spec.generated) notes.set("numbers", "Rows with a blank Part Number are added as new items with the next CV- number. Importing the same file again adds them again.");
       return { key, spec };
     };
@@ -230,7 +230,7 @@ const PREPARERS: Record<MasterListKind, (tx: Tx, ctx: PlatformContext, opts: Opt
     const segments = await optionCodes(tx, "segment");
     return async (cell) => {
       const segment = segments.get(lower(cell("Segment")));
-      if (cell("Segment") && !segment) return bad("Segment", `${cell("Segment")} isn't a segment in the Vehicle Master.`);
+      if (cell("Segment") && !segment) return bad("Segment", `${cell("Segment")} isn't a segment CarVolf uses.`);
       const parsed = makeSchema.safeParse({ name: cell("Name"), segment: segment ?? "", country: cell("Country"), status: statusOf(cell("Status")) });
       if (!parsed.success) return { fields: fieldErrorsFrom(parsed.error) };
       const key = lower(parsed.data.name);
@@ -266,9 +266,9 @@ const PREPARERS: Record<MasterListKind, (tx: Tx, ctx: PlatformContext, opts: Opt
       const modelId = models.get(`${lower(cell("Manufacturer"))} - ${lower(cell("Model"))}`);
       if (cell("Manufacturer") && cell("Model") && !modelId) return bad("Model", `${cell("Manufacturer")} ${cell("Model")} isn't a model in the Vehicle Master.`);
       const fuel = fuels.get(lower(cell("Fuel")));
-      if (cell("Fuel") && !fuel) return bad("Fuel", `${cell("Fuel")} isn't a fuel type in the Vehicle Master.`);
+      if (cell("Fuel") && !fuel) return bad("Fuel", `${cell("Fuel")} isn't a fuel type CarVolf uses.`);
       const transmission = transmissions.get(lower(cell("Transmission")));
-      if (cell("Transmission") && !transmission) return bad("Transmission", `${cell("Transmission")} isn't a transmission in the Vehicle Master.`);
+      if (cell("Transmission") && !transmission) return bad("Transmission", `${cell("Transmission")} isn't a transmission CarVolf uses.`);
       const parsed = variantSchema.safeParse({
         modelId: modelId ?? "",
         name: cell("Name"),
@@ -283,10 +283,6 @@ const PREPARERS: Record<MasterListKind, (tx: Tx, ctx: PlatformContext, opts: Opt
       return { key, spec: variantSpec(rows.get(key) ?? null, v) };
     };
   },
-
-  fuel: (tx) => optionPreparer(tx, "fuel"),
-  transmission: (tx) => optionPreparer(tx, "transmission"),
-  segment: (tx) => optionPreparer(tx, "segment"),
 
   states: async (tx) => {
     const rows = await nameMap(tx, sql`select code as k, id from state`);
@@ -315,21 +311,6 @@ const PREPARERS: Record<MasterListKind, (tx: Tx, ctx: PlatformContext, opts: Opt
     };
   },
 };
-
-async function optionPreparer(tx: Tx, kind: VehicleOptionKind): Promise<Preparer> {
-  const { table } = OPTION_LISTS[kind];
-  const all = await tx.select({ id: table.id, code: table.code, name: table.name }).from(table);
-  const byName = new Map(all.map((r) => [lower(r.name), r.id]));
-  const byCode = new Map(all.map((r) => [r.code, r.id]));
-  return async (cell) => {
-    const parsed = vehicleOptionSchema.safeParse({ name: cell("Name"), status: statusOf(cell("Status")) });
-    if (!parsed.success) return { fields: fieldErrorsFrom(parsed.error) };
-    const key = lower(parsed.data.name);
-    const spec = vehicleOptionSpec(kind, byName.get(key) ?? byCode.get(key.replace(/[^a-z0-9]+/g, "_")) ?? null, parsed.data);
-    if ("fieldErrors" in spec) return { fields: spec.fieldErrors };
-    return { key, spec };
-  };
-}
 
 /** Field errors → one error per column, using the list's column map. */
 function columnErrors(kind: MasterListKind, fields: Record<string, string[]>): Omit<RowError, "row">[] {

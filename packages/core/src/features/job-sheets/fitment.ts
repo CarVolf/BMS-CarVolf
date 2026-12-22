@@ -7,35 +7,42 @@
  * that fit plus universal parts; Show All Parts reaches the rest, because advisors sometimes fit a
  * part the data doesn't list yet.
  *
- * - No car (counter sale without a vehicle, or a make that isn't in the master): every part.
+ * - No car (counter sale without a vehicle): every part.
+ * - A car whose make isn't in the master: universal parts only, since nothing says another part fits.
  * - A car placed by model: parts linked to that model.
  * - A car placed by make only: parts linked to any model of that make.
  * - A part with no models recorded that isn't universal: not shown as fitting (Show All Parts).
  */
 
-/** Where a car sits in the Vehicle Master; both null when it can't be placed. */
+/** Where a car sits in the Vehicle Master; both null when it can't be placed. No car at all is null. */
 export type CarFit = { modelId: string | null; makeId: string | null };
 
 export type PartFitment = { isUniversal: boolean; modelIds: readonly string[]; makeIds: readonly string[] };
 
-/** Whether the picker can narrow parts for this car at all. */
+/** Whether there is a car to narrow the parts for. */
 export function canFilter(car: CarFit | null | undefined): car is CarFit {
+  return Boolean(car);
+}
+
+/** Whether the Vehicle Master knows the car, at least by make. */
+export function isPlaced(car: CarFit | null | undefined): car is CarFit {
   return Boolean(car && (car.modelId || car.makeId));
 }
 
-/** Whether a part fits the car. Every part fits a car the master can't place. */
+/** Whether a part fits the car. Every part fits when there is no car; only universal parts fit one the master can't place. */
 export function partFits(p: PartFitment, car: CarFit | null | undefined): boolean {
   if (!canFilter(car) || p.isUniversal) return true;
   if (car.modelId) return p.modelIds.includes(car.modelId);
-  return p.makeIds.includes(car.makeId!);
+  return car.makeId ? p.makeIds.includes(car.makeId) : false;
 }
 
 /**
  * Whether a part is recorded as fitting other cars only. Used for the parts a service brings onto a
- * job card: a part with no models recorded stays, since the garage chose it for that service.
+ * job card: a part with no models recorded stays, since the garage chose it for that service, and so
+ * does every part when the master can't place the car.
  */
 export function partMisfits(p: PartFitment, car: CarFit | null | undefined): boolean {
-  return p.modelIds.length > 0 && !partFits(p, car);
+  return isPlaced(car) && p.modelIds.length > 0 && !partFits(p, car);
 }
 
 /**

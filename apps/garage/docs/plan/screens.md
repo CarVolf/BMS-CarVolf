@@ -401,7 +401,7 @@ Feed of staff events (checked in, sent to QC, invoice raised, payment received, 
 - **Data:** `vehicle_make/model/variant`, `service_category`, `service_master`, `plan_service`, `state`, `city`, `part_category_master`, `part_brand_master`.
 
 ### 8.6 Admin Users and Branding
-*`/admin/users`, `/admin/branding`*
+*`/admin/users`, `/admin/settings/branding` (Settings → Platform Branding; `/admin/branding` redirects)*
 
 - **Admin users:** stats (Total, Super Admins, Admins, Pending Invites); table with role, areas, status, added; invite by email (no default passwords); Super Admin can't remove themself or the last Super Admin; Admins can't manage admins.
 - **Branding:** Powered-by seal upload with preview.
@@ -410,7 +410,17 @@ Feed of staff events (checked in, sent to QC, invoice raised, payment received, 
 ### 8.7 Subscription (garage side)
 *`/subscription` · owner*
 
-Current plan, usage vs limits, monthly/yearly toggle (save 17%), plan cards with features, Switch Plan (creates a request or immediate change for downgrade within limits), add-ons list. Payment gateway in R2.
+Current plan, usage vs limits, monthly/yearly toggle (save 17%), plan cards with features, Switch Plan (creates a request or immediate change for downgrade within limits), add-ons list. While an upgrade request waits, Pay Now opens the payment page for it (8.8).
+
+### 8.8 Payments to CarVolf
+*`/admin/payments`, `/admin/payments/receiving-account` · Super Admin; `/pay/[token]` · public*
+
+- **Receiving Account:** account holder name, UPI ID, bank name, account number, IFSC. UPI, bank or both; clearing every field stops payments everywhere.
+- **Who pays:** a garage for its plan request (Plan Details → Pay Now), a car owner for the full service history (sticker page → Buy Full History), anyone through a link (Payments → Request Payment).
+- **Payment page:** amount, UPI QR with the amount and payment code filled in, bank details, and a form for the reference number (UTR). Shows the result when opened again; nothing is sent to the payer.
+- **Payments:** To Confirm, Not Paid Yet, Confirmed, Rejected, Cancelled. A Super Admin checks the reference in the bank statement, then confirms or rejects with a reason. A reference confirms one payment only.
+- **Rules:** plan prices include GST, so a garage pays the listed price; no GST invoice is made. Money goes straight to the account; no payment provider is connected, so nothing is confirmed automatically. Confirming a plan payment doesn't change the plan: Pending Approvals shows the payment and stays the place that approves it.
+- **Data:** `platform_payment`, `platform_setting` (`receiving_account`).
 
 ---
 

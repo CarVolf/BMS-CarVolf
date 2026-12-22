@@ -574,6 +574,7 @@ function ItemRow({
             value={row.partId ?? ""}
             onChange={(v) => onPatch({ partId: v || null })}
             options={partOptions}
+            searchFirst
             footer={fit.footer}
             placeholder="Search part no., name or car"
             emptyText="No part matches. Add it in Inventory first."

@@ -27,7 +27,7 @@ export async function switchPlan(input: SwitchPlanInput): Promise<ActionResult<{
       message:
         r.kind === "changed"
           ? `You're now on ${r.planName} (${CYCLE_LABELS[cycle].toLowerCase()}).`
-          : `Request sent for ${r.planName} (${CYCLE_LABELS[cycle].toLowerCase()}). CarVolf will contact you to arrange payment.`,
+          : `Request sent for ${r.planName} (${CYCLE_LABELS[cycle].toLowerCase()}). Plan Details shows what happens next.`,
     };
   } catch (err) {
     if (err instanceof SubscriptionError) return { ok: false, message: err.message };

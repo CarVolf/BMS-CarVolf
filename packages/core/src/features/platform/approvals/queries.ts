@@ -6,6 +6,8 @@ import { branch, changeRequestFile, city, garage, garageChangeRequest, plan, sta
 import { gstinChecksumValid } from "../../../lib/validation";
 import { CHANGE_STATUSES, fieldDef, validateRequestedValue, type ChangeStatus, type ValueKind } from "./schemas";
 import { currentMatchesFiled, readCurrentValue } from "./service";
+import { paymentsForPlanRequests } from "../payments/queries";
+import { formatINR } from "@bms-carvolf/utils/format";
 
 export type DisplayValue = { text: string; mono?: boolean; empty?: boolean };
 
@@ -31,6 +33,8 @@ export type ApprovalCard = {
   targetMissing: boolean;
   invalid: string | null;
   warnings: string[];
+  /** Plan requests: whether the garage has paid CarVolf for it. */
+  payment: string | null;
 };
 
 const reviewer = alias(user, "reviewer");
@@ -134,6 +138,9 @@ export async function listApprovals(status: ChangeStatus, page: number, size: nu
     ...live.map((l) => l.value),
   ]);
 
+  const planRows = rows.filter((r) => r.req.entityType === "subscription");
+  const payments = await paymentsForPlanRequests([...new Set(planRows.map((r) => r.req.garageId))], planRows.map((r) => r.req.id));
+
   const cards = rows.map((r, i): ApprovalCard => {
     const req = r.req;
     const def = fieldDef(req.entityType, req.field);
@@ -145,6 +152,16 @@ export async function listApprovals(status: ChangeStatus, page: number, size: nu
     if (kind === "gstin" && req.entityType === "branch" && typeof req.requestedValue === "string" && r.branchStateId) {
       const st = lookups.states.get(r.branchStateId);
       if (st && req.requestedValue.slice(0, 2) !== st.gstCode) warnings.push(`GSTIN state code ${req.requestedValue.slice(0, 2)} doesn't match the branch's state (${st.name}, ${st.gstCode}).`);
+    }
+    let payment: string | null = null;
+    if (kind === "plan") {
+      const paid = payments.filter((p) => p.requestId === req.id && (p.status === "confirmed" || p.status === "submitted"));
+      const wanted = req.requestedValue as { planId?: string; cycle?: string } | null;
+      payment = paid.length
+        ? paid.map((p) => `${formatINR(p.amount / 100)} for ${p.planName} (${(CYCLE_LABELS[p.cycle] ?? p.cycle).toLowerCase()}) ${p.status === "confirmed" ? "confirmed" : "sent, not confirmed yet"}. Reference ${p.reference}.`).join(" ")
+        : "No payment received for this request.";
+      if (status === "pending" && paid.some((p) => p.planId !== wanted?.planId || p.cycle !== wanted?.cycle)) warnings.push("The garage paid for a different plan or billing cycle than it is asking for now. Settle the difference before approving.");
+      if (status === "pending" && paid.some((p) => p.status === "submitted")) warnings.push("The payment isn't confirmed yet. Confirm it in Payments first: approving now treats the plan as unpaid, so a garage on trial keeps only its trial days.");
     }
     return {
       id: req.id,
@@ -166,6 +183,7 @@ export async function listApprovals(status: ChangeStatus, page: number, size: nu
       targetMissing: status === "pending" && !now.exists,
       invalid: check && !check.ok ? check.message : null,
       warnings,
+      payment,
     };
   });
   return { rows: cards, total: totalRow?.n ?? 0 };

@@ -3,7 +3,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Button } from "@bms-carvolf/ui/button";
 import { formatPricePaise } from "@bms-carvolf/utils/format";
-import { canFilter, hiddenMatches, pickerParts, type CarFit, type PartFitment } from "@bms-carvolf/core/features/job-sheets/fitment";
+import { canFilter, hiddenMatches, isPlaced, pickerParts, type CarFit, type PartFitment } from "@bms-carvolf/core/features/job-sheets/fitment";
 import { stockLabel, type StockOption } from "@bms-carvolf/core/features/inventory/parts/stock-helpers";
 import { formatQty } from "@bms-carvolf/core/lib/quantity";
 
@@ -34,6 +34,7 @@ export function usePartFit<P extends PickerPart>(
   const hidden = useMemo(() => parts.length - pickerParts(parts, car, { keep: keepSet }).length, [parts, car, keepSet]);
   if (!canFilter(car)) return { shown, footer: undefined };
 
+  const listed = isPlaced(car) ? "Parts for this car and universal parts." : "This car's make isn't in the Vehicle Master, so only universal parts are listed.";
   const footer = (query: string) => {
     const matching = showAll ? 0 : hiddenMatches(parts, car, query, keepSet);
     const note = showAll
@@ -41,8 +42,8 @@ export function usePartFit<P extends PickerPart>(
       : matching > 0
         ? `${matching} more ${matching === 1 ? "part matches" : "parts match"} but ${matching === 1 ? "isn't" : "aren't"} listed for this car.`
         : hidden > 0
-          ? `Parts for this car and universal parts. ${hidden} more in inventory.`
-          : "Parts for this car and universal parts.";
+          ? `${listed} ${hidden} more in inventory.`
+          : listed;
     return (
       <div className="flex items-center justify-between gap-3 px-3 py-2">
         <span className={matching > 0 ? "text-xs text-foreground" : "text-xs text-muted-foreground"}>{note}</span>

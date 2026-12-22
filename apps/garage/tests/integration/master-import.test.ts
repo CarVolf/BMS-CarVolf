@@ -28,7 +28,7 @@ async function fixtures(tx: Tx) {
   const [brand] = await tx.insert(schema.partBrandMaster).values({ name: "ZZ Bosch", isOem: true } as never).returning({ id: schema.partBrandMaster.id });
   const [item] = await tx
     .insert(schema.inventoryMaster)
-    .values({ partNumber: "ZZ-FIL-001", name: "ZZ Oil Filter", type: "part", categoryId: cat!.id, brandId: brand!.id, unit: "nos", hsnCode: "8421", taxRate: 1800, mrp: 45000, sellingPrice: 40000, description: "Spin-on, 3/4-16" } as never)
+    .values({ partNumber: "ZZ-FIL-001", name: "ZZ Oil Filter - (ZZ Motors ZZ Swift)", type: "part", categoryId: cat!.id, brandId: brand!.id, unit: "nos", hsnCode: "8421", taxRate: 1800, mrp: 45000, sellingPrice: 40000, description: "Spin-on, 3/4-16" } as never)
     .returning({ id: schema.inventoryMaster.id });
   await tx.insert(schema.inventoryMasterFit).values({ itemId: item!.id, vehicleModelId: model!.id });
   await tx.insert(schema.inventoryMaster).values({ partNumber: "ZZ-UNI-001", name: "ZZ Coolant", type: "consumable", unit: "litre", taxRate: 1800, isUniversal: true } as never);
@@ -41,7 +41,8 @@ async function fixtures(tx: Tx) {
 
 describe.skipIf(!url)("master import (integration, rolled back)", () => {
   const pool = new Pool({ connectionString: url, max: 2 });
-  const db = drizzle(pool, { schema, casing: "snake_case" });
+  const queries: string[] = [];
+  const db = drizzle(pool, { schema, casing: "snake_case", logger: { logQuery: (q) => void queries.push(q) } });
   const userId = `mi-test-${Date.now().toString(36)}`;
   const ctx = { user: { id: userId, name: "Import Test", email: `${userId}@example.test` }, platform: { role: "super_admin", areas: [] } } as unknown as PlatformContext;
 
@@ -124,6 +125,22 @@ describe.skipIf(!url)("master import (integration, rolled back)", () => {
     });
   });
 
+  it("inventory: names items from models added in the same transaction, reading the models once per import", async () => {
+    await inRollback(async (tx) => {
+      const head = header("inventory");
+      const row = (name: string) => {
+        const values: Record<string, string> = { Name: name, Type: "Part", Unit: "nos", "GST %": "18", "Selling Price": "100", "Fits Models": "ZZ Motors - ZZ Swift" };
+        return head.map((h) => values[h] ?? "");
+      };
+      queries.length = 0;
+      const r = await engine.runImportIn(tx, ctx, "inventory", [head, row("ZZ Fit A"), row("ZZ Fit B"), row("ZZ Fit C")], { sync: false });
+      expect(r).toMatchObject({ added: 3, errors: [] });
+      expect(queries.filter((q) => /from "vehicle_model" left join "vehicle_make"/.test(q))).toHaveLength(1);
+      const names = (await tx.execute<{ name: string }>(sql`select name from inventory_master where name like 'ZZ Fit %' order by name`)).rows.map((x) => x.name);
+      expect(names).toEqual(["A", "B", "C"].map((x) => `ZZ Fit ${x} - (ZZ Motors ZZ Swift)`));
+    });
+  });
+
   it("inventory: imports the Super Admin template filled from its dropdowns, and checks brand and category against the database", async () => {
     const tpl = await import("@bms-carvolf/core/features/platform/masters/inventory-template");
     const { buildXlsx } = await import("@bms-carvolf/core/lib/xlsx");
@@ -145,7 +162,7 @@ describe.skipIf(!url)("master import (integration, rolled back)", () => {
       expect({ fileError: ok.fileError, errors: ok.errors }).toEqual({ fileError: undefined, errors: [] });
       expect({ added: ok.added, updated: ok.updated }).toEqual({ added: 1, updated: 1 });
       const [saved] = (await tx.execute<{ c: string; b: string }>(sql`
-        select c.name as c, b.name as b from inventory_master i join part_category_master c on c.id = i.category_id join part_brand_master b on b.id = i.brand_id where i.name = 'ZZ Brake Pads'`)).rows;
+        select c.name as c, b.name as b from inventory_master i join part_category_master c on c.id = i.category_id join part_brand_master b on b.id = i.brand_id where i.name = 'ZZ Brake Pads - (ZZ Motors ZZ Swift)'`)).rows;
       expect(saved).toEqual({ c: "ZZ Filters", b: "ZZ Bosch" });
 
       // The downloaded template carries every current item: imported back as it is, nothing changes;

@@ -1,24 +1,14 @@
-import { z } from "zod";
-
 /**
  * The console's customer directory: the vehicles and customers every garage added, for CarVolf
  * Super Admins (docs/security/rbac-permission-matrix.md → Directory). Pure: shared by the server
- * and the forms.
+ * and the pages.
  */
-
-/** How long one directory grant lasts once a Super Admin gives a reason. */
-export const DIRECTORY_GRANT_MINUTES = 60;
 
 /** The directory lists never show more than this many rows a page (no bulk copying). */
 export const DIRECTORY_MAX_PAGE_SIZE = 50;
 
-export const DIRECTORY_TABS = ["customers", "vehicles"] as const;
+export const DIRECTORY_TABS = ["vehicles", "customers"] as const;
 export type DirectoryTab = (typeof DIRECTORY_TABS)[number];
-
-export const openDirectorySchema = z.object({
-  reason: z.string().trim().min(5, "Say why you need the directory, e.g. the support ticket.").max(500, "Keep it under 500 characters."),
-});
-export type OpenDirectoryInput = z.input<typeof openDirectorySchema>;
 
 /** Filters on both lists: a garage, and the search box. */
 export type DirectoryFilters = { garageId?: string };
@@ -32,7 +22,7 @@ export function parseDirectoryFilters(sp: Record<string, string | string[] | und
 
 export function parseDirectoryTab(sp: Record<string, string | string[] | undefined>): DirectoryTab {
   const tab = Array.isArray(sp.tab) ? sp.tab[0] : sp.tab;
-  return tab === "vehicles" ? "vehicles" : "customers";
+  return tab === "customers" ? "customers" : "vehicles";
 }
 
 /**

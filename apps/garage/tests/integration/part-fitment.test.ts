@@ -165,10 +165,11 @@ describe.skipIf(!url)("part fitment for the part pickers (integration)", () => {
     expect(pickerParts(parts, car).map((p) => p.partNumber).sort()).toEqual(["BP-SW-1", "CF-1", "EO-5W30", "FM-DZ-1", "WB-1"]);
   });
 
-  it("offers every part for a car the master can't place, and labels what each part fits", async () => {
+  it("offers only universal parts for a car the master can't place, every part with no vehicle, and labels what each part fits", async () => {
     const car = await vehicleFit(ids.g1!, ids.unknown);
     const { parts } = await lineCatalogue(ids.g1!, ids.branch!);
-    expect(pickerParts(parts, car)).toHaveLength(7);
+    expect(pickerParts(parts, car).map((p) => p.partNumber)).toEqual(["EO-5W30"]);
+    expect(pickerParts(parts, await vehicleFit(ids.g1!, null))).toHaveLength(7);
     const byNumber = new Map(parts.map((p) => [p.partNumber, p]));
     expect(byNumber.get("BP-SW-1")?.fits).toBe(`${makeName} Swift`);
     expect(byNumber.get("CF-1")?.fits).toBe(`${makeName} Dzire`);
