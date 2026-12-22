@@ -15,6 +15,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent } from "@bms-carvolf/ui/tabs";
 import { getVehicleMaster } from "@bms-carvolf/core/features/master/vehicle-master";
 import { getVehicle } from "@bms-carvolf/core/features/vehicles/queries";
+import { getVehicleServiceHistory } from "@bms-carvolf/core/features/vehicles/history";
+import { formatQty } from "@bms-carvolf/core/lib/quantity";
 import { reminderTag, todayInIndia } from "@bms-carvolf/core/features/vehicles/reminders";
 import { vehicleTitle } from "@bms-carvolf/core/features/vehicles/schemas";
 import { optionLabel } from "@bms-carvolf/core/features/vehicles/options";
@@ -37,7 +39,8 @@ export default async function VehicleProfilePage({ params, searchParams }: PageP
   const TAB_VALUES = ["overview", "history", "reminders", "documents", "notes"] as const;
   // Tabs are URL views (?tab=), so PageTabs can link them; the first is the default.
   const tab = TAB_VALUES.find((t) => t === sp.tab) ?? TAB_VALUES[0];
-  const [data, master] = await Promise.all([getVehicle(id), getVehicleMaster()]);
+  // Service History reads every garage's visits on this registration; only that tab needs it.
+  const [data, master, history] = await Promise.all([getVehicle(id), getVehicleMaster(), tab === "history" ? getVehicleServiceHistory(id) : null]);
   if (!data) notFound();
   const v = data.vehicle;
   const tag = vehicleStatus[data.status];
@@ -227,26 +230,42 @@ export default async function VehicleProfilePage({ params, searchParams }: PageP
 
         <TabsContent value="history" className="mt-4">
           <Card className="gap-0 py-0">
-            {data.jobs.length === 0 ? (
-              <EmptyState icon={History} title="No visits yet" description="Jobs appear here from the first check-in." />
+            {!history || history.length === 0 ? (
+              <EmptyState icon={History} title="No visits yet" description="Visits to any garage on CarVolf appear here from the first check-in." />
             ) : (
-              <Table label="Service history">
+              <Table label="Service history at every garage">
                 <TableHeader>
                   <TableRow>
                     <TableHead>Job ID</TableHead>
                     <TableHead>Checked In</TableHead>
+                    <TableHead>Garage</TableHead>
                     <TableHead className="text-right">Odometer</TableHead>
                     <TableHead>Complaint</TableHead>
+                    <TableHead>Parts Used</TableHead>
                     <TableHead>Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {data.jobs.map((j) => (
+                  {history.map((j) => (
                     <TableRow key={j.id}>
                       <TableCell className="font-mono whitespace-nowrap">{j.jobNumber}</TableCell>
                       <TableCell className="whitespace-nowrap">{formatDate(j.checkedInAt)}</TableCell>
+                      <TableCell className={j.isOwnGarage ? "text-foreground" : "text-muted-foreground"}>{j.isOwnGarage ? "This garage" : j.garageName}</TableCell>
                       <TableCell className="text-right tabular-nums whitespace-nowrap">{j.odometerIn != null ? formatKm(j.odometerIn) : "—"}</TableCell>
                       <TableCell className="text-muted-foreground">{j.complaint ?? "—"}</TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {j.parts.length === 0 ? (
+                          "—"
+                        ) : (
+                          <ul>
+                            {j.parts.map((p, i) => (
+                              <li key={i}>
+                                {p.description} <span className="tabular-nums">× {formatQty(p.quantity, p.unit)}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </TableCell>
                       <TableCell>
                         <StatusBadge tone={STAGE_TAG[j.stage]!.color}>{STAGE_TAG[j.stage]!.label}</StatusBadge>
                       </TableCell>

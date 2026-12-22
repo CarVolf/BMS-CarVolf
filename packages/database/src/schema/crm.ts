@@ -97,6 +97,8 @@ export const vehicle = pgTable(
   (t) => [
     uniqueIndex("vehicle_garage_reg_uq").on(t.garageId, t.registrationKey).where(sql`${t.deletedAt} is null`),
     uniqueIndex("vehicle_qr_token_uq").on(t.qrToken),
+    // Service history across garages: every garage's row for one registration.
+    index("vehicle_registration_key_idx").on(t.registrationKey).where(sql`${t.deletedAt} is null`),
     index("vehicle_garage_customer_idx").on(t.garageId, t.customerId),
     // Reminder sweeps: insurance / PUC due soon.
     index("vehicle_garage_insurance_idx").on(t.garageId, t.insuranceExpiry),

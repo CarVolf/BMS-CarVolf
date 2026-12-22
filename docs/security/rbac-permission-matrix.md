@@ -366,6 +366,21 @@ dropping the grant-owner condition makes it fail), `tests/unit/console-directory
 reason, every query checks the grant and logs), `e2e/flows/console-directory.spec.ts` (the screens
 end to end; an Admin gets no menu entry and is sent back).
 
+### Cross-garage service history (21 Dec 2026, not released)
+
+A vehicle row belongs to one garage, so a car serviced at two garages is two rows with one
+registration key. Service history joins them by that key and shows every garage's visits. It
+reads across garages without the other garage's consent or support code; the owner's privacy
+notice should say so before release (the same DPDP question as the Customer directory above).
+
+| | Rule | Where |
+|---|---|---|
+| Garage | Vehicle page → Service History, with **Vehicles V** on a live vehicle of the person's own garage (no new right). Shows every garage's visits on that registration: garage name, job ID, date, odometer, complaint, stage and parts used with quantities. Never another garage's owner, phone, billed customer or amounts. At most 50 visits | `features/vehicles/history.ts → getVehicleServiceHistory`, `app/(garage)/vehicles/[id]/page.tsx` |
+| Public (QR) | `/v/[token]`, no sign-in, same per-IP limit as before. Free: the vehicle, next service and the last visit at any garage (date, garage, job ID, odometer, complaint, services). The earlier visits and parts are counted, not shown; they are the paid full history (₹149 including GST), whose payment isn't built yet | `features/vehicles/history.ts → getPublicVehicle`, `app/v/[token]/page.tsx` |
+| Left out | Cancelled visits, deleted vehicles, archived garages | `history.ts → onRegistration` |
+
+Lookup by registration across garages uses `vehicle_registration_key_idx` (migration 0053).
+
 ### G8: review of the public server actions (done, 2026-12-02)
 
 The three server actions anyone can call without signing in, reviewed for token strength, expiry,
