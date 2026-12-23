@@ -1,4 +1,5 @@
 import "server-only";
+import { STOCK_COST_ENABLED } from "@bms-carvolf/config/inventory";
 import { and, count, desc, eq, gt, inArray, isNotNull, isNull, lt, sql, type SQLWrapper } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { branch, customer, invoice, invoiceLine, job, part, payment, state, stockLevel, vehicle } from "@bms-carvolf/database/schema";
@@ -217,9 +218,9 @@ export type StockRow = {
   unit: string;
   /** Numeric string, summed over the branches covered. */
   onHand: string;
-  /** Purchase price per unit in paise; null when the part has none. */
+  /** Purchase price per unit in paise, or the average cost once stock carries one; null when the part has none. */
   unitCost: number | null;
-  /** On hand × purchase price, rounded to the paisa; null without a purchase price. */
+  /** On hand × that, rounded to the paisa; null without one. */
   value: number | null;
 };
 export type StockReport = {
@@ -235,10 +236,15 @@ export type StockReport = {
   belowZero: { partId: string; partNumber: string; name: string; unit: string; onHand: string }[];
 };
 
-/** Parts on hand today at the covered branches, valued at each part's purchase price. */
+/**
+ * Parts on hand today at the covered branches, valued at what they cost on average, or at each part's
+ * purchase price while STOCK_COST_ENABLED is off or a part hasn't moved since it was turned on.
+ */
 export async function stockReport(s: Scope, limit: number, q: DbOrTx = db): Promise<StockReport> {
   const onHand = sql<string>`sum(${stockLevel.onHand})`;
-  const value = sql<string | null>`round(sum(${stockLevel.onHand}) * ${part.purchasePrice})::bigint`;
+  const atPrice = sql`${stockLevel.onHand} * ${part.purchasePrice}`;
+  const value = STOCK_COST_ENABLED ? sql<string | null>`round(sum(coalesce(${stockLevel.value}, ${atPrice})))::bigint` : sql<string | null>`round(sum(${atPrice}))::bigint`;
+  const unitCost = STOCK_COST_ENABLED ? sql<string | null>`round(${value} / sum(${stockLevel.onHand}))::bigint` : sql<string | null>`${part.purchasePrice}`;
   const category = sql<string>`coalesce(nullif(trim(${part.category}), ''), 'Uncategorised')`;
   const where = and(eq(stockLevel.garageId, s.garageId), inArray(stockLevel.branchId, s.branchIds), eq(part.garageId, s.garageId), isNull(part.deletedAt), gt(stockLevel.onHand, "0"));
   const perPart = q
@@ -260,7 +266,7 @@ export async function stockReport(s: Scope, limit: number, q: DbOrTx = db): Prom
       .groupBy(perPart.category)
       .orderBy(desc(sql`coalesce(sum(${perPart.value}), 0)`), perPart.category),
     q
-      .select({ partId: part.id, partNumber: part.partNumber, name: part.name, category, unit: part.unit, onHand, unitCost: part.purchasePrice, value })
+      .select({ partId: part.id, partNumber: part.partNumber, name: part.name, category, unit: part.unit, onHand, unitCost, value })
       .from(stockLevel)
       .innerJoin(part, eq(part.id, stockLevel.partId))
       .where(where)
@@ -281,7 +287,7 @@ export async function stockReport(s: Scope, limit: number, q: DbOrTx = db): Prom
   return {
     totals,
     byCategory,
-    rows: rows.map((x) => ({ ...x, unitCost: x.unitCost ?? null, value: x.value === null ? null : n(x.value) })),
+    rows: rows.map((x) => ({ ...x, unitCost: x.unitCost === null ? null : n(x.unitCost), value: x.value === null ? null : n(x.value) })),
     more: Math.max(0, totals.parts - rows.length),
     belowZero,
   };

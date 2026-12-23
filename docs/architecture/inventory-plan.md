@@ -1,6 +1,6 @@
 # Stage 2: Inventory Management plan
 
-- **Status:** approved, 22 Dec 2026. Step 2.1 is built (branch `Sufiyan/stock-counts`): counts, screens and the opening count. Step 2.2 is built: the reorder list and supplier returns. Step 2.3 is next, after an accountant confirms average cost.
+- **Status:** approved, 22 Dec 2026. Step 2.1 is built (branch `Sufiyan/stock-counts`): counts, screens and the opening count. Step 2.2 is built: the reorder list and supplier returns. Step 2.3: stock cost is built and locked (`STOCK_COST_ENABLED`) until CarVolf-API moves stock with the same rules; the slow-moving parts report is next. The owner chose average cost on 23 Dec 2026; an accountant hasn't confirmed it, or that GST stays out, yet.
 - **Part of:** [product-lines-plan.md](product-lines-plan.md), section 7. Checked against `Sufiyan/product-lines` at `5cb14ab`.
 - **Covers:** the "Inventory Management plan" in the product lines handoff: stock counts, reorder list, supplier returns, branch transfers, stock value, batches and expiry, supplier bills.
 
@@ -103,6 +103,7 @@ stock_count_line  id, garage_id, count_id, part_id, counted, on_hand_when_counte
 stock_level.value          paise, total cost of what is on hand
 stock_level.unit_cost      paise, last average, kept when stock reaches zero
 stock_movement.unit_cost   exists; now filled on movements out as well
+stock_movement.value       paise, what the movement added (negative going out)
 ```
 
 - Storing the **total value**, not only an average, keeps rounding from drifting. A movement out takes its share; the last unit takes the remainder.
@@ -111,7 +112,15 @@ stock_movement.unit_cost   exists; now filled on movements out as well
 - **Returns to stock** come back at the cost they left at.
 - Stock Valuation, Overview and the reorder list read the new value. A slow-moving parts report (no movement out in 90 days, by value) comes with it.
 
-**Going live:** the columns ship locked and unused. When the API is deployed, opening `STOCK_COST_ENABLED` runs one job that sets every level's value to stock on hand × purchase price, the figure the report shows today, and costs are kept from then on. No past profit is claimed.
+**Going live:** the columns ship locked and empty. A level with no value is worth stock on hand × purchase price, the figure the report shows today, and takes that as its cost when it next moves. So opening `STOCK_COST_ENABLED` needs no conversion job, and stock an older API moved before then can't leave a wrong value. No past profit is claimed. While the lock is closed, any cost a level holds is ignored, and cleared when it moves.
+
+**Built:** `lib/stock-cost.ts` (the maths), `moveStock` in `stock.ts` (the one place stock on hand changes). To port to CarVolf-API: those two files, `packages/config/src/inventory.ts` and the schema.
+
+**Settled while building:**
+
+- Stock with no known price stays uncosted, and takes the first price known for all of it, instead of averaging it with zero.
+- An opening count starts cost afresh from the purchase price.
+- A customer return entered by hand has no document to follow, so it comes in at the average.
 
 **Done when:** for any sequence of moves, value is zero when stock is zero, and never differs from the sum of its movements by more than rounding. Tested with random sequences, not only examples.
 
@@ -194,7 +203,7 @@ Counting on a phone is where this is most useful. The web screens will work at p
 | 2.1 | Who approves a count? | Garage Admin, through the Inventory settings right. A business can give it to a manager, but that right also shows supplier bank details |
 | 2.1 | Should a business turn on Track Inventory itself? | No, keep it with CarVolf for now. With an opening count ready, it takes one step |
 | 2.2 | Suggest up to max level? | Yes, and up to twice the reorder level where no max is set (changed while building; see section 6) |
-| 2.3 | Average cost or first-in-first-out? | Average. **Confirm with an accountant**, with GST left out for businesses that claim it |
+| 2.3 | Average cost or first-in-first-out? | Average (chosen 23 Dec 2026). **Still to confirm with an accountant**, with GST left out for businesses that claim it |
 | 2.4 | Must the receiving branch confirm? | Yes |
 | 2.4 | Transfers between branches with different GSTINs | Refuse until an accountant confirms the documents |
 | 2.5 | Which parts track batches by default? | None. Suggest it for paint, coatings and chemicals |

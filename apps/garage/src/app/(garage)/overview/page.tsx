@@ -1,3 +1,4 @@
+import { STOCK_BASIS } from "@bms-carvolf/core/features/reports/stock-basis";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -337,7 +338,7 @@ async function InventoryRow({ scope }: { scope: Scope }) {
   return (
     <div className={cn("mb-4 grid grid-cols-2 gap-4", f.value !== null && "lg:grid-cols-3")}>
       <StatCard label={LOW_LABEL(f.tracked)} value={f.low} hint={f.tracked ? "At or below their reorder level" : "Marked by your store"} />
-      {f.value !== null && <StatCard label="Stock Value" value={formatINR(f.value / 100)} hint="At purchase price" />}
+      {f.value !== null && <StatCard label="Stock Value" value={formatINR(f.value / 100)} hint={STOCK_BASIS.hint} />}
       <StatCard label="Awaiting Delivery" value={f.orders} hint={f.orders === 1 ? "Purchase order not fully received" : "Purchase orders not fully received"} />
     </div>
   );

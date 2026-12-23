@@ -1,3 +1,4 @@
+import { STOCK_BASIS } from "@bms-carvolf/core/features/reports/stock-basis";
 import Link from "next/link";
 import { Boxes, Clock, Download, IndianRupee, ReceiptText, TriangleAlert, type LucideIcon } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@bms-carvolf/ui/alert";
@@ -178,10 +179,10 @@ export function ReportView({ report, links, downloads = null }: { report: Loaded
       return (
         <>
           <Stats>
-            <StatCard label="Stock Value" value={inr(t.value)} hint="At purchase price" />
+            <StatCard label="Stock Value" value={inr(t.value)} hint={STOCK_BASIS.hint} />
             <StatCard label="Parts in Stock" value={formatNumber(t.parts)} />
             <StatCard label="Categories" value={formatNumber(byCategory.length)} />
-            <StatCard label="Without Purchase Price" value={formatNumber(t.uncosted)} hint={t.uncosted ? "Not in the stock value" : "Every part is costed"} />
+            <StatCard label={STOCK_BASIS.without} value={formatNumber(t.uncosted)} hint={t.uncosted ? "Not in the stock value" : "Every part is costed"} />
           </Stats>
           {t.parts === 0 ? (
             <div className="flex flex-col gap-4">
@@ -201,7 +202,7 @@ export function ReportView({ report, links, downloads = null }: { report: Loaded
               <ReportTable
                 title="Parts by Value"
                 label="Parts in stock by value"
-                columns={[{ label: "Part Number", mono: true }, { label: "Part" }, { label: "Category" }, { label: "On Hand", numeric: true }, { label: "Purchase Price", numeric: true }, { label: "Value", numeric: true }]}
+                columns={[{ label: "Part Number", mono: true }, { label: "Part" }, { label: "Category" }, { label: "On Hand", numeric: true }, { label: STOCK_BASIS.column, numeric: true }, { label: "Value", numeric: true }]}
                 rows={rows.map((p) => [
                   links.parts ? (
                     <Link key="pn" href={`/inventory/parts/${p.partId}`} {...NEW_TAB} className="text-primary hover:underline">
@@ -216,7 +217,7 @@ export function ReportView({ report, links, downloads = null }: { report: Loaded
                   p.unitCost === null ? <span className="text-muted-foreground">Not set</span> : inr(p.unitCost),
                   p.value === null ? <span className="text-muted-foreground">—</span> : inr(p.value),
                 ])}
-                note={`On hand today × the part's purchase price.${more ? ` Showing the ${formatNumber(rows.length)} most valuable parts; Export CSV lists all ${formatNumber(t.parts)}.` : ""}`}
+                note={`${STOCK_BASIS.note}${more ? ` Showing the ${formatNumber(rows.length)} most valuable parts; Export CSV lists all ${formatNumber(t.parts)}.` : ""}`}
               />
             </div>
           )}

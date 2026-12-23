@@ -2,7 +2,9 @@ import "server-only";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { stockCountLine, stockLevel, stockMovement, part } from "@bms-carvolf/database/schema";
 import type { Tx } from "../db/types";
+import { STOCK_COST_ENABLED } from "@bms-carvolf/config/inventory";
 import { formatQty, fromMilli, toMilli } from "../../lib/quantity";
+import { costIn, costOut, startCost, type CostIn, type StockCost } from "../../lib/stock-cost";
 import { notify } from "../../features/notifications/notify";
 import { crossedReorderLevel } from "../../features/notifications/rules";
 import { getInventorySettings } from "../../features/settings/settings-store";
@@ -16,6 +18,9 @@ import { getInventorySettings } from "../../features/settings/settings-store";
  * a job card force-closed with parts pending (issueShortStock): it issues what wasn't in stock,
  * so on_hand (and available) can go negative until goods are received. Additions are always
  * allowed, so a receipt pays the deficit back.
+ *
+ * Every change goes through moveStock, which also keeps what the stock cost (lib/stock-cost.ts),
+ * once STOCK_COST_ENABLED is on.
  *
  * Garages that don't track quantities (Track Inventory, set per garage by a CarVolf Super Admin, trackQuantity off, the default):
  * nothing is reserved, issued or counted and no ledger row is written. Reservations report the
@@ -37,8 +42,10 @@ type Scope = { garageId: string; branchId: string; partId: string; userId?: stri
 type Ref = { refType?: string; refId?: string; note?: string };
 export type Level = { onHand: string; reserved: string; available: string };
 
-type PartInfo = { id: string; name: string; partNumber: string; unit: string; reorderLevel: string | null; live: boolean };
-type Locked = { onHand: number; reserved: number; part: PartInfo };
+type PartInfo = { id: string; name: string; partNumber: string; unit: string; reorderLevel: string | null; purchasePrice: number | null; live: boolean };
+type Locked = { onHand: number; reserved: number; cost: StockCost; part: PartInfo };
+
+const NO_COST: StockCost = { value: null, unit: null };
 
 const UNTRACKED: Level = { onHand: "0", reserved: "0", available: "0" };
 
@@ -62,6 +69,7 @@ async function lockLevel(tx: Tx, s: Scope): Promise<Locked> {
       partNumber: part.partNumber,
       unit: part.unit,
       reorderLevel: part.reorderLevel,
+      purchasePrice: part.purchasePrice,
       live: sql<boolean>`(${part.deletedAt} is null and ${part.isActive})`,
     })
     .from(part)
@@ -69,11 +77,11 @@ async function lockLevel(tx: Tx, s: Scope): Promise<Locked> {
   if (!owned) throw new StockError("Part not found in this garage.");
   await tx.insert(stockLevel).values({ garageId: s.garageId, partId: s.partId, branchId: s.branchId }).onConflictDoNothing();
   const [row] = await tx
-    .select({ onHand: stockLevel.onHand, reserved: stockLevel.reserved })
+    .select({ onHand: stockLevel.onHand, reserved: stockLevel.reserved, value: stockLevel.value, unitCost: stockLevel.unitCost })
     .from(stockLevel)
     .where(and(eq(stockLevel.garageId, s.garageId), eq(stockLevel.partId, s.partId), eq(stockLevel.branchId, s.branchId)))
     .for("update");
-  return { onHand: toMilli(row!.onHand), reserved: toMilli(row!.reserved), part: owned };
+  return { onHand: toMilli(row!.onHand), reserved: toMilli(row!.reserved), cost: STOCK_COST_ENABLED ? { value: row!.value, unit: row!.unitCost } : NO_COST, part: owned };
 }
 
 /**
@@ -99,16 +107,54 @@ async function alertOnCrossing(tx: Tx, s: Scope, before: Locked, onHand: number,
 }
 
 /** `alert` false: the caller tells people once for the whole document (a stock count), not per part. */
-async function writeLevel(tx: Tx, s: Scope, onHand: number, reserved: number, before: Locked, alert = true): Promise<Level> {
+async function writeLevel(tx: Tx, s: Scope, onHand: number, reserved: number, before: Locked, alert = true, cost = before.cost): Promise<Level> {
   await tx
     .update(stockLevel)
-    .set({ onHand: fromMilli(onHand), reserved: fromMilli(reserved), updatedAt: sql`now()` })
+    .set({ onHand: fromMilli(onHand), reserved: fromMilli(reserved), value: cost.value, unitCost: cost.unit, updatedAt: sql`now()` })
     .where(and(eq(stockLevel.garageId, s.garageId), eq(stockLevel.partId, s.partId), eq(stockLevel.branchId, s.branchId)));
   if (alert) await alertOnCrossing(tx, s, before, onHand, reserved);
   return { onHand: fromMilli(onHand), reserved: fromMilli(reserved), available: fromMilli(onHand - reserved) };
 }
 
-async function insertMovement(tx: Tx, s: Scope, quantityMilli: number, reason: StockReason, ref: Ref & { unitCost?: number | null }) {
+type Move = Ref & {
+  /** Signed, in thousandths. */
+  quantity: number;
+  reason: StockReason;
+  /** Goods in: the price paid per unit. Goods out leave at the average, whatever is given. */
+  unitCost?: number | null;
+  /** Job card reservations after the move, in thousandths. */
+  reserved: number;
+  alert?: boolean;
+};
+
+/** The one place stock on hand changes: the ledger row, the level and the cost, together. */
+async function moveStock(tx: Tx, s: Scope, level: Locked, m: Move): Promise<Level> {
+  let cost = NO_COST;
+  let moved = { value: null as number | null, unit: m.unitCost ?? null };
+  if (STOCK_COST_ENABLED) {
+    const from = startCost(level.cost, level.onHand, level.part.purchasePrice);
+    const r = m.quantity > 0 ? costIn(from, level.onHand, m.quantity, m.unitCost != null ? { unit: m.unitCost } : await costItLeftAt(tx, s, m)) : costOut(from, level.onHand, -m.quantity);
+    cost = r.after;
+    moved = r.moved;
+  }
+  await insertMovement(tx, s, m.quantity, m.reason, { ...m, unitCost: moved.unit, value: moved.value });
+  return writeLevel(tx, s, level.onHand + m.quantity, m.reserved, level, m.alert ?? true, cost);
+}
+
+/** Goods coming back on the document they left on (a voided counter sale, a cancelled return) cost what they left at. */
+async function costItLeftAt(tx: Tx, s: Scope, m: Move): Promise<CostIn | null> {
+  if (!m.refType || !m.refId || m.reason === "purchase_receipt") return null;
+  const [out] = await tx
+    .select({ quantity: sql<string | null>`sum(${stockMovement.quantity})`, value: sql<string | null>`sum(${stockMovement.value})`, uncosted: sql<number>`count(*) filter (where ${stockMovement.value} is null)::int` })
+    .from(stockMovement)
+    .where(and(eq(stockMovement.garageId, s.garageId), eq(stockMovement.branchId, s.branchId), eq(stockMovement.partId, s.partId), eq(stockMovement.refType, m.refType), eq(stockMovement.refId, m.refId), sql`${stockMovement.quantity} < 0`));
+  if (!out?.quantity || out.value === null || out.uncosted > 0) return null;
+  const left = -toMilli(out.quantity);
+  const value = -Number(out.value);
+  return { total: left === m.quantity ? value : Math.round((value / left) * m.quantity) };
+}
+
+async function insertMovement(tx: Tx, s: Scope, quantityMilli: number, reason: StockReason, ref: Ref & { unitCost?: number | null; value?: number | null }) {
   await tx.insert(stockMovement).values({
     garageId: s.garageId,
     branchId: s.branchId,
@@ -116,6 +162,7 @@ async function insertMovement(tx: Tx, s: Scope, quantityMilli: number, reason: S
     quantity: fromMilli(quantityMilli),
     reason,
     unitCost: ref.unitCost ?? null,
+    value: ref.value ?? null,
     refType: ref.refType ?? null,
     refId: ref.refId ?? null,
     note: ref.note ?? null,
@@ -154,8 +201,7 @@ export async function adjustStock(
       throw new StockError(`${fromMilli(level.reserved)} is reserved for open job cards; only ${fromMilli(Math.max(level.onHand - level.reserved, 0))} can be removed.`);
     }
   }
-  await insertMovement(tx, s, qty, change.reason, change);
-  return writeLevel(tx, s, onHand, level.reserved, level);
+  return moveStock(tx, s, level, { ...change, quantity: qty, reserved: level.reserved });
 }
 
 /** Receive goods against a purchase order line. */
@@ -203,8 +249,7 @@ export async function issueReservedStock(tx: Tx, s: Scope, i: { quantity: string
   if (!(await isStockTracked(tx, s.garageId))) return UNTRACKED;
   const level = await lockLevel(tx, s);
   if (qty <= 0 || qty > level.reserved) throw new StockError(`Only ${fromMilli(level.reserved)} is reserved for this part.`);
-  await insertMovement(tx, s, -qty, "used_in_service", { refType: "work_order_line", refId: i.workOrderLineId });
-  return writeLevel(tx, s, level.onHand - qty, level.reserved - qty, level);
+  return moveStock(tx, s, level, { quantity: -qty, reason: "used_in_service", refType: "work_order_line", refId: i.workOrderLineId, reserved: level.reserved - qty });
 }
 
 /**
@@ -226,9 +271,7 @@ export async function issueShortStock(
   const level = await lockLevel(tx, s);
   if (held > level.reserved) throw new StockError(`Only ${fromMilli(level.reserved)} is reserved for this part.`);
   const coveredBefore = Math.max(level.onHand - level.reserved, 0);
-  const onHand = level.onHand - qty;
-  await insertMovement(tx, s, -qty, "used_in_service", { refType: "work_order_line", refId: i.workOrderLineId, note: i.note });
-  const result = await writeLevel(tx, s, onHand, level.reserved - held, level);
+  const result = await moveStock(tx, s, level, { quantity: -qty, reason: "used_in_service", refType: "work_order_line", refId: i.workOrderLineId, note: i.note, reserved: level.reserved - held });
   // What the free stock couldn't cover: the line's own reservation plus whatever was free.
   const short = Math.max(qty - held - coveredBefore, 0);
   return { ...result, issuedShort: fromMilli(short) };
@@ -258,8 +301,7 @@ export async function applyCount(tx: Tx, s: Scope, c: { difference: string; rele
   // Only a removal can break these: an addition to stock already below zero is still a step up.
   if (diff < 0 && onHand < 0) throw new StockError(`${level.part.name}: stock moved since it was counted. Count it again.`);
   if (diff < 0 && onHand < reserved) throw new StockError(`${level.part.name}: ${fromMilli(reserved)} is held for job cards, more than the count found.`);
-  await insertMovement(tx, s, diff, "correction", { refType: "stock_count", refId: c.countId, note: c.note });
-  return writeLevel(tx, s, onHand, reserved, level, false);
+  return moveStock(tx, s, level, { quantity: diff, reason: "correction", refType: "stock_count", refId: c.countId, note: c.note, reserved, alert: false });
 }
 
 /** Rows per insert: well under Postgres's parameter limit. */
@@ -270,6 +312,7 @@ const BATCH = 1000;
  * was counted, and parts nobody counted become zero: figures left from an earlier period aren't
  * trusted. The ledger gets the difference, so it still adds up to the stock. Nothing is held yet
  * (job cards reserve again right after), and one notification covers it, so no low-stock alerts.
+ * Cost starts afresh too, from each part's purchase price.
  * Works on the whole branch at once: a catalogue can have thousands of parts.
  */
 export async function applyOpeningCount(tx: Tx, s: { garageId: string; branchId: string; userId: string }, c: { countId: string; note: string }): Promise<void> {
@@ -315,6 +358,8 @@ export async function applyOpeningCount(tx: Tx, s: { garageId: string; branchId:
     .set({
       onHand: sql`coalesce((select l.counted from ${stockCountLine} l where l.count_id = ${c.countId} and l.part_id = "stock_level"."part_id"), 0)`,
       reserved: "0",
+      value: null,
+      unitCost: null,
       updatedAt: sql`now()`,
     })
     .where(here);

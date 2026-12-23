@@ -119,6 +119,10 @@ export const stockLevel = pgTable(
     onHand: qty().notNull().default("0"),
     /** Held by open job cards, not yet issued. available = on_hand − reserved. */
     reserved: qty().notNull().default("0"),
+    /** What on hand cost, in paise. Null: not costed yet, so worth on hand × the part's purchase price. */
+    value: money(),
+    /** The average cost per unit, kept when stock runs out. */
+    unitCost: money(),
     rack: text(),
     shelf: text(),
     updatedAt: tstz().notNull().defaultNow(),
@@ -145,6 +149,8 @@ export const stockMovement = pgTable(
     quantity: qty().notNull(),
     reason: stockReason().notNull(),
     unitCost: money(),
+    /** What it added to the stock's value, in paise; negative going out. Null when stock wasn't costed. */
+    value: money(),
     /** What caused it: purchase_order_line, work_order_line, transfer… */
     refType: text(),
     refId: uuid(),

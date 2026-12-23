@@ -1,3 +1,4 @@
+import { STOCK_BASIS } from "./stock-basis";
 import { paiseToCsv, toCsv } from "../../lib/csv";
 import { PAYMENT_METHOD_OPTIONS } from "../payments/schemas";
 import { formatRateBp } from "../settings/settings-schemas";
@@ -131,9 +132,9 @@ export function gstCsv(h: CsvHeader, r: GstReport): string {
 export function stockCsv(h: CsvHeader, r: StockReport): string {
   return join(
     head(h),
-    toCsv(["Category", "Parts", "Value", "Parts Without Purchase Price"], [...r.byCategory.map((c) => [c.category, c.parts, rupees(c.value), c.uncosted]), ["Total", r.totals.parts, rupees(r.totals.value), r.totals.uncosted]]),
+    toCsv(["Category", "Parts", "Value", `Parts ${STOCK_BASIS.without}`], [...r.byCategory.map((c) => [c.category, c.parts, rupees(c.value), c.uncosted]), ["Total", r.totals.parts, rupees(r.totals.value), r.totals.uncosted]]),
     toCsv(
-      ["Part Number", "Part", "Category", "Unit", "On Hand", "Purchase Price", "Value"],
+      ["Part Number", "Part", "Category", "Unit", "On Hand", STOCK_BASIS.column, "Value"],
       r.rows.map((p) => [p.partNumber, p.name, p.category, p.unit, p.onHand, p.unitCost === null ? "" : rupees(p.unitCost), p.value === null ? "" : rupees(p.value)]),
     ),
   );

@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { job, part, stockCount, stockCountLine, stockLevel, user, workOrder, workOrderLine } from "@bms-carvolf/database/schema";
+import { STOCK_COST_ENABLED } from "@bms-carvolf/config/inventory";
 import { liveInGarage } from "@bms-carvolf/database/scope";
 import { db } from "../../../server/db";
 import { requireModule } from "../../../server/auth/session";
@@ -81,6 +82,8 @@ type CountRecord = typeof stockCount.$inferSelect;
 const inScope = (c: CountRecord): SQL => liveInGarage(part, c.garageId, c.categories ? inArray(part.category, c.categories) : undefined);
 const lineOf = (c: CountRecord) => and(eq(stockCountLine.countId, c.id), eq(stockCountLine.partId, part.id));
 const levelOf = (c: CountRecord) => and(eq(stockLevel.partId, part.id), eq(stockLevel.branchId, c.branchId), eq(stockLevel.garageId, c.garageId));
+/** What a unit is worth: its average cost where stock carries one. An opening count starts cost afresh, from the purchase price. */
+const unitWorth = (c: CountRecord) => (STOCK_COST_ENABLED && c.kind !== "opening" ? sql`coalesce(${stockLevel.unitCost}, ${part.purchasePrice})` : sql`${part.purchasePrice}`);
 const diff = sql`(${stockCountLine.counted} - ${stockCountLine.onHandWhenCounted})`;
 
 export async function getStockCount(id: string) {
@@ -102,12 +105,12 @@ export async function getStockCount(id: string) {
         counted: count(),
         more: sql<number>`count(*) filter (where ${diff} > 0)::int`,
         fewer: sql<number>`count(*) filter (where ${diff} < 0)::int`,
-        /** At the part's purchase price, until stock carries its own cost. */
-        value: sql<string>`coalesce(sum(round(${diff} * coalesce(${part.purchasePrice}, 0))), 0)::bigint`,
-        unpriced: sql<number>`count(*) filter (where ${diff} <> 0 and ${part.purchasePrice} is null)::int`,
+        value: sql<string>`coalesce(sum(round(${diff} * coalesce(${unitWorth(c)}, 0))), 0)::bigint`,
+        unpriced: sql<number>`count(*) filter (where ${diff} <> 0 and ${unitWorth(c)} is null)::int`,
       })
       .from(stockCountLine)
       .innerJoin(part, eq(part.id, stockCountLine.partId))
+      .leftJoin(stockLevel, levelOf(c))
       .where(and(eq(stockCountLine.countId, c.id), eq(stockCountLine.garageId, ctx.garage.id))),
   ]);
   return {
@@ -149,7 +152,7 @@ export async function countLines(c: CountRecord, params: ListParams, view: Revie
     category ? eq(part.category, category) : undefined,
     search,
   );
-  const value = sql<string | null>`round(${diff} * ${part.purchasePrice})::bigint`;
+  const value = sql<string | null>`round(${diff} * ${unitWorth(c)})::bigint`;
   const order = view === "differences" ? [sql`abs(${value}) desc nulls first`, asc(part.name)] : [sql`${stockLevel.rack} asc nulls last`, sql`${stockLevel.shelf} asc nulls last`, asc(part.name)];
   const [rows, [totalRow]] = await Promise.all([
     db

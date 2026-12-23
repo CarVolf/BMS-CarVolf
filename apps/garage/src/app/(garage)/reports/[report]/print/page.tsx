@@ -1,3 +1,4 @@
+import { STOCK_BASIS } from "@bms-carvolf/core/features/reports/stock-basis";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -150,7 +151,7 @@ function Body({ report }: { report: LoadedReport }) {
       const { totals: t, byCategory, rows, more, belowZero } = report.data;
       return (
         <>
-          <Summary items={[["Stock Value", inr(t.value)], ["Parts in Stock", formatNumber(t.parts)], ["Categories", formatNumber(byCategory.length)], ["Without Purchase Price", formatNumber(t.uncosted)]]} />
+          <Summary items={[["Stock Value", inr(t.value)], ["Parts in Stock", formatNumber(t.parts)], ["Categories", formatNumber(byCategory.length)], [STOCK_BASIS.without, formatNumber(t.uncosted)]]} />
           {belowZero.length > 0 && (
             <Block
               title="Below Zero"
@@ -163,10 +164,10 @@ function Body({ report }: { report: LoadedReport }) {
           <Block title="By Category" head={["Category", "Parts", "Without Price", "Value"]} numeric={[1, 2, 3]} rows={byCategory.map((c) => [c.category, formatNumber(c.parts), formatNumber(c.uncosted), inr(c.value)])} foot={["Total", formatNumber(t.parts), formatNumber(t.uncosted), inr(t.value)]} />
           <Block
             title="Parts by Value"
-            head={["Part Number", "Part", "Category", "On Hand", "Price", "Value"]}
+            head={["Part Number", "Part", "Category", "On Hand", STOCK_BASIS.column, "Value"]}
             numeric={[3, 4, 5]}
             rows={rows.map((p) => [<span key="pn" className="font-mono">{p.partNumber}</span>, p.name, p.category, formatQty(p.onHand, p.unit), p.unitCost === null ? "Not set" : inr(p.unitCost), p.value === null ? "—" : inr(p.value)])}
-            note={`On hand × purchase price.${more ? ` The ${formatNumber(rows.length)} most valuable of ${formatNumber(t.parts)} parts; the CSV export lists all of them.` : ""}`}
+            note={`${STOCK_BASIS.note}${more ? ` The ${formatNumber(rows.length)} most valuable of ${formatNumber(t.parts)} parts; the CSV export lists all of them.` : ""}`}
           />
         </>
       );

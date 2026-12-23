@@ -414,6 +414,13 @@
       "when": 1797998725626,
       "tag": "0058_supplier_returns",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797999288414,
+      "tag": "0059_stock_cost",
+      "breakpoints": true
     }
   ]
 }

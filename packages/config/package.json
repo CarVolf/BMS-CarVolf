@@ -6,6 +6,7 @@
   "exports": {
     "./modules": "./src/modules.ts",
     "./products": "./src/products.ts",
+    "./inventory": "./src/inventory.ts",
     "./role-templates": "./src/role-templates.ts",
     "./navigation": "./src/navigation.ts",
     "./module-descriptions": "./src/module-descriptions.ts"

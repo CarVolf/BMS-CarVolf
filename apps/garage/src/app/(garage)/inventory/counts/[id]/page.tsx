@@ -1,3 +1,4 @@
+import { STOCK_BASIS } from "@bms-carvolf/core/features/reports/stock-basis";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { TriangleAlert } from "lucide-react";
@@ -37,6 +38,8 @@ export default async function StockCountPage({ params, searchParams }: PageProps
   const counting = c.status === "counting" && canCount;
   const entryView = ENTRY_VIEWS.find((v) => v === str("view")) ?? "all";
   const opening = c.kind === "opening";
+  // An opening count is always worth the purchase price: cost starts from there.
+  const basis = opening ? "At purchase price" : STOCK_BASIS.hint;
   const canApprove = can(ctx.access, "inventory", "settings");
   // An opening count has nothing to differ from.
   const reviewViews = REVIEW_VIEWS.filter((v) => !opening || v !== "differences");
@@ -108,7 +111,7 @@ export default async function StockCountPage({ params, searchParams }: PageProps
               <StatCard label="Fewer Than Recorded" value={totals.fewer} hint={totals.fewer === 1 ? "Part" : "Parts"} />
             </>
           )}
-          <StatCard label={opening ? "Stock Value" : "Change in Value"} value={formatINR(totals.value / 100)} hint={totals.unpriced ? `At purchase price; ${formatNumber(totals.unpriced)} without one` : "At purchase price"} />
+          <StatCard label={opening ? "Stock Value" : "Change in Value"} value={formatINR(totals.value / 100)} hint={totals.unpriced ? `${basis}; ${formatNumber(totals.unpriced)} without a price` : basis} />
         </div>
       )}
       <TabsRow
