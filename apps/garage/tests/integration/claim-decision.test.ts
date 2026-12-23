@@ -212,6 +212,28 @@ describe.skipIf(!url)("insurer's decision (integration)", () => {
     expect((await card(wo.id)).map((l) => [l.underWarranty, l.unitPrice, l.panel])).toEqual([[true, 0, null], [false, 130_00, "rear_bumper"]]);
   });
 
+  it("keeps a charge added by hand while its work is on the estimate, as Garage does, and still drops lines that left it", async () => {
+    const byHand = (description: string, unitPrice: number) => ({ kind: "labour" as const, description, quantity: "1", unitPrice, taxRate: 1800 });
+    const a = await approvedJob([labour("Paint", 1000_00, "bonnet"), labour("Paint", 2000_00, "roof"), clip("front_bumper")]);
+    await db.transaction((tx) => addWorkOrderLines(tx, ctx, a.woId, { lines: [byHand("Paint", 3000_00), { ...free, underWarranty: false, unitPrice: 90_00 }] }));
+    const v2 = await revise(a.estimateId, [labour("Paint", 1500_00, "bonnet"), clip("front_bumper", "1", 120_00)]);
+    await approve(v2.id);
+    const kept = [["Paint", "bonnet", 1500_00], ["Bumper clip", "front_bumper", 120_00], ["Paint", null, 3000_00], ["Bumper clip", null, 90_00]];
+    expect((await card(a.woId)).map((l) => [l.description, l.panel, l.unitPrice])).toEqual(kept); // the roof left the estimate
+
+    // Approving again changes nothing. A new estimate line for that work takes the hand-added one over, so it isn't billed twice.
+    const v3 = await revise(v2.id, [labour("Paint", 1500_00, "bonnet"), clip("front_bumper", "1", 120_00)]);
+    await approve(v3.id);
+    expect((await card(a.woId)).map((l) => [l.description, l.panel, l.unitPrice])).toEqual(kept);
+    const v4 = await revise(v3.id, [labour("Paint", 1500_00, "bonnet"), labour("Paint", 2500_00, "boot"), clip("front_bumper", "1", 120_00)]);
+    await approve(v4.id);
+    expect((await card(a.woId)).filter((l) => l.description === "Paint").map((l) => [l.panel, l.unitPrice])).toEqual([["bonnet", 1500_00], ["boot", 2500_00]]);
+    // Work that leaves the estimate altogether leaves the card with it.
+    const v5 = await revise(v4.id, [labour("Paint", 1500_00, "bonnet")]);
+    await approve(v5.id);
+    expect((await card(a.woId)).map((l) => [l.description, l.panel])).toEqual([["Paint", "bonnet"]]);
+  });
+
   it("doesn't bill a fitted part twice when it leaves the estimate and comes back", async () => {
     const a = await approvedJob([clip("front_bumper"), labour("Paint", 500_00, "roof")]);
     await db.update(schema.workOrderLine).set({ availability: "issued" }).where(and(eq(schema.workOrderLine.workOrderId, a.woId), eq(schema.workOrderLine.partId, partId)));

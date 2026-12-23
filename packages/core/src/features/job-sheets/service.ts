@@ -400,7 +400,8 @@ export async function removeWorkOrderLine(tx: Tx, ctx: Actor, woId: string, line
  * lines. An estimate line the card doesn't know then takes over a card line of the same work that has
  * no estimate line: one opened or added before the estimate, or one that left the estimate and came
  * back, which must not be billed twice when it is already fitted. Charged lines go before ones under
- * warranty; a warranty line left over stays (`kept`) while its work is on the estimate.
+ * warranty. What is left over stays (`kept`) while its work is on the estimate, if it was added by hand
+ * or is under warranty; a charged line that came from the estimate goes when the estimate drops it.
  */
 function matchLines(current: (typeof workOrderLine.$inferSelect)[], desired: PricedLineDraft[]) {
   const wanted = (l: PricedLineDraft) => (l.lineRef ? `ref:${l.lineRef}` : lineKey(l));
@@ -415,7 +416,7 @@ function matchLines(current: (typeof workOrderLine.$inferSelect)[], desired: Pri
     if (at >= 0) keys.set(free.splice(at, 1)[0]!.id, wanted(l));
   }
   const work = new Set(desired.map(lineKey));
-  const kept = new Set(free.filter((l) => l.underWarranty && work.has(lineKey(l))).map((l) => l.id));
+  const kept = new Set(free.filter((l) => (l.underWarranty || !l.lineRef) && work.has(lineKey(l))).map((l) => l.id));
   return { wanted, held: (l: (typeof current)[number]) => keys.get(l.id)!, kept: (l: (typeof current)[number]) => kept.has(l.id) };
 }
 
