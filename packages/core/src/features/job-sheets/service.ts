@@ -8,7 +8,9 @@ import type { Tx } from "../../server/db/types";
 import { logActivity } from "../../server/audit";
 import { addJobEvent } from "../jobs/events";
 import { syncJobCardPo } from "./job-card-po";
-import { issueReservedStock, issueShortStock, releaseStock, reserveStock } from "../../server/inventory/stock";
+import { BATCHES_ENABLED } from "@bms-carvolf/config/inventory";
+import { readBatches } from "../../server/inventory/batches";
+import { ExpiredStockError, issueReservedStock, issueShortStock, releaseStock, reserveStock } from "../../server/inventory/stock";
 import { documentTotals, lineAmounts } from "../../lib/money";
 import { fromMilli, toMilli } from "../../lib/quantity";
 import type { GarageContext } from "../../server/auth/session";
@@ -467,6 +469,38 @@ export async function retryPendingParts(tx: Tx, ctx: Actor, woId: string): Promi
   return filled;
 }
 
+/**
+ * Choose the batch a part comes from first, or go back to the earliest expiry (null). An expired
+ * batch, or letting any expired stock be used, needs a reason; the caller has checked who may give one.
+ */
+export async function setLineBatch(tx: Tx, ctx: Actor, woId: string, lineId: string, v: { batchId: string | null; expiredReason?: string }): Promise<{ description: string }> {
+  const g = ctx.garage.id;
+  const wo = await lockWorkOrder(tx, ctx, woId);
+  assertEditable(wo);
+  const j = await jobBranch(tx, g, wo.jobId);
+  const [line] = await tx
+    .select({ line: workOrderLine, keeps: part.trackBatches })
+    .from(workOrderLine)
+    .innerJoin(part, and(eq(part.id, workOrderLine.partId), eq(part.garageId, g)))
+    .where(and(eq(workOrderLine.id, lineId), eq(workOrderLine.workOrderId, woId)));
+  if (!line) throw new WorkOrderError("That part is no longer on the job card.");
+  if (line.line.availability === "issued") throw new WorkOrderError(`${line.line.description} has already been fitted.`);
+  if (!BATCHES_ENABLED || !line.keeps) throw new WorkOrderError(`${line.line.description} doesn't keep batches.`);
+  let label = "the earliest expiry";
+  if (v.batchId) {
+    const batch = (await readBatches(tx, { garageId: g, branchId: j.branchId, partId: line.line.partId! })).find((b) => b.id === v.batchId);
+    if (!batch || batch.onHand <= 0) throw new WorkOrderError("That batch isn't in stock at this branch any more.");
+    if (batch.expired && !v.expiredReason) throw new WorkOrderError("That batch has expired. Give a reason for using it.");
+    label = batch.batchNo ? `batch ${batch.batchNo}` : "the unnumbered batch";
+  }
+  await tx.update(workOrderLine).set({ batchId: v.batchId, expiredReason: v.expiredReason ?? null }).where(eq(workOrderLine.id, lineId));
+  const summary = `${line.line.description} on ${wo.number} will use ${label}${v.expiredReason ? `; expired stock allowed: ${v.expiredReason}` : ""}`;
+  // Letting expired stock onto a car belongs on the visit's own record too.
+  if (v.expiredReason) await addJobEvent(tx, ctx, wo.jobId, "expired_allowed", summary, { workOrderId: woId, lineId, batchId: v.batchId });
+  await logActivity(tx, ctx, { action: "update", entityType: "work_order", entityId: woId, summary, before: { batchId: line.line.batchId, expiredReason: line.line.expiredReason }, after: v });
+  return { description: line.line.description };
+}
+
 /** Fit every fully reserved part line: stock leaves the store (ledger: used_in_service). */
 export async function issueReservedParts(tx: Tx, ctx: Actor, woId: string): Promise<number> {
   const g = ctx.garage.id;
@@ -477,7 +511,10 @@ export async function issueReservedParts(tx: Tx, ctx: Actor, woId: string): Prom
     .from(workOrderLine)
     .where(and(eq(workOrderLine.workOrderId, woId), eq(workOrderLine.availability, "reserved")));
   for (const l of lines) {
-    await issueReservedStock(tx, { garageId: g, branchId: j.branchId, partId: l.partId!, userId: ctx.user.id }, { quantity: l.quantity, workOrderLineId: l.id });
+    await issueReservedStock(tx, { garageId: g, branchId: j.branchId, partId: l.partId!, userId: ctx.user.id }, { quantity: l.quantity, workOrderLineId: l.id, firstBatch: l.batchId, allowExpired: l.expiredReason !== null }).catch((err: unknown) => {
+      if (!(err instanceof ExpiredStockError)) throw err;
+      throw new WorkOrderError(`${err.message} Use Batch beside the part to approve it, or receive fresh stock.`);
+    });
     await tx.update(workOrderLine).set({ availability: "issued", reservedQuantity: "0" }).where(eq(workOrderLine.id, l.id));
   }
   return lines.length;

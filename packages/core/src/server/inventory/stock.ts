@@ -140,6 +140,8 @@ type Move = Ref & {
 export type BatchChoice = {
   /** Goods in: the batch they arrived in. */
   batch?: BatchKey | null;
+  /** Goods out: take from this batch first, then as usual. Skipped if it has expired and that isn't allowed. */
+  firstBatch?: string | null;
   /** Goods out: the batches picked, instead of the earliest expiry. */
   batches?: { batchId: string; quantity: string }[];
   /** Goods out: take first from the batches this receipt came in on. */
@@ -184,10 +186,10 @@ async function moveBatches(tx: Tx, s: Scope, level: Locked, m: Move): Promise<{ 
     parts = put(batches, m.quantity, m.batch ?? null, m.batch ? [] : await owedBack(tx, s, m));
   } else {
     try {
-      parts = take(batches, -m.quantity, { forUse: FOR_USE.includes(m.reason), allowExpired: m.allowExpired, mayGoShort: m.mayGoShort, prefer: m.arrivedOn && (await arrivedIn(tx, s, m.arrivedOn)), chosen: m.batches?.map((b) => ({ batchId: b.batchId, quantity: toMilli(b.quantity) })) });
+      parts = take(batches, -m.quantity, { forUse: FOR_USE.includes(m.reason), allowExpired: m.allowExpired, mayGoShort: m.mayGoShort, prefer: m.firstBatch ? [m.firstBatch] : m.arrivedOn && (await arrivedIn(tx, s, m.arrivedOn)), chosen: m.batches?.map((b) => ({ batchId: b.batchId, quantity: toMilli(b.quantity) })) });
     } catch (err) {
       if (!(err instanceof BatchError)) throw err;
-      if (err.kind === "expired") throw new ExpiredStockError(`${err.message.replace(/\.$/, "")}: ${formatQty(fromMilli(err.quantity), level.part.unit)} of ${level.part.name} can't be used without approval.`);
+      if (err.kind === "expired") throw new ExpiredStockError(`${level.part.name}: only expired stock is left (${formatQty(fromMilli(err.quantity), level.part.unit)}).`);
       throw new StockError(err.message);
     }
   }
@@ -310,12 +312,12 @@ export async function releaseStock(tx: Tx, s: Scope, quantity: string): Promise<
 }
 
 /** Fit a reserved part: leaves the store (ledger: used_in_service). */
-export async function issueReservedStock(tx: Tx, s: Scope, i: { quantity: string; workOrderLineId: string } & Pick<BatchChoice, "batches" | "allowExpired">): Promise<Level> {
+export async function issueReservedStock(tx: Tx, s: Scope, i: { quantity: string; workOrderLineId: string } & Pick<BatchChoice, "batches" | "firstBatch" | "allowExpired">): Promise<Level> {
   const qty = toMilli(i.quantity);
   if (!(await isStockTracked(tx, s.garageId))) return UNTRACKED;
   const level = await lockLevel(tx, s);
   if (qty <= 0 || qty > level.reserved) throw new StockError(`Only ${fromMilli(level.reserved)} is reserved for this part.`);
-  return moveStock(tx, s, level, { quantity: -qty, reason: "used_in_service", refType: "work_order_line", refId: i.workOrderLineId, reserved: level.reserved - qty, batches: i.batches, allowExpired: i.allowExpired });
+  return moveStock(tx, s, level, { quantity: -qty, reason: "used_in_service", refType: "work_order_line", refId: i.workOrderLineId, reserved: level.reserved - qty, batches: i.batches, firstBatch: i.firstBatch, allowExpired: i.allowExpired });
 }
 
 /**
@@ -478,4 +480,24 @@ export async function setBatchTracking(tx: Tx, s: { garageId: string; partId: st
     await emptyBatches(tx, at);
     if (on) await loadBatches(tx, at, toMilli(l.onHand));
   }
+}
+
+/**
+ * Say which batches a part's stock at one branch is made of: after a count, or for stock from before
+ * the part kept batches. It must add up to what is on hand, which doesn't change, so nothing is
+ * written to the ledger. Returns what the batches were.
+ */
+export async function assignBatches(tx: Tx, s: Scope, lines: (BatchKey & { quantity: string })[]): Promise<(BatchKey & { quantity: string })[]> {
+  if (!BATCHES_ENABLED) throw new StockError("Batches aren't available yet.");
+  if (!(await isStockTracked(tx, s.garageId))) throw new StockError("This garage doesn't count stock.");
+  const level = await lockLevel(tx, s);
+  if (!level.part.trackBatches) throw new StockError(`${level.part.name} doesn't keep batches.`);
+  if (level.onHand <= 0) throw new StockError(`There is no ${level.part.name} in stock at this branch.`);
+  const sum = lines.reduce((n, l) => n + toMilli(l.quantity), 0);
+  if (sum !== level.onHand) throw new StockError(`The batches add up to ${formatQty(fromMilli(sum), level.part.unit)}, and stock is ${formatQty(fromMilli(level.onHand), level.part.unit)}.`);
+  const before = (await loadBatches(tx, s, level.onHand)).filter((b) => b.onHand !== 0);
+  await emptyBatches(tx, s);
+  const batches = await readBatches(tx, s);
+  for (const l of lines) await writeBatches(tx, s, put(batches, toMilli(l.quantity), { batchNo: l.batchNo, expiresOn: l.expiresOn }));
+  return before.map((b) => ({ batchNo: b.batchNo, expiresOn: b.expiresOn, quantity: fromMilli(b.onHand) }));
 }

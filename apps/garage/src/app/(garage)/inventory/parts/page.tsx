@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BATCHES_ENABLED } from "@bms-carvolf/config/inventory";
 import { PageTabs } from "@/components/layout/page-tabs";
 import { TabsRow } from "@/components/layout/tabs-row";
 import { QueryTabs } from "@/components/layout/query-tabs";
@@ -57,7 +58,7 @@ actions={rights.create || rights.edit || rights.export ? <PartsHeaderActions {..
         filters={
           <TableToolbar inline placeholder="Name, part number or brand">
             <UrlSelectFilter param="category" label="Category" options={filterOptions.categories.map((c) => ({ value: c, label: c }))} />
-            <UrlSelectFilter param="stock" label="Stock" options={STOCK_FILTERS.filter((s) => trackQuantity || s !== "low_stock").map((s) => ({ value: s, label: stockStatus[s].label }))} />
+            <UrlSelectFilter param="stock" label="Stock" options={STOCK_FILTERS.filter((s) => (s === "expiring" ? trackQuantity && BATCHES_ENABLED : trackQuantity || s !== "low_stock")).map((s) => ({ value: s, label: stockStatus[s].label }))} />
           </TableToolbar>
         }
       >

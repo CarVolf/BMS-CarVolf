@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { Ban, PackageCheck, Pencil, Printer, Send } from "lucide-react";
@@ -14,6 +14,7 @@ import { formatINR } from "@bms-carvolf/utils/format";
 import { formatQty, toMilli } from "@bms-carvolf/core/lib/quantity";
 import { cancelOrder, placeOrder, receiveItems } from "@bms-carvolf/core/features/inventory/purchase-orders/actions";
 import { receiveSchema, type PoStatus, type ReceiveInput } from "@bms-carvolf/core/features/inventory/purchase-orders/schemas";
+import { BatchFields } from "@/features/inventory/batches/batch-fields";
 import { Presence } from "@bms-carvolf/ui/presence";
 import { NEW_TAB } from "@bms-carvolf/core/lib/new-tab";
 
@@ -24,6 +25,7 @@ export type ReceivableLine = {
   unit: string;
   remaining: string;
   unitCost: number | null;
+  keepsBatches: boolean;
 };
 
 /** Header actions by state. Draft: Cancel · Edit · Place Order. Placed: Cancel (nothing received) · Print · Receive Items. */
@@ -143,9 +145,10 @@ function ReceiveDialog({
   const open_ = lines.filter((l) => toMilli(l.remaining) > 0);
   const form = useForm<ReceiveInput>({
     resolver: zodResolver(receiveSchema, undefined, { raw: true }) as never,
-    defaultValues: { lines: open_.map((l) => ({ lineId: l.id, quantity: l.remaining, unitCost: "" })) },
+    defaultValues: { lines: open_.map((l) => ({ lineId: l.id, quantity: l.remaining, unitCost: "", batchNo: "", expiresOn: "" })) },
   });
-  const { register, handleSubmit, setError, formState } = form;
+  const { register, handleSubmit, setError, setValue, control, formState } = form;
+  const batches = useWatch({ control, name: "lines" });
   const errors = formState.errors;
 
   function submit(values: ReceiveInput) {
@@ -218,11 +221,23 @@ function ReceiveDialog({
                     />
                     {e?.unitCost?.message && <p className="text-sm text-destructive">{e.unitCost.message}</p>}
                   </div>
+                  {l.keepsBatches && (
+                    <BatchFields
+                      name={l.partName}
+                      value={batches?.[i] ?? {}}
+                      onChange={(v) => {
+                        setValue(`lines.${i}.batchNo`, v.batchNo ?? "", { shouldDirty: true });
+                        setValue(`lines.${i}.expiresOn`, v.expiresOn ?? "", { shouldDirty: true });
+                      }}
+                      errors={e}
+                      className="col-span-2 sm:col-span-3"
+                    />
+                  )}
                 </li>
               );
             })}
           </ul>
-          <p className="text-xs text-muted-foreground">Leave unit cost blank to keep the ordered price. Enter 0 to skip a part.</p>
+          <p className="text-xs text-muted-foreground">Leave unit cost blank to keep the ordered price. Enter 0 to skip a part.{open_.some((l) => l.keepsBatches) && " If two batches of a part arrived, receive one, then the other."}</p>
         </form>
         <DialogFooter>
           <DialogClose asChild><Button variant="ghost">Cancel</Button></DialogClose>

@@ -59,6 +59,7 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/inventor
               unit: l.unit,
               remaining: remainingQty(l),
               unitCost: l.unitCost,
+              keepsBatches: data.trackQuantity && l.keepsBatches,
             }))}
             can={{ edit: can(ctx.access, "inventory", "edit"), cancel: can(ctx.access, "inventory", "delete") }}
           />

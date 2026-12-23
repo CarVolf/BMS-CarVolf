@@ -15,6 +15,7 @@ import { lineStock, partAvailability, purchaseOrderStatus, warrantyTag, workOrde
 import { lineStockOf } from "@bms-carvolf/core/features/job-sheets/line-stock";
 import { JobStrip } from "@/features/jobs/job-strip";
 import { JobTimeline } from "@/features/jobs/job-timeline";
+import { LineBatch } from "@/features/job-sheets/line-batch";
 import { CreatePoButton, RemoveLineButton } from "@/features/job-sheets/line-controls";
 import { getJobSheet, jobSheetEditOptions, type JobSheetDetail } from "@bms-carvolf/core/features/job-sheets/queries";
 import { AddLineButton } from "@/features/job-sheets/quick-actions";
@@ -184,6 +185,7 @@ export default async function JobSheetPage({ params }: PageProps<"/job-sheets/[i
                           Reserved {formatQty(l.reservedQuantity)} of {formatQty(l.quantity, l.unit)}
                         </p>
                       )}
+                      <LineBatch woId={wo.id} line={l} editable={editable} canApprove={can(ctx.access, "inventory", "settings")} />
                     </TableCell>
                   )}
                   {showQty && <TableCell className="text-right tabular-nums whitespace-nowrap">{formatQty(l.quantity, l.unit)}</TableCell>}

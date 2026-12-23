@@ -85,6 +85,7 @@ export default async function PartInPage({
                     category: p.category,
                     unit: p.unit,
                     purchasePrice: p.purchasePrice,
+                    keepsBatches: p.keepsBatches,
                   })),
                   suppliers: options.suppliers
                     .filter((s) => s.isActive)

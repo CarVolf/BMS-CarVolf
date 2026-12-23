@@ -1,4 +1,6 @@
 import "server-only";
+import { BATCHES_ENABLED } from "@bms-carvolf/config/inventory";
+import { batchesOf, batchesUsed } from "../inventory/batches/queries";
 import { getInventorySettings } from "../settings/settings-store";
 import { stockOption } from "../inventory/parts/stock-helpers";
 import { resolveServiceParts } from "../service-parts/resolve";
@@ -270,7 +272,7 @@ export async function getJobSheet(id: string) {
     getJobTimeline(g, sheet.jobId),
     db.select().from(workOrderTask).where(eq(workOrderTask.workOrderId, sheet.id)).orderBy(asc(workOrderTask.sortOrder)),
     db
-      .select({ line: workOrderLine, partNumber: part.partNumber })
+      .select({ line: workOrderLine, partNumber: part.partNumber, keepsBatches: part.trackBatches })
       .from(workOrderLine)
       .leftJoin(part, eq(part.id, workOrderLine.partId))
       .where(eq(workOrderLine.workOrderId, sheet.id))
@@ -309,6 +311,12 @@ export async function getJobSheet(id: string) {
       .where(and(eq(delivery.garageId, g), eq(delivery.jobId, sheet.jobId))),
   ]);
   if (!summary) return null;
+  const [batches, used] = BATCHES_ENABLED
+    ? await Promise.all([
+        batchesOf(db, { garageId: g, branchId: wo.branchId }, [...new Set(lines.flatMap((l) => (l.keepsBatches && l.line.partId ? [l.line.partId] : [])))]),
+        batchesUsed(db, g, lines.filter((l) => l.keepsBatches && l.line.availability === "issued").map((l) => l.line.id)),
+      ])
+    : [new Map(), new Map()] as [Awaited<ReturnType<typeof batchesOf>>, Awaited<ReturnType<typeof batchesUsed>>];
   return {
     wo: sheet,
     engineer: wo.engineer,
@@ -317,7 +325,12 @@ export async function getJobSheet(id: string) {
     job: summary,
     timeline,
     tasks,
-    lines: lines.map((l) => ({ ...l.line, partNumber: l.partNumber })),
+    lines: lines.map((l) => ({
+      ...l.line,
+      partNumber: l.partNumber,
+      /** Null unless the part keeps batches: what the branch has, and what this line used once fitted. */
+      batches: BATCHES_ENABLED && l.keepsBatches ? { inStock: batches.get(l.line.partId!) ?? [], used: used.get(l.line.id) ?? [] } : null,
+    })),
     purchaseOrders: pos,
     recommendations: recommendations.map((r) => ({ ...r.rec, author: r.author })),
     inspectionPoints: points,

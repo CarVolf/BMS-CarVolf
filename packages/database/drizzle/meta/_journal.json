@@ -435,6 +435,13 @@
       "when": 1798000569441,
       "tag": "0061_stock_batches",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1798001033716,
+      "tag": "0062_job_line_batch",
+      "breakpoints": true
     }
   ]
 }

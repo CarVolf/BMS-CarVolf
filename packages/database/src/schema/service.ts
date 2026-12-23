@@ -27,7 +27,7 @@ import {
 import { idempotencyKey, money, pk, qty, rateBp, rowVersion, timestamps, tstz } from "./_columns";
 import { user } from "./auth";
 import { customer, vehicle } from "./crm";
-import { part } from "./inventory";
+import { part, stockBatch } from "./inventory";
 import { bay, branch, garage, garageService, staff } from "./tenancy";
 
 /*
@@ -320,6 +320,10 @@ export const workOrderLine = pgTable(
     reservedQuantity: qty().notNull().default("0"),
     /** Parts only: covered by warranty, so the customer pays nothing (unit price 0). Stock moves as usual. */
     underWarranty: boolean().notNull().default(false),
+    /** Parts that keep batches: take from this one first when the part is fitted. Empty: the earliest expiry. */
+    batchId: uuid().references(() => stockBatch.id, { onDelete: "set null" }),
+    /** Why expired stock may be used for this line; given by someone with the Inventory settings right. */
+    expiredReason: text(),
     ...pricedLine(),
   },
   (t) => [

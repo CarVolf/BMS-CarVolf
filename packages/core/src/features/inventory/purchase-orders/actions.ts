@@ -6,6 +6,7 @@ import { StockError } from "../../../server/inventory/stock";
 import { branchAllows, can } from "@bms-carvolf/authorization/access";
 import { fieldErrorsFrom, type ActionResult } from "../../../lib/action";
 import type { Right } from "@bms-carvolf/config/modules";
+import { batchOf } from "../batches/fields";
 import { purchaseOrderSchema, receiveSchema, type PurchaseOrderInput, type PurchaseOrderValues, type ReceiveInput } from "./schemas";
 import {
   cancelPurchaseOrder,
@@ -99,7 +100,7 @@ export async function receiveItems(id: string, input: ReceiveInput): Promise<Act
         tx,
         g.ctx,
         id,
-        parsed.data.lines.map((l) => ({ lineId: l.lineId, quantity: l.quantity, unitCost: l.unitCost })),
+        parsed.data.lines.map((l) => ({ lineId: l.lineId, quantity: l.quantity, unitCost: l.unitCost, batch: batchOf(l) })),
       ),
     );
     const base = r.status === "received" ? `${r.number} received in full.` : `Receipt recorded on ${r.number}.`;

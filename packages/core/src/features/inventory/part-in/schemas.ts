@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { optionalUnitCost, positiveQty } from "../purchase-orders/schemas";
+import { batchFields } from "../batches/fields";
 import { STOCK_REASON_LABELS } from "../parts/schemas";
 
 /*
@@ -53,7 +54,7 @@ export const recordPartInSchema = z.object({
     .optional()
     .transform((v) => v || undefined),
   lines: z
-    .array(z.object({ partId: z.uuid("Choose a part."), quantity: positiveQty, unitCost: optionalUnitCost }))
+    .array(z.object({ partId: z.uuid("Choose a part."), quantity: positiveQty, unitCost: optionalUnitCost, ...batchFields }))
     .min(1, "Add at least one part.")
     .max(50, "Record up to 50 parts at a time."),
 });

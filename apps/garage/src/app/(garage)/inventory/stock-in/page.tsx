@@ -38,7 +38,7 @@ export default async function StockInPage() {
       <StockInMobile
         pos={pos}
         branchName={ctx.branch.name}
-        parts={options.parts.map((p) => ({ id: p.id, name: p.name, partNumber: p.partNumber, fits: p.fits, unit: p.unit, purchasePrice: p.purchasePrice }))}
+        parts={options.parts.map((p) => ({ id: p.id, name: p.name, partNumber: p.partNumber, fits: p.fits, unit: p.unit, purchasePrice: p.purchasePrice, keepsBatches: p.keepsBatches }))}
         suppliers={options.suppliers.filter((s) => s.isActive).map((s) => ({ id: s.id, name: s.name }))}
       />
     </div>

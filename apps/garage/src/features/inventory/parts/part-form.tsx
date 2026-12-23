@@ -1,5 +1,6 @@
 "use client";
 
+import { BATCHES_ENABLED } from "@bms-carvolf/config/inventory";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@bms-carvolf/ui/input-group";
 import { ScanPartNumberButton } from "./part-number-scanner";
 import { unitName } from "@bms-carvolf/core/lib/quantity";
@@ -60,6 +61,7 @@ const EMPTY: PartInput = {
   rack: "",
   shelf: "",
   openingStock: "",
+  trackBatches: false,
   description: "",
 };
 
@@ -107,6 +109,7 @@ export function PartForm({ open, onOpenChange, options, partId, defaults, branch
   const name = useWatch({ control, name: "name" });
   const brandCustom = useWatch({ control, name: "brandCustom" });
   const partNumber = useWatch({ control, name: "partNumber" });
+  const keepsBatches = useWatch({ control, name: "trackBatches" });
 
   const categoryOptions = useMemo(() => options.categories.map((c) => ({ value: c.id, label: c.name })), [options.categories]);
   const brandOptions = useMemo(
@@ -330,6 +333,16 @@ export function PartForm({ open, onOpenChange, options, partId, defaults, branch
               </FormField>
             )}
           </div>
+          {trackQuantity && BATCHES_ENABLED && (
+            <div className="flex items-start justify-between gap-4 rounded-lg border border-border p-4">
+              <div className="min-w-0">
+                <p className="text-sm font-medium">Keep Batches</p>
+                <p className="text-sm text-muted-foreground">Asks for a batch number and expiry when it arrives, and uses the earliest expiry first. For paint, coatings and chemicals.</p>
+                {defaults?.trackBatches && !keepsBatches && <p className="mt-1 text-sm text-warning-text">Saving clears which batches the stock is in. The stock itself stays.</p>}
+              </div>
+              <Controller control={control} name="trackBatches" render={({ field }) => <Switch checked={field.value ?? false} onCheckedChange={(v) => field.onChange(Boolean(v))} aria-label="Keep batches" />} />
+            </div>
+          )}
           <FormField label="Description" error={errors.description?.message}>
             {(p) => <Textarea {...p} {...register("description")} rows={3} />}
           </FormField>

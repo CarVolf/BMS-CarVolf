@@ -1,6 +1,6 @@
 # Stage 2: Inventory Management plan
 
-- **Status:** approved, 22 Dec 2026. Step 2.1 is built (branch `Sufiyan/stock-counts`): counts, screens and the opening count. Step 2.2 is built: the reorder list and supplier returns. Step 2.3: stock cost is built and locked (`STOCK_COST_ENABLED`) until CarVolf-API moves stock with the same rules; the slow-moving parts report is built and live. Step 2.4 is built: branch transfers. Step 2.5: the batch tables and rules are built and locked (`BATCHES_ENABLED`); the screens are next. The owner chose average cost on 23 Dec 2026; an accountant hasn't confirmed it, or that GST stays out, yet.
+- **Status:** approved, 22 Dec 2026. Step 2.1 is built (branch `Sufiyan/stock-counts`): counts, screens and the opening count. Step 2.2 is built: the reorder list and supplier returns. Step 2.3: stock cost is built and locked (`STOCK_COST_ENABLED`) until CarVolf-API moves stock with the same rules; the slow-moving parts report is built and live. Step 2.4 is built: branch transfers. Step 2.5 is built and locked (`BATCHES_ENABLED`): rules and screens. Next is porting cost and batches to CarVolf-API, then opening both locks; step 2.6 doesn't wait for that. The owner chose average cost on 23 Dec 2026; an accountant hasn't confirmed it, or that GST stays out, yet.
 - **Part of:** [product-lines-plan.md](product-lines-plan.md), section 7. Checked against `Sufiyan/product-lines` at `5cb14ab`.
 - **Covers:** the "Inventory Management plan" in the product lines handoff: stock counts, reorder list, supplier returns, branch transfers, stock value, batches and expiry, supplier bills.
 
@@ -179,7 +179,12 @@ stock_movement.batch_id  nullable; a move across two batches writes two rows
 - If batches don't add up to the stock, the next movement puts that right: stock with no batch becomes unnumbered, and stock missing from the batches comes off the earliest expiry. So turning a part on, a restore, or an app that moved stock without batches needs no repair job.
 - An opening count, or turning batches off for a part, makes what is there unnumbered. Empty batches stay on record for the job cards that used them.
 
-**Still to build:** the switch on a part, number and expiry when receiving, choosing a batch and approving expired stock when fitting, batches on the part's page, counting by batch, and the 30-day alert.
+**Screens:** Keep Batches on the part form; number and expiry on purchase orders, Part In and the phone's Stock In; a Batches card on the part's page; Batch beside a part on a job card; an Expiring filter in the catalogue and an alert for batches with 30 days or less.
+
+- Parts leave stock together at Work Complete, not one by one. So a job card line names the batch to take from first (`work_order_line.batch_id`) and why expired stock is allowed (`expired_reason`). If that batch runs short, the rest comes from the next to expire.
+- Set Batches on the part's page takes the place of counting by batch: count the total as usual, then split it. It must add up to the stock and writes nothing to the ledger.
+- One receipt line holds one batch. If two arrived, receive one, then the other.
+- Counter sales always take the earliest expiry, and can't sell expired stock.
 
 **Done when:** batches equal the total after random sequences of every kind of move, force-closed cards included; a phone completing a job card takes the same batch the web would.
 

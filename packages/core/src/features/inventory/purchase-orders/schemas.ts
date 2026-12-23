@@ -3,6 +3,7 @@ import { z } from "zod";
 import { documentTotals, rupeesToPaise, type DocumentTotals } from "../../../lib/money";
 import { fromMilli, toMilli } from "../../../lib/quantity";
 import { optionalDate, optionalText } from "../../../lib/validation";
+import { batchFields } from "../batches/fields";
 
 /*
  * Purchase order shapes shared by the form (client), the actions and the service (server).
@@ -92,6 +93,7 @@ export const receiveSchema = z.object({
           .refine((v) => /^\d+(\.\d{1,3})?$/.test(v), "Enter a quantity (up to 3 decimals).")
           .transform((v) => fromMilli(toMilli(v))),
         unitCost: optionalUnitCost,
+        ...batchFields,
       }),
     )
     .min(1),

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BatchesCard } from "@/features/inventory/batches/batches-card";
 import { notFound } from "next/navigation";
 import { History, Warehouse } from "lucide-react";
 import { DetailList } from "@/components/layout/detail-list";
@@ -185,6 +186,8 @@ export default async function PartPage({ params }: PageProps<"/inventory/parts/[
           )}
         </Card>
       </div>
+
+      {data.batches && <BatchesCard partId={p.id} name={p.name} unit={p.unit} branchName={data.activeBranch.name} onHand={here?.onHand ?? "0"} batches={data.batches} canEdit={rights.edit && !archivedAt} />}
 
       {track && (
       <Card id="stock-card" className="mt-4 scroll-mt-4 gap-0 pb-0">

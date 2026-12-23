@@ -116,6 +116,8 @@ export const partSchema = z
     rack: optionalText(20),
     shelf: optionalText(20),
     openingStock: optionalQty,
+    /** Left out by apps that don't know about batches: the part keeps what it has. */
+    trackBatches: z.boolean().optional(),
     description: optionalText(1000),
   })
   .refine((v) => !v.brandId || v.brandId !== CUSTOM_BRAND || !!v.brandCustom, { path: ["brandCustom"], message: "Enter the brand name." })
@@ -163,6 +165,7 @@ type StoredPart = {
   reorderLevel: string | null;
   maxLevel: string | null;
   description: string | null;
+  trackBatches?: boolean;
 };
 
 const paiseInput = (p: number | null) => (p == null ? "" : (p / 100).toFixed(2).replace(/\.00$/, ""));
@@ -202,6 +205,7 @@ export function partToInput(p: StoredPart, modelIds: string[], location: { rack:
     rack: location?.rack ?? "",
     shelf: location?.shelf ?? "",
     openingStock: "",
+    trackBatches: p.trackBatches ?? false,
     description: p.description ?? "",
   };
 }

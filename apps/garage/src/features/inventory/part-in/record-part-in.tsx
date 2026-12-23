@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Controller, useFieldArray, useForm } from "react-hook-form";
+import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { PackagePlus, Plus, Trash2 } from "lucide-react";
@@ -13,16 +13,17 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { FormField } from "@/components/forms/form-field";
 import { ComboboxInput, FormCombobox } from "@/components/forms/fields";
 import { useUnsavedChanges } from "@/components/forms/use-unsaved-changes";
+import { BatchFields } from "@/features/inventory/batches/batch-fields";
 import { recordPartIn } from "@bms-carvolf/core/features/inventory/part-in/actions";
 import { recordPartInSchema, type RecordPartInInput } from "@bms-carvolf/core/features/inventory/part-in/schemas";
 
 export type PartInOptions = {
   /** fits: the cars the part fits, "" when none are recorded. */
-  parts: { id: string; name: string; partNumber: string; fits: string; category: string | null; unit: string; purchasePrice: number | null }[];
+  parts: { id: string; name: string; partNumber: string; fits: string; category: string | null; unit: string; purchasePrice: number | null; keepsBatches: boolean }[];
   suppliers: { id: string; name: string }[];
 };
 
-const EMPTY_LINE = { partId: "", quantity: "1", unitCost: "" };
+const EMPTY_LINE = { partId: "", quantity: "1", unitCost: "", batchNo: "", expiresOn: "" };
 
 /** "Record Part In" on Inventory → Part In: parts received without a purchase order. */
 export function RecordPartInButton({ options, branchName }: { options: PartInOptions; branchName: string }) {
@@ -46,6 +47,7 @@ function RecordPartInSheet({ open, onOpenChange, options, branchName }: { open: 
     defaultValues: { supplierId: "", billNo: "", note: "", lines: [EMPTY_LINE] },
   });
   const { fields, append, remove } = useFieldArray({ control, name: "lines" });
+  const lines = useWatch({ control, name: "lines" });
   const e = formState.errors;
   const unsaved = useUnsavedChanges(open && formState.isDirty && !pending);
   const close = unsaved.guardOpenChange(onOpenChange);
@@ -126,6 +128,18 @@ function RecordPartInSheet({ open, onOpenChange, options, branchName }: { open: 
                   <Button type="button" variant="ghost" size="icon" className={i === 0 ? "sm:mt-7" : undefined} aria-label={`Remove part ${i + 1}`} disabled={fields.length === 1} onClick={() => remove(i)}>
                     <Trash2 />
                   </Button>
+                  {byId.get(lines?.[i]?.partId ?? "")?.keepsBatches && (
+                    <BatchFields
+                      name={byId.get(lines[i]!.partId)!.name}
+                      value={lines[i]!}
+                      onChange={(v) => {
+                        setValue(`lines.${i}.batchNo`, v.batchNo ?? "", { shouldDirty: true });
+                        setValue(`lines.${i}.expiresOn`, v.expiresOn ?? "", { shouldDirty: true });
+                      }}
+                      errors={le}
+                      className="sm:col-span-3"
+                    />
+                  )}
                 </div>
               );
             })}

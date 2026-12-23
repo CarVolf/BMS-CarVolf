@@ -129,7 +129,7 @@ describe.skipIf(!url)("stock batches (integration)", () => {
     await buy(s, "3", "OLD", GONE);
     await buy(s, "1", "TODAY", day(0));
     await expect(fit(s, "2")).rejects.toThrow(ExpiredStockError);
-    await expect(move(s, "-2")).rejects.toThrow(/3 litres of Paint \d+ can't be used without approval/);
+    await expect(move(s, "-2")).rejects.toThrow(/Paint \d+: only expired stock is left \(3 litres\)/);
     expect(await level(s)).toMatchObject({ onHand: 4 });
     expect(await usedBy(await fit(s, "2", { allowExpired: true }))).toEqual([["OLD", -1], ["TODAY", -1]]);
     await move(s, "-2", { reason: "damaged" }); // throwing it away needs no approval

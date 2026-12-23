@@ -9,6 +9,7 @@ import { liveInGarage } from "@bms-carvolf/database/scope";
 import { logActivity } from "../../server/audit";
 import { assertCan, ForbiddenError, type GarageContext } from "../../server/auth/session";
 import { StockError } from "../../server/inventory/stock";
+import { lineBatchSchema, type LineBatchInput } from "../inventory/batches/schemas";
 import { can, hasFeature } from "@bms-carvolf/authorization/access";
 import { fieldErrorsFrom, type ActionResult } from "../../lib/action";
 import { IMAGE_TYPES, imageProblem, UPLOAD_MAX_BYTES } from "../../lib/images";
@@ -19,7 +20,7 @@ import { lockVehicleOwner, OwnershipError, transferOwnership } from "../vehicles
 import { formLines, priceEstimate, resolveDiscount, subtotalOf } from "../estimates/schemas";
 import { createServiceOrderSchema, type CreateServiceOrderInput, type CreateServiceOrderValues, type Party } from "./create-schema";
 import { PurchaseOrderError } from "../inventory/purchase-orders/service";
-import { createWorkOrder, WorkOrderError, type PricedLineDraft } from "./service";
+import { createWorkOrder, setLineBatch, WorkOrderError, type PricedLineDraft } from "./service";
 import {
   addInspectionPoint,
   addRecommendation,
@@ -466,6 +467,23 @@ export async function addRequestToSheet(id: string, input: { text: string }): Pr
 export async function removeLine(id: string, lineId: string) {
   if (!isUuid(lineId)) return { ok: false as const, message: "That line is no longer on the job card." };
   return run("job_sheets", "edit", id, (ctx) => db.transaction((tx) => removeSheetLine(tx, ctx, id, lineId)), (r) => `${r.description} removed.`);
+}
+
+/** Which batch a part comes from. Allowing expired stock also needs the Inventory settings right. */
+export async function chooseBatch(id: string, lineId: string, input: LineBatchInput): Promise<ActionResult> {
+  if (!isUuid(lineId)) return { ok: false, message: "That line is no longer on the job card." };
+  const parsed = lineBatchSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Check the reason." };
+  return run(
+    "job_sheets",
+    "edit",
+    id,
+    (ctx) => {
+      if (parsed.data.expiredReason && !can(ctx.access, "inventory", "settings")) throw new WorkOrderError("Using expired stock needs the Inventory settings right. Ask your Garage Admin.");
+      return db.transaction((tx) => setLineBatch(tx, ctx, id, lineId, parsed.data));
+    },
+    (r) => `Batch saved for ${r.description}.`,
+  );
 }
 
 export async function addRecommendationToSheet(id: string, input: RecommendationFormInput): Promise<ActionResult> {

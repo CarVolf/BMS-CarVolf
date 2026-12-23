@@ -66,7 +66,8 @@ export function take(batches: Batch[], milli: number, rules: TakeRules): BatchPa
   const first = (b: Batch) => b.id !== null && Boolean(rules.prefer?.includes(b.id));
   const inOrder = [...sorted.filter(first), ...sorted.filter((b) => !first(b))];
   const fresh = inOrder.filter((b) => !b.expired);
-  const usable = !rules.forUse ? inOrder : rules.allowExpired ? [...fresh, ...inOrder.filter((b) => b.expired)] : fresh;
+  // Allowed expired stock is still taken last, unless it is the very batch asked for.
+  const usable = !rules.forUse ? inOrder : rules.allowExpired ? [...inOrder.filter(first), ...fresh.filter((b) => !first(b)), ...inOrder.filter((b) => b.expired && !first(b))] : fresh;
   const out: BatchPart[] = [];
   let left = milli;
   for (const batch of usable) {

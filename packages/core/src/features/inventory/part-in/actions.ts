@@ -11,6 +11,7 @@ import { StockError, adjustStock } from "../../../server/inventory/stock";
 import { fillWaitingSheets, lockSheetsWaitingFor } from "../../job-sheets/service";
 import { fieldErrorsFrom, type ActionResult } from "../../../lib/action";
 import { formatQty } from "../../../lib/quantity";
+import { batchOf } from "../batches/fields";
 import { partInNote, recordPartInSchema, type RecordPartInInput } from "./schemas";
 
 /**
@@ -54,7 +55,7 @@ export async function recordPartIn(input: RecordPartInInput): Promise<ActionResu
         await adjustStock(
           tx,
           { garageId: g, branchId: ctx.branch.id, partId: l.partId, userId: ctx.user.id },
-          { quantity: l.quantity, reason: "purchase_receipt", unitCost: l.unitCost, refType: sup ? "supplier" : undefined, refId: sup?.id, note },
+          { quantity: l.quantity, reason: "purchase_receipt", unitCost: l.unitCost, refType: sup ? "supplier" : undefined, refId: sup?.id, note, batch: batchOf(l) },
         );
       }
       await fillWaitingSheets(tx, ctx, waiting, `Part In${v.billNo ? ` (bill ${v.billNo})` : ""}`);

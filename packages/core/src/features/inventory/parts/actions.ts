@@ -8,7 +8,7 @@ import { garagePartBrand, garagePartCategory, part, workOrder, workOrderLine, pa
 import type { Tx } from "../../../server/db/types";
 import { logActivity } from "../../../server/audit";
 import { assertCan, ForbiddenError, type GarageContext } from "../../../server/auth/session";
-import { StockError, adjustStock, isStockTracked, setBinLocation } from "../../../server/inventory/stock";
+import { StockError, adjustStock, isStockTracked, setBinLocation, setBatchTracking } from "../../../server/inventory/stock";
 import { getInventorySettings } from "../../settings/settings-store";
 import { fillWaitingSheets, lockSheetsWaitingFor } from "../../job-sheets/service";
 import { fieldErrorsFrom, type ActionResult } from "../../../lib/action";
@@ -156,6 +156,7 @@ export async function createPart(input: PartInput): Promise<ActionResult<{ id: s
       const [p] = await tx.insert(part).values({ garageId: ctx.garage.id, ...row, partNumber }).returning({ id: part.id, partNumber: part.partNumber });
       await writeCompatibility(tx, p!.id, v);
       await writeLocation(tx, ctx, p!.id, v);
+      if (v.trackBatches) await setBatchTracking(tx, { garageId: ctx.garage.id, partId: p!.id }, true);
       if (v.openingStock && toMilli(v.openingStock) > 0) {
         await adjustStock(
           tx,
@@ -205,14 +206,17 @@ export async function updatePart(id: string, input: PartInput): Promise<ActionRe
       await tx.update(part).set(next).where(and(eq(part.id, id), eq(part.garageId, ctx.garage.id)));
       await writeCompatibility(tx, id, v);
       await writeLocation(tx, ctx, id, v);
+      const batches = v.trackBatches !== undefined && v.trackBatches !== before.trackBatches;
+      if (batches) await setBatchTracking(tx, { garageId: ctx.garage.id, partId: id }, v.trackBatches!);
       const changed = Object.fromEntries(
         Object.entries(next).filter(([k, val]) => JSON.stringify(val) !== JSON.stringify(before[k as keyof typeof before])),
       );
       const prev = Object.fromEntries(Object.keys(changed).map((k) => [k, before[k as keyof typeof before]]));
-      await logActivity(tx, ctx, { action: "update", entityType: "part", entityId: id, summary: `Updated ${next.name} (${v.partNumber})`, before: prev, after: changed });
+      await logActivity(tx, ctx, { action: "update", entityType: "part", entityId: id, summary: `Updated ${next.name} (${v.partNumber})${batches ? `; ${v.trackBatches ? "started" : "stopped"} keeping batches` : ""}`, before: prev, after: changed });
     });
   } catch (err) {
     if (isUniqueViolation(err)) return DUPLICATE_NUMBER;
+    if (err instanceof StockError) return { ok: false, message: err.message };
     throw err;
   }
   return { ok: true, data: { id }, message: "Part updated." };

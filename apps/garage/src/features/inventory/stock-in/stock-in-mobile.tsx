@@ -1,5 +1,6 @@
 "use client";
 
+import { BatchFields } from "@/features/inventory/batches/batch-fields";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -23,7 +24,7 @@ import { cn } from "@bms-carvolf/ui/utils";
  * activity log behave exactly the same.
  */
 
-export type StockInPart = { id: string; name: string; partNumber: string; fits: string; unit: string; purchasePrice: number | null };
+export type StockInPart = { id: string; name: string; partNumber: string; fits: string; unit: string; purchasePrice: number | null; keepsBatches: boolean };
 type Mode = "po" | "manual";
 
 const rupees = (paise: number | null | undefined) => (paise == null ? "" : String(paise / 100));
@@ -61,6 +62,7 @@ function ReceivePo({ pos, byNumber, branchName }: { pos: ReceivablePo[]; byNumbe
   const [pending, start] = useTransition();
   const [poId, setPoId] = useState(pos[0]?.id ?? "");
   const [qty, setQty] = useState<Record<string, string>>({});
+  const [batch, setBatch] = useState<Record<string, { batchNo?: string; expiresOn?: string }>>({});
   const po = pos.find((p) => p.id === poId);
 
   if (!pos.length) {
@@ -94,7 +96,7 @@ function ReceivePo({ pos, byNumber, branchName }: { pos: ReceivablePo[]; byNumbe
   function save() {
     if (!po) return;
     const lines = po.lines
-      .map((l) => ({ lineId: l.id, quantity: qty[l.id] ?? "", unitCost: rupees(l.unitCost) }))
+      .map((l) => ({ lineId: l.id, quantity: qty[l.id] ?? "", unitCost: rupees(l.unitCost), ...batch[l.id] }))
       .filter((l) => (safeMilli(l.quantity) ?? 0) > 0);
     if (!lines.length) {
       toast.error("Enter what arrived, or scan the parts.");
@@ -108,6 +110,7 @@ function ReceivePo({ pos, byNumber, branchName }: { pos: ReceivablePo[]; byNumbe
       }
       toast.success(r.message);
       setQty({});
+      setBatch({});
       router.refresh();
     });
   }
@@ -161,6 +164,7 @@ function ReceivePo({ pos, byNumber, branchName }: { pos: ReceivablePo[]; byNumbe
                       hint={`Up to ${formatQty(fromMilli(remaining), l.unit)}`}
                     />
                   )}
+                  {!done && l.keepsBatches && <BatchFields name={l.partName} value={batch[l.id] ?? {}} onChange={(v) => setBatch((b) => ({ ...b, [l.id]: v }))} />}
                 </li>
               );
             })}
@@ -177,7 +181,7 @@ function ReceivePo({ pos, byNumber, branchName }: { pos: ReceivablePo[]; byNumbe
 
 /* ---------- Without a purchase order ---------- */
 
-type ManualLine = { partId: string; quantity: string; unitCost: string };
+type ManualLine = { partId: string; quantity: string; unitCost: string; batchNo?: string; expiresOn?: string };
 
 function ManualIn({ parts, byNumber, suppliers, branchName }: { parts: StockInPart[]; byNumber: Map<string, StockInPart>; suppliers: { id: string; name: string }[]; branchName: string }) {
   const router = useRouter();
@@ -294,6 +298,7 @@ function ManualIn({ parts, byNumber, suppliers, branchName }: { parts: StockInPa
                       />
                     </div>
                   </div>
+                  {p.keepsBatches && <BatchFields name={p.name} value={l} onChange={(v) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, ...v } : x)))} />}
                 </li>
               );
             })}

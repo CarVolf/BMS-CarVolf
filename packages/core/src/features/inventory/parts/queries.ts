@@ -11,6 +11,7 @@ import {
   partCompatibility,
   purchaseOrder,
   purchaseOrderLine,
+  stockBatch,
   stockLevel,
   stockMovement,
   user,
@@ -24,11 +25,15 @@ import { requireModule } from "../../../server/auth/session";
 import { offsetOf, type ListParams } from "../../../lib/list-params";
 import { getVehicleMaster } from "../../master/vehicle-master";
 import { availableOf, withRunningBalance } from "./stock-helpers";
+import { BATCHES_ENABLED } from "@bms-carvolf/config/inventory";
+import { batchesOf } from "../batches/queries";
+import { EXPIRY_ALERT_DAYS } from "../batches/schemas";
 import { getInventorySettings } from "../../settings/settings-store";
 import type { StockReasonKey } from "./schemas";
 
 export const PART_SORT = ["name", "number", "price", "available"] as const;
-export const STOCK_FILTERS = ["in_stock", "low_stock", "out_of_stock"] as const;
+export const STOCK_FILTERS = ["in_stock", "low_stock", "out_of_stock", "expiring"] as const;
+const expiring = () => sql`exists (select 1 from ${stockBatch} sb where sb.part_id = ${part.id} and sb.branch_id = ${stockLevel.branchId} and sb.garage_id = ${part.garageId} and sb.on_hand > 0 and sb.expires_on <= (now() at time zone 'Asia/Kolkata')::date + ${sql.raw(String(EXPIRY_ALERT_DAYS))})`;
 
 /**
  * `untracked`: the garage doesn't count stock, so the stock filter reads part.is_available. Set by the server, never from the URL.
@@ -100,13 +105,15 @@ function partWhere(garageId: string, q: string | undefined, f: PartFilters): SQL
   const stock = f.untracked
     ? f.stock === "out_of_stock"
       ? eq(part.isAvailable, false)
-      : f.stock === "low_stock"
+      : f.stock === "low_stock" || f.stock === "expiring"
         ? sql`false`
         : f.stock === "in_stock"
           ? eq(part.isAvailable, true)
           : undefined
     : f.stock === "out_of_stock"
       ? sql`${availableSql} <= 0`
+      : f.stock === "expiring"
+        ? BATCHES_ENABLED ? expiring() : sql`false`
       : f.stock === "low_stock"
         ? sql`${availableSql} > 0 and ${availableSql} <= ${reorderSql}`
         : f.stock === "in_stock"
@@ -374,6 +381,8 @@ export async function getPart(id: string) {
     models,
     levels: levels.map((l) => (track ? { ...l, available: availableOf(l.onHand, l.reserved) } : { ...l, onHand: "0", reserved: "0", available: "0" })),
     activeBranch: ctx.branch,
+    /** Null unless this part keeps batches. */
+    batches: track && BATCHES_ENABLED && row.part.trackBatches ? ((await batchesOf(db, { garageId: g, branchId: ctx.branch.id }, [id])).get(id) ?? []) : null,
     ledger: track ? rows : [],
     trackQuantity: track,
   };

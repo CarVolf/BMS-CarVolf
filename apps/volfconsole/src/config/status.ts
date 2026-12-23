@@ -92,6 +92,7 @@ export const invoiceStatus = {
 export const stockStatus = {
   in_stock: { label: "In Stock", color: "success" },
   low_stock: { label: "Low Stock", color: "warning" },
+  expiring: { label: "Expiring", color: "warning" },
   out_of_stock: { label: "Out of Stock", color: "error" },
 } as const satisfies Record<string, { label: string; color: TagColor }>;
 

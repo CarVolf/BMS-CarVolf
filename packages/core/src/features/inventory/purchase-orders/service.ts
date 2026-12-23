@@ -8,6 +8,7 @@ import { notify } from "../../notifications/notify";
 import type { GarageContext } from "../../../server/auth/session";
 import { receiveStock } from "../../../server/inventory/stock";
 import { fromMilli, toMilli } from "../../../lib/quantity";
+import type { BatchKey } from "../../../lib/stock-batches";
 import { fillWaitingSheets, lockSheetsWaitingFor } from "../../job-sheets/service";
 import { poTotals, statusAfterReceipt, type PoStatus } from "./schemas";
 import { purchaseOrderStatus } from "../../../config/status";
@@ -239,6 +240,8 @@ export type ReceiptLine = {
   quantity: string;
   /** Paise. Updates the line's unit cost when set; null/undefined keeps it. */
   unitCost?: number | null;
+  /** For parts that keep batches; ignored for the rest. */
+  batch?: BatchKey | null;
 };
 
 /**
@@ -318,7 +321,7 @@ export async function receivePurchaseOrder(
     await receiveStock(
       tx,
       { garageId: g, branchId: po.branchId, partId: line.partId, userId: ctx.user.id },
-      { quantity: fromMilli(q), unitCost, purchaseOrderLineId: line.id, note: po.number },
+      { quantity: fromMilli(q), unitCost, purchaseOrderLineId: line.id, note: po.number, batch: r.batch },
     );
     received.push({ part: line.partName, quantity: fromMilli(q) });
   }

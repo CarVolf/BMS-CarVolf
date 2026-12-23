@@ -3,7 +3,9 @@ import { getInventorySettings } from "../settings/settings-store";
 import { notGarageAdmin } from "../staff/plan-count";
 import { and, asc, desc, eq, gt, sql } from "drizzle-orm";
 import { db } from "../../server/db";
-import { branch, garage, garageSubscription, invoice, job, part, plan, staff, stockLevel, workOrder } from "@bms-carvolf/database/schema";
+import { branch, garage, garageSubscription, invoice, job, part, plan, staff, stockBatch, stockLevel, workOrder } from "@bms-carvolf/database/schema";
+import { BATCHES_ENABLED } from "@bms-carvolf/config/inventory";
+import { EXPIRY_ALERT_DAYS } from "../inventory/batches/schemas";
 import { liveInGarage } from "@bms-carvolf/database/scope";
 import type { DbOrTx } from "../../server/db/types";
 import { can, type Access } from "@bms-carvolf/authorization/access";
@@ -18,7 +20,7 @@ import type { Severity } from "./rules";
  * sheets cover the active branch; plan limits cover the garage. Every query filters by garage.
  */
 
-export type AlertKey = "low_stock" | "overdue_invoices" | "awaiting_parts" | "branch_limit" | "staff_limit";
+export type AlertKey = "low_stock" | "expiring_stock" | "overdue_invoices" | "awaiting_parts" | "branch_limit" | "staff_limit";
 
 export type BusinessAlert = {
   key: AlertKey;
@@ -95,6 +97,40 @@ async function markedOutOfStock(conn: DbOrTx, s: AlertScope): Promise<BusinessAl
     body: "Raise a purchase order, or mark them In Stock when they arrive.",
     href: "/inventory/parts?stock=out_of_stock",
     items: rows.map((r) => ({ id: r.id, label: r.name, detail: r.partNumber, href: `/inventory/parts/${r.id}` })),
+  };
+}
+
+/** Batches at the branch that have expired or are about to. */
+async function expiringStock(conn: DbOrTx, s: AlertScope): Promise<BusinessAlert | null> {
+  if (!BATCHES_ENABLED) return null;
+  const days = sql<number>`(${stockBatch.expiresOn} - (now() at time zone 'Asia/Kolkata')::date)::int`;
+  const rows = await conn
+    .select({
+      id: stockBatch.id,
+      partId: part.id,
+      name: part.name,
+      unit: part.unit,
+      batchNo: stockBatch.batchNo,
+      onHand: stockBatch.onHand,
+      days,
+      total: sql<number>`count(*) over ()::int`,
+      expired: sql<number>`(count(*) filter (where ${days} < 0) over ())::int`,
+    })
+    .from(stockBatch)
+    .innerJoin(part, eq(part.id, stockBatch.partId))
+    .where(and(eq(stockBatch.garageId, s.garageId), eq(stockBatch.branchId, s.branchId), gt(stockBatch.onHand, "0"), sql`${days} <= ${sql.raw(String(EXPIRY_ALERT_DAYS))}`, liveInGarage(part, s.garageId, eq(part.trackBatches, true))))
+    .orderBy(asc(stockBatch.expiresOn), asc(part.name))
+    .limit(TOP);
+  if (rows.length === 0) return null;
+  const { total, expired } = rows[0]!;
+  const when = (d: number) => (d < 0 ? `expired ${plural(-d, "day")} ago` : d === 0 ? "last day today" : `${plural(d, "day")} left`);
+  return {
+    key: "expiring_stock",
+    severity: expired > 0 ? "critical" : "warning",
+    title: expired === total ? `${plural(total, "batch", "batches")} expired` : `${plural(total, "batch", "batches")} expiring within ${EXPIRY_ALERT_DAYS} days`,
+    body: expired > 0 && expired < total ? `${expired} already expired.` : expired ? "Write off what can't be used." : "Use these first.",
+    href: "/inventory/parts?stock=expiring",
+    items: rows.map((r) => ({ id: r.id, label: r.name, detail: `${r.batchNo ? `Batch ${r.batchNo} · ` : ""}${formatQty(r.onHand, r.unit)} · ${when(r.days)}`, href: `/inventory/parts/${r.partId}` })),
   };
 }
 
@@ -224,7 +260,7 @@ const SEVERITY_ORDER: Record<Severity, number> = { critical: 0, warning: 1, info
 /** Alerts this person may see (module "view" on the screen each links to), most severe first. */
 export async function loadBusinessAlerts(s: AlertScope, conn: DbOrTx = db): Promise<BusinessAlert[]> {
   const jobs: Promise<BusinessAlert | BusinessAlert[] | null>[] = [];
-  if (can(s.access, "inventory")) jobs.push(lowStock(conn, s));
+  if (can(s.access, "inventory")) jobs.push(lowStock(conn, s), expiringStock(conn, s));
   if (can(s.access, "payments")) jobs.push(overdueInvoices(conn, s));
   if (can(s.access, "job_sheets")) jobs.push(awaitingParts(conn, s));
   if (can(s.access, "subscription")) jobs.push(planLimits(conn, s));
