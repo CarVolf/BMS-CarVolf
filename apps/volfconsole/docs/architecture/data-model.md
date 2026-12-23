@@ -81,6 +81,7 @@ verification                     │       │       │              ├─ wor
 - `supplier_return` and `supplier_return_line` are goods sent back, against an order's line or a Part In's ledger row. The order's received quantity stays; `total` is the credit due; `stock_moved` says whether stock went out (`supplier_return` in `stock_movement`).
 - `stock_transfer` and `stock_transfer_line` are goods between two branches: `transfer_out` at the source when sent, `transfer_in` at the destination when received (or at the source when brought back). What is on the road is quantity − received − returned − written off.
 - `stock_level.value` and `unit_cost` are what the stock on hand cost (a weighted average per part and branch, before GST), and `stock_movement.value` what each movement added. Null means not costed: worth on hand × `part.purchase_price`. Written only while `STOCK_COST_ENABLED` is on (`packages/config/src/inventory.ts`).
+- `stock_batch` splits the stock of a part with `track_batches` by batch number and expiry, per branch; its rows add up to `stock_level.on_hand`, and `stock_movement.batch_id` says which one a movement touched (two batches, two rows). Written only while `BATCHES_ENABLED` is on.
 - Module keys live in code (`packages/config/src/modules.ts`, phase 1) so routes, navigation, gating and the role matrix share one list.
 - `garage_subscription` keeps history; a partial unique index allows one live row (`trialing`, `active`, `past_due`) per garage.
 

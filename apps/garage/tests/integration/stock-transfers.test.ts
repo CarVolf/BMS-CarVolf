@@ -23,6 +23,7 @@ vi.mock("@bms-carvolf/core/server/auth/session", () => {
 });
 const lock = vi.hoisted(() => ({ on: false }));
 vi.mock("@bms-carvolf/config/inventory", () => ({
+  BATCHES_ENABLED: false,
   get STOCK_COST_ENABLED() {
     return lock.on;
   },

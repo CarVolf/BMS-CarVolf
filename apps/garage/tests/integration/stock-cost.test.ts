@@ -11,6 +11,7 @@ import { stockReport } from "@bms-carvolf/core/features/reports/queries";
 /* Stock carrying its cost, with the lock open: the real stock functions against a real database. */
 const lock = vi.hoisted(() => ({ on: true }));
 vi.mock("@bms-carvolf/config/inventory", () => ({
+  BATCHES_ENABLED: false,
   get STOCK_COST_ENABLED() {
     return lock.on;
   },

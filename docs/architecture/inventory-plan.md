@@ -1,6 +1,6 @@
 # Stage 2: Inventory Management plan
 
-- **Status:** approved, 22 Dec 2026. Step 2.1 is built (branch `Sufiyan/stock-counts`): counts, screens and the opening count. Step 2.2 is built: the reorder list and supplier returns. Step 2.3: stock cost is built and locked (`STOCK_COST_ENABLED`) until CarVolf-API moves stock with the same rules; the slow-moving parts report is built and live. Step 2.4 is built: branch transfers. Step 2.5 is next. The owner chose average cost on 23 Dec 2026; an accountant hasn't confirmed it, or that GST stays out, yet.
+- **Status:** approved, 22 Dec 2026. Step 2.1 is built (branch `Sufiyan/stock-counts`): counts, screens and the opening count. Step 2.2 is built: the reorder list and supplier returns. Step 2.3: stock cost is built and locked (`STOCK_COST_ENABLED`) until CarVolf-API moves stock with the same rules; the slow-moving parts report is built and live. Step 2.4 is built: branch transfers. Step 2.5: the batch tables and rules are built and locked (`BATCHES_ENABLED`); the screens are next. The owner chose average cost on 23 Dec 2026; an accountant hasn't confirmed it, or that GST stays out, yet.
 - **Part of:** [product-lines-plan.md](product-lines-plan.md), section 7. Checked against `Sufiyan/product-lines` at `5cb14ab`.
 - **Covers:** the "Inventory Management plan" in the product lines handoff: stock counts, reorder list, supplier returns, branch transfers, stock value, batches and expiry, supplier bills.
 
@@ -168,6 +168,18 @@ stock_movement.batch_id  nullable; a move across two batches writes two rows
 - **Expired stock** is skipped automatically. If only expired stock is left, issuing is refused unless someone with the Inventory settings right gives a reason.
 - An "expiring in 30 days" alert joins the existing alerts, worked out when read, so it needs no scheduled job.
 - The first form is number and expiry. Shelf life after opening (paint, hardener) is left to stage 3.
+
+**Built:** `lib/stock-batches.ts` (which batch a movement takes from or adds to), `server/inventory/batches.ts` and `moveBatches` in `stock.ts`. To port to CarVolf-API with the cost files in section 7, and both locks opened together.
+
+**Settled while building:**
+
+- Stock nobody identified sits in one unnumbered batch per part and branch. It is the only one that can go below zero: a job card closed before its part arrived used something from no known batch. The next receipt pays it back first.
+- Expired stock is skipped for job cards, counter sales and transfers. Writing off, returning and correcting take it, earliest expiry first. A part is good through the date printed on it.
+- Goods come back to the batch they left: voided sales, cancelled returns, and transfers, which carry their batches to the other branch. A supplier return takes first from the batch those goods came in on.
+- If batches don't add up to the stock, the next movement puts that right: stock with no batch becomes unnumbered, and stock missing from the batches comes off the earliest expiry. So turning a part on, a restore, or an app that moved stock without batches needs no repair job.
+- An opening count, or turning batches off for a part, makes what is there unnumbered. Empty batches stay on record for the job cards that used them.
+
+**Still to build:** the switch on a part, number and expiry when receiving, choosing a batch and approving expired stock when fitting, batches on the part's page, counting by batch, and the 30-day alert.
 
 **Done when:** batches equal the total after random sequences of every kind of move, force-closed cards included; a phone completing a job card takes the same batch the web would.
 

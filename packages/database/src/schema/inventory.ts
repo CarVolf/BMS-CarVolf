@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, date, index, integer, jsonb, pgTable, primaryKey, smallint, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, date, index, integer, jsonb, pgTable, primaryKey, smallint, text, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { partType, purchaseOrderStatus, stockCountKind, stockCountStatus, stockReason, stockTransferStatus } from "./enums";
 import { idempotencyKey, money, pk, qty, rateBp, rowVersion, softDelete, timestamps, tstz } from "./_columns";
 import { user } from "./auth";
@@ -79,6 +79,8 @@ export const part = pgTable(
     isAvailable: boolean().notNull().default(true),
     /** The Inventory Master item this part was imported from; the part is the garage's own copy. */
     inventoryMasterId: uuid().references(() => inventoryMaster.id, { onDelete: "set null" }),
+    /** Keeps batches (number and expiry): for paint, coatings and chemicals, not for most parts. */
+    trackBatches: boolean().notNull().default(false),
     imageKeys: text().array().notNull().default([]),
     isActive: boolean().notNull().default(true),
     ...timestamps,
@@ -134,6 +136,36 @@ export const stockLevel = pgTable(
   ],
 );
 
+/**
+ * What is on hand of a part that keeps batches, by batch number and expiry. Its rows add up to
+ * stock_level.on_hand; the row with neither is stock nobody identified, and the only one that can go
+ * below zero. Empty rows stay, for the movements that point at them.
+ */
+export const stockBatch = pgTable(
+  "stock_batch",
+  {
+    id: pk(),
+    garageId: garageId(),
+    partId: uuid()
+      .notNull()
+      .references(() => part.id, { onDelete: "cascade" }),
+    branchId: uuid()
+      .notNull()
+      .references(() => branch.id, { onDelete: "cascade" }),
+    batchNo: text(),
+    /** The last day it can be used. */
+    expiresOn: date(),
+    onHand: qty().notNull().default("0"),
+    receivedAt: tstz().notNull().defaultNow(),
+  },
+  (t) => [
+    // The same batch received twice is one batch.
+    unique("stock_batch_uq").on(t.partId, t.branchId, t.batchNo, t.expiresOn).nullsNotDistinct(),
+    index("stock_batch_garage_expiry_idx").on(t.garageId, t.branchId, t.expiresOn),
+    check("stock_batch_on_hand", sql`${t.onHand} >= 0 or (${t.batchNo} is null and ${t.expiresOn} is null)`),
+  ],
+);
+
 export const stockMovement = pgTable(
   "stock_movement",
   {
@@ -151,6 +183,8 @@ export const stockMovement = pgTable(
     unitCost: money(),
     /** What it added to the stock's value, in paise; negative going out. Null when stock wasn't costed. */
     value: money(),
+    /** The batch it moved, for a part that keeps them. A move across two batches is two rows. */
+    batchId: uuid().references(() => stockBatch.id, { onDelete: "set null" }),
     /** What caused it: purchase_order_line, work_order_line, transfer… */
     refType: text(),
     refId: uuid(),
@@ -162,6 +196,7 @@ export const stockMovement = pgTable(
     index("stock_movement_part_idx").on(t.partId, t.branchId, t.createdAt),
     index("stock_movement_garage_created_idx").on(t.garageId, t.createdAt),
     index("stock_movement_ref_idx").on(t.refType, t.refId),
+    index("stock_movement_batch_idx").on(t.batchId).where(sql`${t.batchId} is not null`),
     check("stock_movement_nonzero", sql`${t.quantity} <> 0`),
   ],
 );

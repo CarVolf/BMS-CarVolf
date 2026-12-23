@@ -124,7 +124,7 @@ export async function createSupplierReturn(tx: Tx, ctx: ReturnActor, input: Supp
   if (stockMoved) {
     for (const l of inPartOrder(lines)) {
       try {
-        await adjustStock(tx, { garageId: g, branchId: src.branchId, partId: l.partId, userId: ctx.user.id }, { quantity: `-${l.quantity}`, reason: "supplier_return", unitCost: l.unitCost, refType: "supplier_return", refId: row!.id, note: number });
+        await adjustStock(tx, { garageId: g, branchId: src.branchId, partId: l.partId, userId: ctx.user.id }, { quantity: `-${l.quantity}`, reason: "supplier_return", unitCost: l.unitCost, refType: "supplier_return", refId: row!.id, note: number, arrivedOn: src.by === "stockMovementId" ? { movementId: l.lineId } : { refType: "purchase_order_line", refId: l.lineId } });
       } catch (err) {
         if (err instanceof StockError) throw new SupplierReturnError(`${l.name}: ${err.message}`);
         throw err;

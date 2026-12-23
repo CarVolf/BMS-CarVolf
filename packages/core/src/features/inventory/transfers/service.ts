@@ -144,9 +144,13 @@ export async function sendTransfer(tx: Tx, ctx: TransferActor, id: string): Prom
     }
   }
   // What they cost goes with them.
-  const out = await tx.select({ partId: stockMovement.partId, value: stockMovement.value }).from(stockMovement).where(and(eq(stockMovement.garageId, g), eq(stockMovement.refType, "stock_transfer"), eq(stockMovement.refId, t.id)));
+  const out = await tx
+    .select({ partId: stockMovement.partId, value: sql<string | null>`case when bool_or(${stockMovement.value} is null) then null else -sum(${stockMovement.value}) end` })
+    .from(stockMovement)
+    .where(and(eq(stockMovement.garageId, g), eq(stockMovement.refType, "stock_transfer"), eq(stockMovement.refId, t.id)))
+    .groupBy(stockMovement.partId);
   for (const o of out) {
-    if (o.value !== null) await tx.update(stockTransferLine).set({ value: -o.value }).where(and(eq(stockTransferLine.transferId, t.id), eq(stockTransferLine.garageId, g), eq(stockTransferLine.partId, o.partId)));
+    if (o.value !== null) await tx.update(stockTransferLine).set({ value: Number(o.value) }).where(and(eq(stockTransferLine.transferId, t.id), eq(stockTransferLine.garageId, g), eq(stockTransferLine.partId, o.partId)));
   }
   await tx.update(stockTransfer).set({ status: "sent", sentBy: ctx.user.id, sentAt: sql`now()` }).where(and(eq(stockTransfer.id, t.id), eq(stockTransfer.garageId, g)));
   await logActivity(tx, ctx, { action: "status_change", entityType: "stock_transfer", entityId: t.id, summary: `Sent ${t.number}: ${plural(lines.length)} from ${from.name} to ${to.name}`, before: { status: "draft" }, after: { status: "sent" } });

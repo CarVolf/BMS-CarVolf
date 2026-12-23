@@ -45,6 +45,7 @@ export const BACKUP_TABLES: Record<string, Entry> = {
   part: { mode: "restore", scope: G },
   part_compatibility: { mode: "restore", scope: child("part_id", "part") },
   stock_level: { mode: "restore", scope: G },
+  stock_batch: { mode: "restore", scope: G },
   stock_movement: { mode: "restore", scope: G },
   stock_count: { mode: "restore", scope: G },
   stock_count_line: { mode: "restore", scope: G },

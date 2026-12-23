@@ -17,7 +17,7 @@ export type MovedCost = { value: number | null; unit: number | null };
 export type CostIn = { unit: number } | { total: number };
 
 /** a × b ÷ d, rounded half away from zero. Exact: a value times a quantity can pass 2^53. */
-function mulDiv(a: number, b: number, d: number): number {
+export function mulDiv(a: number, b: number, d: number): number {
   const n = BigInt(a) * BigInt(b);
   const div = BigInt(d);
   const zero = BigInt(0);
