@@ -55,6 +55,7 @@ describe("purchase orders", () => {
     expect(activeNavKey(nav, "/inventory/purchase-orders")).toBe("purchase_orders");
     expect(activeNavKey(nav, "/inventory/suppliers")).toBe("inventory");
     expect(activeNavKey(nav, "/inventory/part-in")).toBe("purchase_orders");
+    expect(activeNavKey(nav, "/inventory/reorder")).toBe("purchase_orders");
     expect(activeNavKey(nav, "/inventory/suppliers/01a1eed7-d1ba-7bd7-90df-b6a73252c084")).toBe("inventory");
     expect(activeNavKey(nav, "/inventory/parts")).toBe("inventory");
   });

@@ -68,8 +68,8 @@ export const NAV_ENTRIES = [
     tabs: ["invoices", "payments", { module: "payments", href: "/payments/outstanding", label: "Outstandings" }],
     icon: "invoices",
   },
-  // Purchase Orders and Part In share one tab bar (PURCHASE_TABS), so both light this item; Suppliers sit under Inventory.
-  { key: "purchase_orders", label: "Purchase Orders", group: "finance", modules: ["inventory"], href: "/inventory/purchase-orders", icon: "purchase_orders", match: ["/inventory/purchase-orders", "/inventory/part-in"] },
+  // Purchase Orders, the Reorder List and Part In share one tab bar (PURCHASE_TABS), so all light this item; Suppliers sit under Inventory.
+  { key: "purchase_orders", label: "Purchase Orders", group: "finance", modules: ["inventory"], href: "/inventory/purchase-orders", icon: "purchase_orders", match: ["/inventory/purchase-orders", "/inventory/reorder", "/inventory/part-in"] },
 
   // Opens on the parts list and stays lit on suppliers too; Purchase Orders has its own entry.
   { key: "inventory", label: "Inventory", group: "inventory", modules: ["inventory"], match: ["/inventory"] },

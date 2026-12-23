@@ -1,6 +1,6 @@
 # Stage 2: Inventory Management plan
 
-- **Status:** approved, 22 Dec 2026. Step 2.1 is built (branch `Sufiyan/stock-counts`): counts, screens and the opening count. Step 2.2 is next.
+- **Status:** approved, 22 Dec 2026. Step 2.1 is built (branch `Sufiyan/stock-counts`): counts, screens and the opening count. Step 2.2: the reorder list is built; supplier returns are next.
 - **Part of:** [product-lines-plan.md](product-lines-plan.md), section 7. Checked against `Sufiyan/product-lines` at `5cb14ab`.
 - **Covers:** the "Inventory Management plan" in the product lines handoff: stock counts, reorder list, supplier returns, branch transfers, stock value, batches and expiry, supplier bills.
 
@@ -76,10 +76,11 @@ stock_count_line  id, garage_id, count_id, part_id, counted, on_hand_when_counte
 
 ## 6. Step 2.2: Reorder list and supplier returns
 
-**Reorder list** (`/inventory/reorder`): parts at or below their reorder level at the chosen branches.
+**Reorder list** (`/inventory/reorder`): parts at or below their reorder level at the active branch.
 
 - Listed: parts with a reorder level, plus any part an open job card is waiting for.
-- **Suggested quantity** = max level (or reorder level, if none) − available − already on order. On order counts placed orders not fully received and job cards' own drafts.
+- **Suggested quantity** = max level (or twice the reorder level, if none, as the Reorder button does) − available − already on order + what open jobs wait for. Topping up only to the reorder level would leave the part on the list.
+- **On order** counts every open order at the branch: placed ones not fully received, and all drafts, a job card's own included. A draft made from the list takes its parts off it.
 - Shows the last supplier and price, from the latest receipt.
 - Tick lines, adjust, **Create Draft Orders**: one draft per supplier and branch. Lines with no known supplier go to the default supplier, or ask.
 - Without counting, it lists parts marked Out of Stock, with quantities left to the user.
@@ -191,7 +192,7 @@ Counting on a phone is where this is most useful. The web screens will work at p
 | --- | --- | --- |
 | 2.1 | Who approves a count? | Garage Admin, through the Inventory settings right. A business can give it to a manager, but that right also shows supplier bank details |
 | 2.1 | Should a business turn on Track Inventory itself? | No, keep it with CarVolf for now. With an opening count ready, it takes one step |
-| 2.2 | Suggest up to max level? | Yes, and up to the reorder level where no max is set |
+| 2.2 | Suggest up to max level? | Yes, and up to twice the reorder level where no max is set (changed while building; see section 6) |
 | 2.3 | Average cost or first-in-first-out? | Average. **Confirm with an accountant**, with GST left out for businesses that claim it |
 | 2.4 | Must the receiving branch confirm? | Yes |
 | 2.4 | Transfers between branches with different GSTINs | Refuse until an accountant confirms the documents |
