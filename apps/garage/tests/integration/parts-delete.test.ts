@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { Pool } from "pg";
 import * as schema from "@bms-carvolf/database/schema";
 
@@ -231,5 +231,23 @@ describe.skipIf(!url)("parts delete and archive (integration)", () => {
     expect(r.message).toContain("already deleted");
     expect((await actions.deleteParts({ ids: [] })).ok).toBe(false);
     expect((await actions.restoreParts({ ids: [ids.C!] })).message).toContain("no longer archived");
+  });
+
+  it("says the part was just used when something the check doesn't know points at it", async () => {
+    asGarage(["view", "delete"]);
+    // Stands in for a document line added between the check and the delete.
+    const table = `part_race_${stamp.toLowerCase()}`;
+    const [p] = await db.insert(schema.part).values({ garageId, partNumber: `RACE-${stamp}`, name: "Fog lamp", sellingPrice: 10000 }).returning();
+    ids.R = p!.id;
+    await db.execute(sql.raw(`create table "${table}" (part_id uuid references part(id) on delete restrict)`));
+    try {
+      await db.execute(sql.raw(`insert into "${table}" values ('${ids.R}')`));
+      const refusal = { ok: false, message: "A part was just used on a document or stock movement. Nothing was deleted. Refresh and try again." };
+      expect(await actions.deletePart(ids.R)).toEqual(refusal);
+      expect(await actions.deleteParts({ ids: [ids.R] })).toEqual(refusal);
+      expect(await state(["R"])).toEqual({ R: "live" });
+    } finally {
+      await db.execute(sql.raw(`drop table "${table}"`));
+    }
   });
 });

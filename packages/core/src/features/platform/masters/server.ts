@@ -40,6 +40,15 @@ export function pgCode(err: unknown): string | undefined {
   return undefined;
 }
 
+/**
+ * A delete was stopped because a record still points at the row. Postgres says 23503, or on newer versions
+ * 23001 when the link is ON DELETE RESTRICT. A save that points at a missing row is always 23503.
+ */
+export function stillReferenced(err: unknown): boolean {
+  const code = pgCode(err);
+  return code === "23503" || code === "23001";
+}
+
 type MasterTable = PgTable & { id: AnyPgColumn };
 
 function changedFields(before: Record<string, unknown>, next: Record<string, unknown>) {
@@ -179,7 +188,7 @@ export async function deleteMaster(
       return { label, overridden: Boolean(reason) };
     });
   } catch (err) {
-    if (pgCode(err) === "23503") return { ok: false, message: `This ${spec.noun} is still in use, so it can't be deleted.` };
+    if (stillReferenced(err)) return { ok: false, message: `This ${spec.noun} is still in use, so it can't be deleted.` };
     throw err;
   }
   if (typeof outcome === "string") return { ok: false, message: outcome };

@@ -347,10 +347,10 @@ async function removePartsIn(tx: Tx, ctx: GarageContext, ids: string[]): Promise
   return { archived: plan.archive.map(refOnly), deleted: plan.remove.map(refOnly), kept: plan.kept.length };
 }
 
-/** The part was used meanwhile: a foreign key now points at it, or Postgres broke a deadlock (40P01). */
+/** The part was used meanwhile: a foreign key now points at it (23503, or 23001 on newer Postgres for ON DELETE RESTRICT), or Postgres broke a deadlock (40P01). */
 function lostRace(err: unknown) {
   const e = err as { code?: string; cause?: { code?: string } };
-  return [e?.code, e?.cause?.code].some((c) => c === "23503" || c === "40P01");
+  return [e?.code, e?.cause?.code].some((c) => c === "23503" || c === "23001" || c === "40P01");
 }
 
 /** A stock movement or document line landed on a part between the check and the delete. Nothing changed. */

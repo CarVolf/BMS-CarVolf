@@ -6,7 +6,7 @@ import { assertPlatform } from "../../../server/auth/session";
 import { logPlatformActivity } from "../../../server/platform-audit";
 import type { ActionResult } from "../../../lib/action";
 import { deleteAllSpec, isDeleteAllKind, previewDeleteAllIn, runDeleteAllIn, type DeleteAllPreview } from "./delete-all";
-import { pgCode, refused } from "./server";
+import { refused, stillReferenced } from "./server";
 import { DELETE_ALL_PHRASE } from "./schemas";
 
 /** What "Delete All" on this list would delete and keep, for the confirm dialog. Super Admins only. */
@@ -50,7 +50,7 @@ export async function deleteAllMaster(kind: string, phrase: string): Promise<Act
     });
   } catch (err) {
     // A record still points at a row through a restrict link: the whole delete rolled back.
-    if (pgCode(err) === "23503") return { ok: false, message: "Some rows are still in use, so nothing was deleted." };
+    if (stillReferenced(err)) return { ok: false, message: "Some rows are still in use, so nothing was deleted." };
     throw err;
   }
   if (!outcome.logged) return { ok: false, message: outcome.kept.length ? `Nothing deleted. Kept ${outcome.kept.join(", ")}.` : "There's nothing to delete." };
