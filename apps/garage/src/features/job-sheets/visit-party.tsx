@@ -239,7 +239,6 @@ export function OwnershipStep({
   confirmed,
   onConfirmed,
   canChangeOwner,
-  roomy = false,
   errors,
 }: {
   vehicle: CheckInVehicleOption;
@@ -251,8 +250,6 @@ export function OwnershipStep({
   confirmed: boolean;
   onConfirmed: (v: boolean) => void;
   canChangeOwner: boolean;
-  /** Let the choices wrap onto a second line. Without it a phone hides the second one (Create Job Card still does). */
-  roomy?: boolean;
   errors: { party?: string; name?: string; phone?: string; relation?: string; confirm?: string };
 }) {
   const same = customer.id === vehicle.customerId;
@@ -271,7 +268,8 @@ export function OwnershipStep({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
-        <div role="radiogroup" aria-label="Who brought the vehicle" className={cn(segmentedTrack, "w-fit max-w-full flex-wrap", roomy && "h-auto")}>
+        {/* On a phone the choices wrap: the track grows with them, or the second one is cut off. One row stays 40px. */}
+        <div role="radiogroup" aria-label="Who brought the vehicle" className={cn(segmentedTrack, "h-auto w-fit max-w-full flex-wrap")}>
           {choices.map((c) => (
             <button
               key={c.value}
@@ -281,7 +279,7 @@ export function OwnershipStep({
               disabled={c.disabled}
               title={c.disabled ? "Changing a vehicle's owner needs the Vehicles edit right." : undefined}
               onClick={() => onParty(c.value)}
-              className={cn(segmentedItem, party === c.value && segmentedItemActive, roomy && "h-8", c.disabled && "cursor-not-allowed opacity-50")}
+              className={cn(segmentedItem, "h-8.5", party === c.value && segmentedItemActive, c.disabled && "cursor-not-allowed opacity-50")}
             >
               {c.label}
             </button>
@@ -413,14 +411,12 @@ export function VisitParty({
   state,
   can,
   ownerOnly,
-  roomy,
   fieldErrors,
 }: {
   vehicle: CheckInVehicleOption;
   state: VisitPartyState;
   can: { createCustomer: boolean; changeOwner: boolean };
   ownerOnly?: boolean;
-  roomy?: boolean;
   /** What the server or the form's schema says about these fields. */
   fieldErrors: { party?: string; name?: string; phone?: string; relation?: string };
 }) {
@@ -445,7 +441,6 @@ export function VisitParty({
           confirmed={state.confirmed}
           onConfirmed={state.setConfirmed}
           canChangeOwner={can.changeOwner}
-          roomy={roomy}
           errors={{ ...fieldErrors, party: state.errors.party ?? fieldErrors.party, confirm: state.errors.confirm }}
         />
       )}

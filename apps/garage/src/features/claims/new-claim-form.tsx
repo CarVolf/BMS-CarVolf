@@ -192,7 +192,6 @@ export function NewClaimForm({
               state={who}
               can={can}
               ownerOnly={!can.findCustomers}
-              roomy
               fieldErrors={{
                 party: errors.party?.message ?? errors.partyCustomerId?.message,
                 name: errors.broughtByName?.message,
