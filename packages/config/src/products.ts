@@ -31,7 +31,7 @@ export const PRODUCTS = [
       "pick_drop", "workshop",
     ],
   },
-  { key: "inventory", label: "Inventory Management", released: true, modules: ["inventory"] },
+  { key: "inventory", label: "Inventory Management", released: true, modules: ["inventory", "supplier_bills"] },
   {
     key: "body_shop",
     label: "Body Shop",

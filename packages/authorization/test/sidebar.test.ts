@@ -43,7 +43,7 @@ describe("sidebar by plan and role", () => {
     }
     const owner = sidebar("professional", ROLE_TEMPLATES[0]!, null, ["inventory"]);
     expect(owner.menu.map((m) => m.split(" / ")[1]!.replace(/ \/.*/, ""))).toEqual([
-      "Dashboard", "Vehicles & Customers", "Payments & Invoices", "Purchase Orders", "Inventory", "Reports", "Staff Management", "Branches", "Settings",
+      "Dashboard", "Vehicles & Customers", "Payments & Invoices", "Purchase Orders", "Supplier Bills", "Inventory", "Reports", "Staff Management", "Branches", "Settings",
     ]);
   });
 

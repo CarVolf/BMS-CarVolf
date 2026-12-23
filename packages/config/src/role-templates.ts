@@ -66,9 +66,9 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
   {
     key: "inventory_manager",
     name: "Inventory Manager",
-    description: "Parts catalogue, stock, purchase orders and suppliers.",
+    description: "Parts catalogue, stock, purchase orders, suppliers and their bills.",
     permissions: {
-      inventory: [...VCEX, "delete"],
+      ...grant(["inventory", "supplier_bills"], [...VCEX, "delete"]),
       job_sheets: VIEW,
       reports: VIEW,
     },

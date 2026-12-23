@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { ClipboardList } from "lucide-react";
 import { DetailList } from "@/components/layout/detail-list";
 import { EmptyState } from "@/components/layout/empty-state";
@@ -9,6 +10,7 @@ import { StatusBadge } from "@/components/carvolf/status-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@bms-carvolf/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@bms-carvolf/ui/table";
 import { PoStatusBadge } from "@/features/inventory/purchase-orders/status-badge";
+import { supplierOwed } from "@bms-carvolf/core/features/inventory/supplier-bills/queries";
 import { getSupplier } from "@bms-carvolf/core/features/inventory/suppliers/queries";
 import { paymentTermsLabel, SUPPLIER_TYPES } from "@bms-carvolf/core/features/inventory/suppliers/schemas";
 import { SupplierProfileActions } from "@/features/inventory/suppliers/supplier-actions";
@@ -29,6 +31,9 @@ export default async function SupplierPage({ params, searchParams }: PageProps<"
   if (!data) notFound();
   const s = data.supplier;
   const bank = s.bankDetails;
+  const seesBills = can(ctx.access, "supplier_bills");
+  if (seesBills) await connection(); // overdue depends on today's date
+  const owed = seesBills ? await supplierOwed(ctx, s.id) : null;
 
   return (
     <>
@@ -109,6 +114,26 @@ export default async function SupplierPage({ params, searchParams }: PageProps<"
         </Card>
 
         <div className="flex flex-col gap-4">
+          {seesBills && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Bills</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-4">
+                <DetailList
+                  columns={1}
+                  items={[
+                    ["Owed", formatINR((owed?.owed ?? 0) / 100)],
+                    ["Overdue", owed && owed.owed > owed.ages.not_due ? formatINR((owed.owed - owed.ages.not_due) / 100) : null],
+                    ["Credit to Use", owed?.creditLeft ? formatINR(owed.creditLeft / 100) : null],
+                  ]}
+                />
+                <Link href={`/supplier-bills?supplier=${s.id}`} className="text-sm text-primary hover:underline">
+                  View bills
+                </Link>
+              </CardContent>
+            </Card>
+          )}
           <Card>
             <CardHeader>
               <CardTitle>Details</CardTitle>

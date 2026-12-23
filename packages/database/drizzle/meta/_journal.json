@@ -449,6 +449,13 @@
       "when": 1798004325048,
       "tag": "0063_supplier_bills",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1798005202298,
+      "tag": "0064_supplier_bills_module",
+      "breakpoints": true
     }
   ]
 }

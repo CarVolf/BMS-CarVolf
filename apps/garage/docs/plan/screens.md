@@ -32,6 +32,7 @@ Garage staff are the main audience, so the garage app uses root-level routes. Th
 | | Leads | `/leads` | R2 |
 | Finance | Invoices | `/invoices` | ✓ |
 | | Payments & Outstanding | `/payments` | ✓ |
+| | Supplier Bills (Bills · Payments Made · Owed to Suppliers) | `/supplier-bills` | ✓ |
 | Inventory | Inventory (Parts · Purchase Orders · Reorder List · Returns · Suppliers · Stock Counts · Transfers) | `/inventory` | ✓ |
 | | Reports · Documents | `/reports` · `/documents` | R2 |
 | Engagement | Campaigns · Feedback · Membership | | R2 |

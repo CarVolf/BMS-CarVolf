@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { DetailList } from "@/components/layout/detail-list";
 import { PageHeader } from "@/components/layout/page-header";
+import { Button } from "@bms-carvolf/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@bms-carvolf/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@bms-carvolf/ui/table";
 import { PurchaseOrderActions } from "@/features/inventory/purchase-orders/po-actions";
@@ -63,6 +64,11 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/inventor
             }))}
             can={{ edit: can(ctx.access, "inventory", "edit"), cancel: can(ctx.access, "inventory", "delete") }}
           />
+            {anyReceived && can(ctx.access, "supplier_bills", "create") && ctx.branches.some((b) => b.id === branch.id) && (
+              <Button variant="outline" asChild>
+                <Link href={`/supplier-bills/new?supplier=${supplier.id}&branch=${branch.id}`}>Enter Bill</Link>
+              </Button>
+            )}
             {returnable.length > 0 && can(ctx.access, "inventory", "edit") && ctx.branches.some((b) => b.id === branch.id) && (
               <ReturnButton source={{ kind: "purchase_order", id: po.id }} supplierName={supplier.name} tracked={data.trackQuantity} lines={returnable} />
             )}

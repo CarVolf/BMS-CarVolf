@@ -61,6 +61,8 @@ export const MODULES = [
 
   { key: "invoices", label: "Invoices", group: "finance", href: "/invoices", release: 1 },
   { key: "payments", label: "Payments", group: "finance", href: "/payments", release: 1 },
+  // What suppliers charge, and paying them. Apart from Inventory, so stock staff need not see it.
+  { key: "supplier_bills", label: "Supplier Bills", group: "finance", href: "/supplier-bills", release: 1 },
 
   { key: "inventory", label: "Inventory", group: "inventory", href: "/inventory/parts", release: 1 },
   { key: "reports", label: "Reports", group: "inventory", href: "/reports", release: 1 },
@@ -98,7 +100,7 @@ export const SCREEN_MODULES = MODULES.filter((m) => !("feature" in m && m.featur
  */
 export const LANDING_ORDER: ModuleKey[] = [
   "dashboard", "job_sheets", "check_in", "qc", "inspections", "delivery", "invoices", "payments",
-  "inventory", "customers", "vehicles", "estimates", "completed", "rwr", "staff", "settings",
+  "inventory", "supplier_bills", "customers", "vehicles", "estimates", "completed", "rwr", "staff", "settings",
 ];
 
 export function isModuleKey(value: string): value is ModuleKey {
@@ -121,8 +123,8 @@ const CORE: ModuleKey[] = [
 ];
 export const PLAN_MODULE_DEFAULTS: Record<string, ModuleKey[]> = {
   free: CORE,
-  professional: [...CORE, "inventory", "qc", "pick_drop", "appointments", "leads", "workshop", "ai", "notifications", "reports", "documents", "campaigns", "feedback", "membership"],
-  business: [...CORE, "inventory", "qc", "pick_drop", "appointments", "leads", "workshop", "ai", "notifications", "reports", "documents", "campaigns", "feedback", "membership", "audit"],
+  professional: [...CORE, "inventory", "supplier_bills", "qc", "pick_drop", "appointments", "leads", "workshop", "ai", "notifications", "reports", "documents", "campaigns", "feedback", "membership"],
+  business: [...CORE, "inventory", "supplier_bills", "qc", "pick_drop", "appointments", "leads", "workshop", "ai", "notifications", "reports", "documents", "campaigns", "feedback", "membership", "audit"],
   // Feature switches start off on every plan; a Super Admin turns them on per garage.
   enterprise: MODULE_KEYS.filter((k) => !FEATURE_KEYS.includes(k)),
 };

@@ -68,6 +68,7 @@ exports[`sidebar by plan and role > business, Garage Admin > workflow steps off 
     "Service Operations / RWR /rwr",
     "Finance / Payments & Invoices /invoices",
     "Finance / Purchase Orders /inventory/purchase-orders",
+    "Finance / Supplier Bills /supplier-bills",
     "Inventory & Records / Inventory /inventory/parts",
     "Inventory & Records / Reports /reports",
     "Garage / Staff Management /staff",
@@ -88,6 +89,7 @@ exports[`sidebar by plan and role > business, Garage Admin > workflow steps on 1
     "Service Operations / RWR /rwr",
     "Finance / Payments & Invoices /invoices",
     "Finance / Purchase Orders /inventory/purchase-orders",
+    "Finance / Supplier Bills /supplier-bills",
     "Inventory & Records / Inventory /inventory/parts",
     "Inventory & Records / Reports /reports",
     "Garage / Staff Management /staff",
@@ -143,6 +145,7 @@ exports[`sidebar by plan and role > business, Inventory Manager > workflow steps
   "menu": [
     "Service Operations / Job Cards /job-sheets",
     "Finance / Purchase Orders /inventory/purchase-orders",
+    "Finance / Supplier Bills /supplier-bills",
     "Inventory & Records / Inventory /inventory/parts",
     "Inventory & Records / Reports /reports",
   ],
@@ -155,6 +158,7 @@ exports[`sidebar by plan and role > business, Inventory Manager > workflow steps
   "menu": [
     "Service Operations / Job Cards /job-sheets",
     "Finance / Purchase Orders /inventory/purchase-orders",
+    "Finance / Supplier Bills /supplier-bills",
     "Inventory & Records / Inventory /inventory/parts",
     "Inventory & Records / Reports /reports",
   ],
@@ -258,6 +262,7 @@ exports[`sidebar by plan and role > enterprise, Garage Admin > workflow steps of
     "Service Operations / RWR /rwr",
     "Finance / Payments & Invoices /invoices",
     "Finance / Purchase Orders /inventory/purchase-orders",
+    "Finance / Supplier Bills /supplier-bills",
     "Inventory & Records / Inventory /inventory/parts",
     "Inventory & Records / Reports /reports",
     "Garage / Staff Management /staff",
@@ -279,6 +284,7 @@ exports[`sidebar by plan and role > enterprise, Garage Admin > workflow steps on
     "Service Operations / RWR /rwr",
     "Finance / Payments & Invoices /invoices",
     "Finance / Purchase Orders /inventory/purchase-orders",
+    "Finance / Supplier Bills /supplier-bills",
     "Inventory & Records / Inventory /inventory/parts",
     "Inventory & Records / Reports /reports",
     "Garage / Staff Management /staff",
@@ -337,6 +343,7 @@ exports[`sidebar by plan and role > enterprise, Inventory Manager > workflow ste
   "menu": [
     "Service Operations / Job Cards /job-sheets",
     "Finance / Purchase Orders /inventory/purchase-orders",
+    "Finance / Supplier Bills /supplier-bills",
     "Inventory & Records / Inventory /inventory/parts",
     "Inventory & Records / Reports /reports",
     "Garage / Attendance /attendance/me",
@@ -350,6 +357,7 @@ exports[`sidebar by plan and role > enterprise, Inventory Manager > workflow ste
   "menu": [
     "Service Operations / Job Cards /job-sheets",
     "Finance / Purchase Orders /inventory/purchase-orders",
+    "Finance / Supplier Bills /supplier-bills",
     "Inventory & Records / Inventory /inventory/parts",
     "Inventory & Records / Reports /reports",
     "Garage / Attendance /attendance/me",
@@ -569,6 +577,7 @@ exports[`sidebar by plan and role > keeps every module a plan gives > business 1
   "settings",
   "staff",
   "subscription",
+  "supplier_bills",
   "vehicles",
   "workshop",
 ]
@@ -606,6 +615,7 @@ exports[`sidebar by plan and role > keeps every module a plan gives > enterprise
   "settings",
   "staff",
   "subscription",
+  "supplier_bills",
   "vehicles",
   "workshop",
 ]
@@ -663,6 +673,7 @@ exports[`sidebar by plan and role > keeps every module a plan gives > profession
   "settings",
   "staff",
   "subscription",
+  "supplier_bills",
   "vehicles",
   "workshop",
 ]
@@ -736,6 +747,7 @@ exports[`sidebar by plan and role > professional, Garage Admin > workflow steps 
     "Service Operations / RWR /rwr",
     "Finance / Payments & Invoices /invoices",
     "Finance / Purchase Orders /inventory/purchase-orders",
+    "Finance / Supplier Bills /supplier-bills",
     "Inventory & Records / Inventory /inventory/parts",
     "Inventory & Records / Reports /reports",
     "Garage / Staff Management /staff",
@@ -756,6 +768,7 @@ exports[`sidebar by plan and role > professional, Garage Admin > workflow steps 
     "Service Operations / RWR /rwr",
     "Finance / Payments & Invoices /invoices",
     "Finance / Purchase Orders /inventory/purchase-orders",
+    "Finance / Supplier Bills /supplier-bills",
     "Inventory & Records / Inventory /inventory/parts",
     "Inventory & Records / Reports /reports",
     "Garage / Staff Management /staff",
@@ -811,6 +824,7 @@ exports[`sidebar by plan and role > professional, Inventory Manager > workflow s
   "menu": [
     "Service Operations / Job Cards /job-sheets",
     "Finance / Purchase Orders /inventory/purchase-orders",
+    "Finance / Supplier Bills /supplier-bills",
     "Inventory & Records / Inventory /inventory/parts",
     "Inventory & Records / Reports /reports",
   ],
@@ -823,6 +837,7 @@ exports[`sidebar by plan and role > professional, Inventory Manager > workflow s
   "menu": [
     "Service Operations / Job Cards /job-sheets",
     "Finance / Purchase Orders /inventory/purchase-orders",
+    "Finance / Supplier Bills /supplier-bills",
     "Inventory & Records / Inventory /inventory/parts",
     "Inventory & Records / Reports /reports",
   ],

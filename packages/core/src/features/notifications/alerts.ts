@@ -1,9 +1,9 @@
 import "server-only";
 import { getInventorySettings } from "../settings/settings-store";
 import { notGarageAdmin } from "../staff/plan-count";
-import { and, asc, desc, eq, gt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, lt, sql } from "drizzle-orm";
 import { db } from "../../server/db";
-import { branch, garage, garageSubscription, invoice, job, part, plan, staff, stockBatch, stockLevel, workOrder } from "@bms-carvolf/database/schema";
+import { branch, garage, garageSubscription, invoice, job, part, plan, staff, stockBatch, stockLevel, supplier, supplierBill, workOrder } from "@bms-carvolf/database/schema";
 import { BATCHES_ENABLED } from "@bms-carvolf/config/inventory";
 import { EXPIRY_ALERT_DAYS } from "../inventory/batches/schemas";
 import { liveInGarage } from "@bms-carvolf/database/scope";
@@ -20,7 +20,7 @@ import type { Severity } from "./rules";
  * sheets cover the active branch; plan limits cover the garage. Every query filters by garage.
  */
 
-export type AlertKey = "low_stock" | "expiring_stock" | "overdue_invoices" | "awaiting_parts" | "branch_limit" | "staff_limit";
+export type AlertKey = "low_stock" | "expiring_stock" | "overdue_invoices" | "supplier_bills_overdue" | "awaiting_parts" | "branch_limit" | "staff_limit";
 
 export type BusinessAlert = {
   key: AlertKey;
@@ -177,6 +177,37 @@ async function overdueInvoices(conn: DbOrTx, s: AlertScope): Promise<BusinessAle
   };
 }
 
+/** Posted supplier bills at the branch, past their due date and not settled. */
+async function overdueSupplierBills(conn: DbOrTx, s: AlertScope): Promise<BusinessAlert | null> {
+  const today = todayIST();
+  const owed = sql`(${supplierBill.total} - ${supplierBill.amountPaid} - ${supplierBill.amountCredited})`;
+  const rows = await conn
+    .select({
+      id: supplierBill.id,
+      number: supplierBill.number,
+      supplierName: supplier.name,
+      owed: sql<string>`${owed}`,
+      days: sql<number>`(${today}::date - ${supplierBill.dueDate})::int`,
+      total: sql<number>`count(*) over ()::int`,
+      amount: sql<string>`sum(${owed}) over ()`,
+    })
+    .from(supplierBill)
+    .innerJoin(supplier, eq(supplier.id, supplierBill.supplierId))
+    .where(and(eq(supplierBill.garageId, s.garageId), eq(supplierBill.branchId, s.branchId), eq(supplierBill.status, "posted"), lt(supplierBill.dueDate, today), gt(owed, 0)))
+    .orderBy(asc(supplierBill.dueDate), asc(supplierBill.number))
+    .limit(TOP);
+  if (rows.length === 0) return null;
+  const { total, amount } = rows[0]!;
+  return {
+    key: "supplier_bills_overdue",
+    severity: rows[0]!.days > OVERDUE_DAYS ? "critical" : "warning",
+    title: `${plural(total, "supplier bill")} overdue`,
+    body: `${formatINR(Number(amount) / 100)} to pay.`,
+    href: "/supplier-bills?status=overdue",
+    items: rows.map((r) => ({ id: r.id, label: r.supplierName, detail: `${r.number} · ${formatINR(Number(r.owed) / 100)} · ${plural(r.days, "day")} overdue`, href: `/supplier-bills/${r.id}` })),
+  };
+}
+
 /** Job cards at the branch waiting for parts. */
 async function awaitingParts(conn: DbOrTx, s: AlertScope): Promise<BusinessAlert | null> {
   const rows = await conn
@@ -262,6 +293,7 @@ export async function loadBusinessAlerts(s: AlertScope, conn: DbOrTx = db): Prom
   const jobs: Promise<BusinessAlert | BusinessAlert[] | null>[] = [];
   if (can(s.access, "inventory")) jobs.push(lowStock(conn, s), expiringStock(conn, s));
   if (can(s.access, "payments")) jobs.push(overdueInvoices(conn, s));
+  if (can(s.access, "supplier_bills")) jobs.push(overdueSupplierBills(conn, s));
   if (can(s.access, "job_sheets")) jobs.push(awaitingParts(conn, s));
   if (can(s.access, "subscription")) jobs.push(planLimits(conn, s));
   const results = (await Promise.all(jobs)).flat().filter((a): a is BusinessAlert => a !== null);

@@ -1,6 +1,6 @@
 # Stage 2: Inventory Management plan
 
-- **Status:** approved, 22 Dec 2026. Step 2.1 is built (branch `Sufiyan/stock-counts`): counts, screens and the opening count. Step 2.2 is built: the reorder list and supplier returns. Step 2.3: stock cost is built and locked (`STOCK_COST_ENABLED`) until CarVolf-API moves stock with the same rules; the slow-moving parts report is built and live. Step 2.4 is built: branch transfers. Step 2.5 is built and locked (`BATCHES_ENABLED`): rules and screens. Cost and batches are ported to CarVolf-API; opening both locks waits for go-live. Step 2.6: the tables and rules are built, the module and its screens are next. The owner chose average cost on 23 Dec 2026; an accountant hasn't confirmed it, or that GST stays out, yet.
+- **Status:** approved, 22 Dec 2026. Step 2.1 is built (branch `Sufiyan/stock-counts`): counts, screens and the opening count. Step 2.2 is built: the reorder list and supplier returns. Step 2.3: stock cost is built and locked (`STOCK_COST_ENABLED`) until CarVolf-API moves stock with the same rules; the slow-moving parts report is built and live. Step 2.4 is built: branch transfers. Step 2.5 is built and locked (`BATCHES_ENABLED`): rules and screens. Cost and batches are ported to CarVolf-API; opening both locks waits for go-live. Step 2.6 is built: supplier bills, payments, return credits and what is owed. That is all of stage 2; an accountant's answers and go-live remain. The owner chose average cost on 23 Dec 2026; an accountant hasn't confirmed it, or that GST stays out, yet.
 - **Part of:** [product-lines-plan.md](product-lines-plan.md), section 7. Checked against `Sufiyan/product-lines` at `5cb14ab`.
 - **Covers:** the "Inventory Management plan" in the product lines handoff: stock counts, reorder list, supplier returns, branch transfers, stock value, batches and expiry, supplier bills.
 
@@ -45,7 +45,7 @@ Stages 3 and 4 wait for 2.5 only.
 ## 4. Rules for every step
 
 - **Stock moves only through `stock.ts`**, inside the business transaction. New moves are new functions there.
-- **Lock order stays job card → stock row**, and stock rows in part id order when there are several. Two people counting, receiving and fitting at once must never deadlock. `lockStocks` in `stock.ts` does this: every action on several parts calls it before its first movement. `stock-locks.test.ts` checks it, and only a real Postgres (CI) can fail it. Not covered yet: two job cards that each wait for a part the other is giving up.
+- **Lock order stays job card → stock row**, and stock rows in part id order when there are several. Two people counting, receiving and fitting at once must never deadlock. `lockStocks` in `stock.ts` does this: every action on several parts calls it before its first movement. `stock-locks.test.ts` checks it, and only a real Postgres (CI) can fail it. Parts are locked before their stock (`lockParts`), by a delete too. Not covered yet: two job cards that each wait for a part the other is giving up.
 - **Two new locks**, in the manner of stage 1: `STOCK_COST_ENABLED` and `BATCHES_ENABLED`, both false until CarVolf-API is deployed with the same `stock.ts`. The API moving stock without updating cost or batches would leave wrong figures that look right.
 - **Enum values ship one release ahead of any migration that uses them** (`supplier_return`). Postgres can't use a new value in the transaction that adds it, and pending migrations run together.
 - **Every new table:** `garage_id`, tenant-isolation tests, a `BACKUP_TABLES` entry, removal when a business is erased, and single-column foreign keys.
@@ -212,9 +212,13 @@ supplier_payment, supplier_payment_allocation, supplier_credit
 - No `supplier_credit` table: a return is the credit, and `supplier_credit_allocation` says where it was used. A return whose credit is used can't be cancelled until it is taken off the bill.
 - The printed total may differ from the lines by up to ₹10 (rounding). More than that is refused.
 - A payment can be cancelled with a reason. A bill with money paid on it can't be voided until its payments are.
+- `lockParts` holds a bill's parts while its lines are saved, as every document does.
 - Not covered: paying a supplier in advance, and a supplier refunding a credit in cash.
 
-**Next (screens):** the `supplier_bills` module with its rights migration, actions, pages, the overdue alert and CSV. Nothing calls the rules until then.
+**Built (screens):** the `supplier_bills` module at `/supplier-bills`: bills, payments made and what is owed, each with search or CSV, and an alert for overdue bills. Purchase orders offer Enter Bill, and a supplier's page shows what they are owed. Migration `0064` gives the module to every plan with Inventory, and rights to Garage Admins and Inventory Managers only.
+
+- The form offers goods received and not billed yet; anything else is typed in. A line that differs from the receipt says so on the bill.
+- CarVolf-API needs nothing for this until a phone shows supplier bills. Its copy of the module list doesn't have `supplier_bills`, so it must ignore the key in plans and roles.
 
 **Done when:** paid plus outstanding equals billed less credits for every supplier, two people paying one bill at once can't overpay it, and someone without the module sees no supplier amounts.
 

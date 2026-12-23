@@ -21,6 +21,7 @@ export const MODULE_DESCRIPTIONS: Record<ModuleKey, string> = {
   leads: "Enquiries before they become customers",
   invoices: "GST invoices and billing",
   payments: "Payments, receipts and dues",
+  supplier_bills: "What suppliers charged, payments to them and what is owed",
   inventory: "Parts stock, purchase orders and part-in",
   reports: "Revenue, jobs and staff reports",
   documents: "Invoices, estimates and job cards in one place",
