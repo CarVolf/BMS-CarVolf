@@ -125,6 +125,7 @@ garage, set by a Super Admin.
 | Vehicle Master | ✓ | ✓ | delete make/model/variant (force delete); Delete All on makes, models, variants and each option list (options in use stay); add, edit and delete fuel types, transmissions and segments (Options tabs, since 3 Dec 2026; an option in use can't be deleted by anyone) |
 | Service Master | ✓ | ✓ | delete service, offer services on plans; Delete All services and categories; Delete All facilities |
 | Locations | ✓ | ✓ | delete state/city; Delete All states and cities (states on invoices stay) |
+| Insurers (Master DB → Insurers) | ✓ | ✓ | delete an insurer; one that a claim, invoice or payment names can't be deleted by anyone |
 | Parts Master (Inventory Master sidebar entry) | ✓ | ✓ | delete brand/category; Delete All part categories, brands or Inventory Master items |
 | Admin Users | ✓ | view | invite, resend invite, update, enable/disable admins |
 | Branding (Settings → Platform Branding since 22 Dec 2026) | ✓ | ✓ (text) | upload/remove brand assets |

@@ -17,6 +17,7 @@ export type SequenceKind =
   | "supplier_return"
   | "supplier_bill"
   | "supplier_payment"
+  | "claim"
   | "stock_transfer"
   | "customer"
   | "employee";
@@ -55,6 +56,7 @@ export const DEFAULT_PREFIXES: Record<PrefixedKind, string> = {
   supplier_return: "SR",
   supplier_bill: "SB",
   supplier_payment: "SP",
+  claim: "CLM",
   stock_transfer: "ST",
   customer: "CU",
   employee: "EMP",

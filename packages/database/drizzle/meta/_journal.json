@@ -463,6 +463,13 @@
       "when": 1798007908034,
       "tag": "0065_invoice_payer",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1798008646117,
+      "tag": "0066_insurance_claim",
+      "breakpoints": true
     }
   ]
 }

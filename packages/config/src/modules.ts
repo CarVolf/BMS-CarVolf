@@ -139,6 +139,7 @@ export const PLATFORM_AREAS = [
   { key: "service_master", label: "Service Master", href: "/admin/master/services" },
   { key: "locations", label: "Locations", href: "/admin/master/locations" },
   { key: "parts_master", label: "Parts Master", href: "/admin/master/parts" },
+  { key: "insurers", label: "Insurers", href: "/admin/master/insurers" },
   { key: "admins", label: "Admin Users", href: "/admin/users" },
   { key: "branding", label: "Branding", href: "/admin/settings/branding" },
 ] as const;

@@ -1,6 +1,6 @@
 # Stage 3: Body Shop plan
 
-- **Status:** approved, 23 Dec 2026. Step 3.0 is built (branch `Sufiyan/body-shop`): nothing creates an insurer invoice yet, and CarVolf-API doesn't have it. An accountant's answers (section 12) are still needed.
+- **Status:** approved, 23 Dec 2026. Step 3.0 is built (branch `Sufiyan/body-shop`): nothing creates an insurer invoice yet, and CarVolf-API doesn't have it. Step 3.1: the insurers list and the claim rules are built; the `claims` module and its screens are next. An accountant's answers (section 12) are still needed.
 - **Part of:** [product-lines-plan.md](product-lines-plan.md), section 7. Checked against `Sufiyan/stock-counts` at `a272b993`.
 - **Covers:** the "Body Shop plan" in the product lines handoff: billing two payers, insurers, claims, insurer approval, split invoices, insurer dues and settlements, damage photos, bay board.
 
@@ -117,6 +117,15 @@ claim   id, garage_id, job_id (unique), number (CLM-0001), insurer_id, tpa_id,
 - **Mechanical work on the same car** is a second, linked Garage job, as decided in stage 1.
 
 **Rights:** new module `claims`, owned by Body Shop. Garage Admins get it by migration. A new role, Insurance Coordinator, has claims V/C/E, estimates V/E and invoices V. General Managers don't get it automatically.
+
+**Built:** Insurers in both consoles (Master DB → Insurers), and `features/claims/service.ts`: start, add, update, move, remove.
+
+- A registration's state is read from its GSTIN, so nobody picks it. One that has been billed can't be removed, and an insurer in use can only be made inactive.
+- Until the insurer decides, a claim moves between Intimated, Survey Pending and Estimate Sent in either direction. Estimate Sent needs an estimate. The decision comes with its amounts in 3.2.
+- A claim can be taken off a job with a reason until the insurer decides or the job is billed. Once it is billed, the insurer, claim type and excess are fixed.
+- An insurer made inactive stays on claims that have it and isn't offered to new ones.
+
+**Next:** the `claims` module with its rights migration and Insurance Coordinator role, the Claims list, New Claim, and the claim's own page.
 
 **Done when:** a claim goes from New Claim to Estimate Sent with Check-In, Inspections and QC all off, and another business's claim can't be opened.
 

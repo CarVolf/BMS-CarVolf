@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { boolean, check, date, index, jsonb, pgTable, smallint, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { invoiceKind, invoicePayer, invoiceStatus, lineKind, paymentMethod, paymentRecordStatus, paymentStatus } from "./enums";
+import { claimKind, claimStatus, invoiceKind, invoicePayer, invoiceStatus, lineKind, paymentMethod, paymentRecordStatus, paymentStatus } from "./enums";
 import { idempotencyKey, money, pk, qty, rateBp, rowVersion, timestamps, tstz } from "./_columns";
 import { user } from "./auth";
 import { customer, vehicle } from "./crm";
@@ -180,5 +180,47 @@ export const paymentAllocation = pgTable(
     index("payment_allocation_invoice_idx").on(t.invoiceId),
     check("payment_allocation_positive", sql`${t.amount} > 0`),
     check("payment_allocation_tds", sql`${t.tds} >= 0 and ${t.tds} <= ${t.amount}`),
+  ],
+);
+
+// ---------- Insurance claims ----------
+
+/** The insurance claim of a body shop job, one per job (features/claims). */
+export const insuranceClaim = pgTable(
+  "insurance_claim",
+  {
+    id: pk(),
+    garageId: garageId(),
+    jobId: uuid()
+      .notNull()
+      .unique()
+      .references(() => job.id, { onDelete: "cascade" }),
+    number: text().notNull(), // CLM-0001
+    insurerId: uuid()
+      .notNull()
+      .references(() => insurer.id, { onDelete: "restrict" }),
+    /** The claim handler, when the insurer uses one. */
+    tpaId: uuid().references(() => insurer.id, { onDelete: "restrict" }),
+    kind: claimKind().notNull(),
+    status: claimStatus().notNull().default("intimated"),
+    policyNo: text().notNull(),
+    /** The insurer's own number for the claim, once they give one. */
+    insurerClaimNo: text(),
+    accidentOn: date().notNull(),
+    surveyorName: text(),
+    surveyorPhone: text(),
+    surveyOn: date(),
+    surveyNotes: text(),
+    /** Compulsory excess: what the policy leaves to the customer whatever is approved. */
+    excess: money().notNull().default(0),
+    createdBy: text().references(() => user.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("insurance_claim_garage_number_uq").on(t.garageId, t.number),
+    index("insurance_claim_garage_status_idx").on(t.garageId, t.status, t.createdAt),
+    index("insurance_claim_insurer_idx").on(t.insurerId),
+    index("insurance_claim_tpa_idx").on(t.tpaId),
+    check("insurance_claim_excess", sql`${t.excess} >= 0`),
   ],
 );

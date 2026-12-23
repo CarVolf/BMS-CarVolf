@@ -79,6 +79,7 @@ The hierarchy is one of **scope**, not of inherited rights: no role automaticall
 | `service_master` | Service Master | Full | Full |
 | `locations` | Locations | Full | Full |
 | `parts_master` | Parts Master | Full | Full |
+| `insurers` | Insurers and TPAs for Body Shop | Full | Add and edit |
 | `admins` | Admin Users | Full | View only |
 | `branding` | Branding (brand assets, seal) | Full | Seal settings; brand assets view only |
 

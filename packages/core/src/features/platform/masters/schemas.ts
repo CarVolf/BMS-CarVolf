@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { gstin } from "../../../lib/validation";
 import { optionCode } from "../../vehicles/options";
 
 /*
@@ -247,6 +248,29 @@ export type PartBrandInput = z.input<typeof partBrandSchema>;
 
 export const facilitySchema = z.object({ name: name("facility name", 60) });
 export type FacilityInput = z.input<typeof facilitySchema>;
+
+export const INSURER_KINDS = ["insurer", "tpa"] as const;
+export const INSURER_KIND_LABELS: Record<(typeof INSURER_KINDS)[number], string> = { insurer: "Insurer", tpa: "TPA" };
+
+/** An insurer or a TPA, with one GST registration per state. The state is the GSTIN's first two digits. */
+export const insurerSchema = z.object({
+  name: name("name", 120),
+  kind: z.enum(INSURER_KINDS),
+  isActive: z.boolean(),
+  offices: z
+    .array(z.object({ gstin, address: z.string().trim().max(300, "Keep the address under 300 characters.").transform((v) => v || null) }))
+    .max(40, "Keep it to one registration per state.")
+    .superRefine((list, ctx) => {
+      const seen = new Set<string>();
+      list.forEach((o, i) => {
+        const code = o.gstin.slice(0, 2);
+        if (seen.has(code)) ctx.addIssue({ code: "custom", path: [i, "gstin"], message: "There is already a registration for this state." });
+        seen.add(code);
+      });
+    }),
+});
+export type InsurerInput = z.input<typeof insurerSchema>;
+export type InsurerValues = z.output<typeof insurerSchema>;
 
 /** "1,499.50" → 149950 paise, integer maths only. */
 export function rupeesInputToPaise(input: string): number {

@@ -92,6 +92,10 @@ export const followUpStatus = pgEnum("follow_up_status", ["not_contacted", "will
 // Finance
 export const invoiceKind = pgEnum("invoice_kind", ["tax_invoice", "payment_memo"]);
 export const invoiceStatus = pgEnum("invoice_status", ["draft", "issued", "void"]);
+/** Cashless: the insurer pays the workshop its part. Reimbursement: the customer pays all of it and claims it back. */
+export const claimKind = pgEnum("claim_kind", ["cashless", "reimbursement"]);
+/** Settled isn't here: it is worked out from the insurer's invoice. */
+export const claimStatus = pgEnum("claim_status", ["intimated", "survey_pending", "estimate_sent", "approved", "partly_approved", "rejected", "re_inspection"]);
 /** Who owes an invoice. A body job can have one of each: the insurer's part and the customer's. */
 export const invoicePayer = pgEnum("invoice_payer", ["customer", "insurer"]);
 export const paymentStatus = pgEnum("payment_status", ["unpaid", "partial", "paid"]);

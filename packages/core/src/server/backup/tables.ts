@@ -81,6 +81,7 @@ export const BACKUP_TABLES: Record<string, Entry> = {
   gate_pass: { mode: "restore", scope: G },
   rwr_case: { mode: "restore", scope: G },
   // Finance
+  insurance_claim: { mode: "restore", scope: G },
   invoice: { mode: "restore", scope: G },
   invoice_line: { mode: "restore", scope: child("invoice_id", "invoice") },
   payment: { mode: "restore", scope: G },
