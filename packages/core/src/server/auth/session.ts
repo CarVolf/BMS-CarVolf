@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { cacheLife } from "next/cache";
+import { connection } from "next/server";
 import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { and, asc, eq, gt, isNull, sql, type SQL } from "drizzle-orm";
@@ -185,7 +186,6 @@ async function loadContext(surface: Surface): Promise<AppContext | null> {
 }
 
 async function loadContextAs(surface: Surface): Promise<AppContext | null> {
-
   const requestHeaders = await headers();
   // The mobile app (bearer token) is identified by its token alone, and names its garage and branch
   // in headers instead of cookies (src/server/auth/bearer.ts). Either way they are only preferences,
@@ -329,9 +329,12 @@ async function loadContextAs(surface: Surface): Promise<AppContext | null> {
   };
 }
 
-export const getContext = cache(() => {
+export const getContext = cache(async () => {
   const surface = currentSurface();
-  return process.env.NODE_ENV === "development" ? loadContextAs(surface) : loadContext(surface);
+  if (process.env.NODE_ENV !== "development") return loadContext(surface);
+  // Outside the private cache, Next reports the clock reads in the session check unless this comes first.
+  await connection();
+  return loadContextAs(surface);
 });
 
 export const CHANGE_PASSWORD_PATH = "/change-password";

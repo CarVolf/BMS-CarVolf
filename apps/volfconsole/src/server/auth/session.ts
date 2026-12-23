@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { cacheLife } from "next/cache";
+import { connection } from "next/server";
 import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { and, asc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
@@ -248,7 +249,12 @@ async function loadContextFresh(): Promise<AppContext | null> {
   };
 }
 
-export const getContext = cache(() => process.env.NODE_ENV === "development" ? loadContextFresh() : loadContext());
+export const getContext = cache(async () => {
+  if (process.env.NODE_ENV !== "development") return loadContext();
+  // Outside the private cache, Next reports the clock reads in the session check unless this comes first.
+  await connection();
+  return loadContextFresh();
+});
 
 export const CHANGE_PASSWORD_PATH = "/change-password";
 
