@@ -266,6 +266,47 @@ describe.skipIf(!url)("reports (integration)", () => {
     expect(elsewhere.totals.parts).toBe(0);
   });
 
+  it("finds stock nobody has fitted or sold for 90 days, by value", async () => {
+    // A branch of its own, so the other reports' stock doesn't count.
+    const [b] = await db.insert(schema.branch).values({ garageId, code: "SLOW", name: "Slow Store" }).returning();
+    const [b4] = await db.insert(schema.branch).values({ garageId, code: "SLOW2", name: "Second Store" }).returning();
+    const ago = (days: number) => new Date(Date.now() - days * 864e5 - 60_000);
+    type Move = [days: number, quantity: string, reason: (typeof schema.stockMovement.$inferInsert)["reason"], branch?: string];
+    const held = async (name: string, onHand: string, cost: number | null, moves: Move[]) => {
+      const id = await stock(name, { onHand, cost, branch: b!.id });
+      await db.insert(schema.stockMovement).values(moves.map(([days, quantity, reason, at]) => ({ garageId, branchId: at ?? b!.id, partId: id, quantity, reason, createdAt: ago(days) })));
+      return id;
+    };
+    const cable = await held("CABLE", "2", 500_00, [[400, "3", "opening"], [120, "-1", "used_in_service"]]);
+    await held("LAMP", "1", 300_00, [[500, "1", "purchase_receipt"]]); // never used
+    await held("BELT", "4", 50_00, [[200, "5", "opening"], [90, "-1", "counter_sale"], [5, "2", "purchase_receipt"]]); // restocked, still not used
+    await held("SEAL", "4", null, [[300, "6", "opening"], [3, "-1", "damaged"], [2, "-1", "supplier_return"]]); // writing off or sending back isn't use
+    await held("NEW", "9", 900_00, [[89, "9", "purchase_receipt"]]); // not here long enough
+    await held("BUSY", "1", 100_00, [[400, "9", "opening"], [89, "-8", "used_in_service"]]);
+    await held("GONE", "0", 100_00, [[400, "1", "opening"], [300, "-1", "counter_sale"]]);
+
+    const r = await q.slowMovingReport({ garageId, branchIds: [b!.id] }, 10, db);
+    expect(r.rows.map((x) => [x.name, x.days, x.value, x.lastUsedAt === null])).toEqual([
+      ["CABLE", 120, 1000_00, false],
+      ["LAMP", 500, 300_00, true],
+      ["BELT", 90, 200_00, false],
+      ["SEAL", 300, null, true],
+    ]);
+    expect(r.totals).toEqual({ parts: 4, value: 1500_00, uncosted: 1 });
+    expect(r.buckets).toEqual({ d180: { parts: 2, value: 1200_00 }, d365: { parts: 1, value: 0 }, more: { parts: 1, value: 300_00 } });
+    expect(r.stock).toEqual({ parts: 6, value: 1500_00 + 8100_00 + 100_00 });
+    // The list is capped; the totals aren't.
+    const short = await q.slowMovingReport({ garageId, branchIds: [b!.id] }, 1, db);
+    expect([short.rows.length, short.totals.parts]).toEqual([1, 4]);
+
+    // Selling well at another branch counts once that branch is covered too.
+    await db.insert(schema.stockMovement).values({ garageId, branchId: b4!.id, partId: cable, quantity: "-1", reason: "counter_sale", createdAt: ago(1) });
+    expect((await q.slowMovingReport({ garageId, branchIds: [b!.id] }, 10, db)).totals.parts).toBe(4);
+    expect((await q.slowMovingReport({ garageId, branchIds: [b!.id, b4!.id] }, 10, db)).rows.map((x) => x.name)).not.toContain("CABLE");
+    expect(await q.slowMovingReport({ garageId: otherGarageId, branchIds: [b!.id] }, 10, db)).toMatchObject({ totals: { parts: 0 }, stock: { parts: 0 }, rows: [] });
+    await db.delete(schema.stockMovement).where(eq(schema.stockMovement.garageId, garageId));
+  });
+
   it("times delivered visits from check-in to delivery", async () => {
     const r = await q.turnaroundReport(baner(), month, 10, db);
     expect(r.totals).toEqual({ jobs: 3, avgMinutes: Math.round((8 * 60 + 2 * 1440 + 13 * 1440) / 3), medianMinutes: 2 * 1440 });

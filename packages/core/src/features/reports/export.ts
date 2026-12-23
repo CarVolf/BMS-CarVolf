@@ -3,8 +3,8 @@ import { paiseToCsv, toCsv } from "../../lib/csv";
 import { PAYMENT_METHOD_OPTIONS } from "../payments/schemas";
 import { formatRateBp } from "../settings/settings-schemas";
 import { GSTR1_SECTIONS, sectionRows, type Gstr1Section, type GstReport, type TaxFigures } from "./gstr1";
-import type { CollectionsReport, SalesReport, StockReport, TurnaroundReport } from "./queries";
-import { TURNAROUND_BUCKETS } from "./reports";
+import type { CollectionsReport, SalesReport, SlowReport, StockReport, TurnaroundReport } from "./queries";
+import { IDLE_BUCKETS, TURNAROUND_BUCKETS } from "./reports";
 
 /*
  * Report CSVs. Each file opens with a header block (garage, branch, period), then the report's
@@ -136,6 +136,17 @@ export function stockCsv(h: CsvHeader, r: StockReport): string {
     toCsv(
       ["Part Number", "Part", "Category", "Unit", "On Hand", STOCK_BASIS.column, "Value"],
       r.rows.map((p) => [p.partNumber, p.name, p.category, p.unit, p.onHand, p.unitCost === null ? "" : rupees(p.unitCost), p.value === null ? "" : rupees(p.value)]),
+    ),
+  );
+}
+
+export function slowMovingCsv(h: CsvHeader, r: SlowReport, fmt: (d: Date) => string): string {
+  return join(
+    head(h),
+    toCsv(["Time Since Last Used", "Parts", "Value"], [...IDLE_BUCKETS.map((b) => [b.label, r.buckets[b.key].parts, rupees(r.buckets[b.key].value)]), ["Total", r.totals.parts, rupees(r.totals.value)]]),
+    toCsv(
+      ["Part Number", "Part", "Category", "Unit", "On Hand", "Last Used", "In Stock Since", "Days", "Value"],
+      r.rows.map((p) => [p.partNumber, p.name, p.category, p.unit, p.onHand, p.lastUsedAt ? fmt(p.lastUsedAt) : "Never", fmt(p.since), p.days, p.value === null ? "" : rupees(p.value)]),
     ),
   );
 }

@@ -1,6 +1,6 @@
 # Stage 2: Inventory Management plan
 
-- **Status:** approved, 22 Dec 2026. Step 2.1 is built (branch `Sufiyan/stock-counts`): counts, screens and the opening count. Step 2.2 is built: the reorder list and supplier returns. Step 2.3: stock cost is built and locked (`STOCK_COST_ENABLED`) until CarVolf-API moves stock with the same rules; the slow-moving parts report is next. The owner chose average cost on 23 Dec 2026; an accountant hasn't confirmed it, or that GST stays out, yet.
+- **Status:** approved, 22 Dec 2026. Step 2.1 is built (branch `Sufiyan/stock-counts`): counts, screens and the opening count. Step 2.2 is built: the reorder list and supplier returns. Step 2.3: stock cost is built and locked (`STOCK_COST_ENABLED`) until CarVolf-API moves stock with the same rules; the slow-moving parts report is built and live. Step 2.4 is next. The owner chose average cost on 23 Dec 2026; an accountant hasn't confirmed it, or that GST stays out, yet.
 - **Part of:** [product-lines-plan.md](product-lines-plan.md), section 7. Checked against `Sufiyan/product-lines` at `5cb14ab`.
 - **Covers:** the "Inventory Management plan" in the product lines handoff: stock counts, reorder list, supplier returns, branch transfers, stock value, batches and expiry, supplier bills.
 
@@ -120,6 +120,7 @@ stock_movement.value       paise, what the movement added (negative going out)
 
 - Stock with no known price stays uncosted, and takes the first price known for all of it, instead of averaging it with zero.
 - An opening count starts cost afresh from the purchase price.
+- Slow-moving means not fitted or sold for 90 days at the covered branches. Write-offs, corrections and supplier returns aren't use, and a part never used counts from when it first came in. The report works at the purchase price while the lock is closed.
 - A customer return entered by hand has no document to follow, so it comes in at the average.
 
 **Done when:** for any sequence of moves, value is zero when stock is zero, and never differs from the sum of its movements by more than rounding. Tested with random sequences, not only examples.

@@ -4,7 +4,7 @@ import { todayIST } from "../invoices/billing";
 import { ALL_BRANCHES, addDays, OVERVIEW_PERIOD_LABELS, overviewRange, parseOverviewFilters, type OverviewFilters } from "../overview/periods";
 import type { GarageContext } from "../../server/auth/session";
 import { EXPORT_ROW_LIMIT } from "../../server/export";
-import { collectionsReport, gstReport, salesReport, stockReport, turnaroundReport, type CollectionsReport, type GstReport, type Range, type SalesReport, type Scope, type StockReport, type TurnaroundReport } from "./queries";
+import { collectionsReport, gstReport, salesReport, slowMovingReport, stockReport, turnaroundReport, type CollectionsReport, type GstReport, type Range, type SalesReport, type SlowReport, type Scope, type StockReport, type TurnaroundReport } from "./queries";
 import { reportDef, reportQuery, type ReportKey } from "./reports";
 
 /** Part and job rows the screen and the print view list; the CSV carries up to EXPORT_ROW_LIMIT. */
@@ -56,9 +56,10 @@ export type LoadedReport =
   | { key: "collections"; data: CollectionsReport }
   | { key: "gst"; data: GstReport }
   | { key: "stock"; data: StockReport }
+  | { key: "slow-moving"; data: SlowReport }
   | { key: "turnaround"; data: TurnaroundReport };
 
-/** Runs one report. `rows` caps the part and job lists (stock, turnaround). */
+/** Runs one report. `rows` caps the part and job lists (stock, slow-moving, turnaround). */
 export async function loadReport(key: ReportKey, s: Scope, r: Range, rows: number): Promise<LoadedReport> {
   switch (key) {
     case "sales":
@@ -69,6 +70,8 @@ export async function loadReport(key: ReportKey, s: Scope, r: Range, rows: numbe
       return { key, data: await gstReport(s, r) };
     case "stock":
       return { key, data: await stockReport(s, rows) };
+    case "slow-moving":
+      return { key, data: await slowMovingReport(s, rows) };
     case "turnaround":
       return { key, data: await turnaroundReport(s, r, rows) };
   }

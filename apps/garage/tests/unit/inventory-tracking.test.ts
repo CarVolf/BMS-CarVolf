@@ -48,7 +48,8 @@ describe("Stock Valuation report", () => {
   const admin = { modules: MODULE_KEYS, permissions: roleTemplate("garage_admin")!.permissions };
   it("is hidden when the garage doesn't count stock", () => {
     expect(canReport(admin, "stock", "view", { trackQuantity: false })).toBe(false);
-    expect(visibleReports(admin, { trackQuantity: false }).map((r) => r.key)).not.toContain("stock");
+    expect(visibleReports(admin, { trackQuantity: false }).map((r) => r.key)).toEqual(expect.not.arrayContaining(["stock", "slow-moving"]));
+    expect(canReport(admin, "slow-moving", "view", { trackQuantity: false })).toBe(false);
   });
   it("shows when the garage counts stock", () => {
     expect(canReport(admin, "stock", "view", { trackQuantity: true })).toBe(true);

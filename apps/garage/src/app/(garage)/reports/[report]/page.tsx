@@ -12,7 +12,7 @@ import { can } from "@bms-carvolf/authorization/access";
 import { loadReport, REPORT_SCREEN_ROWS, reportSetup } from "@bms-carvolf/core/features/reports/load";
 import { ReportFilters } from "@/features/reports/report-filters";
 import { ReportView } from "@/features/reports/report-view";
-import { canReport, isReportKey, reportDef, reportQuery, visibleReports } from "@bms-carvolf/core/features/reports/reports";
+import { canReport, isReportKey, reportDef, reportHidden, reportQuery, visibleReports } from "@bms-carvolf/core/features/reports/reports";
 import { NEW_TAB } from "@bms-carvolf/core/lib/new-tab";
 import { getInventorySettings } from "@bms-carvolf/core/features/settings/settings-store";
 import { requireModule } from "@bms-carvolf/core/server/auth/session";
@@ -33,7 +33,7 @@ export default async function ReportPage({ params, searchParams }: Props) {
   if (!isReportKey(report)) notFound();
   const def = reportDef(report);
   const setup = await getInventorySettings(ctx.garage.id);
-  if (report === "stock" && !setup.trackQuantity) notFound();
+  if (reportHidden(report, setup)) notFound();
   if (!canReport(ctx.access, report)) redirect(`/no-access?module=${def.source}`);
   await connection(); // periods are relative to today
   const s = reportSetup(await searchParams, ctx, report);

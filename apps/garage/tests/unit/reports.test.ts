@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MODULE_KEYS, PLAN_MODULE_DEFAULTS } from "@bms-carvolf/config/modules";
 import { roleTemplate } from "@bms-carvolf/config/role-templates";
-import { collectionsCsv, gstCsv, salesCsv, stockCsv, turnaroundCsv, type CsvHeader } from "@bms-carvolf/core/features/reports/export";
+import { collectionsCsv, gstCsv, salesCsv, slowMovingCsv, stockCsv, turnaroundCsv, type CsvHeader } from "@bms-carvolf/core/features/reports/export";
 import { B2CL_LIMIT, buildGstr1, docSeries, type GstLine } from "@bms-carvolf/core/features/reports/gstr1";
 import { gstDate, gstr1SectionCsv } from "@bms-carvolf/core/features/reports/export";
 import { canReport, isReportKey, reportQuery, visibleReports } from "@bms-carvolf/core/features/reports/reports";
@@ -11,9 +11,9 @@ const keys = (key: string, modules?: readonly string[]) => visibleReports(access
 
 describe("report access", () => {
   it("shows each role the reports whose source module it can view", () => {
-    expect(keys("garage_admin")).toEqual(["sales", "collections", "gst", "stock", "turnaround"]);
-    expect(keys("cco")).toEqual(["sales", "collections", "gst", "stock", "turnaround"]);
-    expect(keys("inventory_manager")).toEqual(["stock", "turnaround"]); // no Invoices or Payments view
+    expect(keys("garage_admin")).toEqual(["sales", "collections", "gst", "stock", "slow-moving", "turnaround"]);
+    expect(keys("cco")).toEqual(["sales", "collections", "gst", "stock", "slow-moving", "turnaround"]);
+    expect(keys("inventory_manager")).toEqual(["stock", "slow-moving", "turnaround"]); // no Invoices or Payments view
     expect(keys("technician")).toEqual([]); // no Reports right
   });
 
@@ -26,7 +26,7 @@ describe("report access", () => {
 
   it("is off on plans without the reports module", () => {
     expect(keys("garage_admin", PLAN_MODULE_DEFAULTS.free)).toEqual([]);
-    expect(keys("garage_admin", PLAN_MODULE_DEFAULTS.professional)).toHaveLength(5);
+    expect(keys("garage_admin", PLAN_MODULE_DEFAULTS.professional)).toHaveLength(6);
   });
 
   it("accepts only known report keys", () => {
@@ -62,6 +62,19 @@ describe("report CSVs", () => {
     expect(gst).toContain("Not set,NOS-NUMBERS,2.5,18%,");
     const stock = stockCsv(h, { totals: { parts: 1, value: 0, uncosted: 1 }, byCategory: [], rows: [{ partId: "p", partNumber: "BLB-H4", name: "Bulb H4", category: "Lighting", unit: "nos", onHand: "4", unitCost: null, value: null }], more: 0, belowZero: [] });
     expect(stock).toContain("BLB-H4,Bulb H4,Lighting,nos,4,,\r\n");
+    const slow = slowMovingCsv(
+      h,
+      {
+        totals: { parts: 1, value: 1250_50, uncosted: 0 },
+        stock: { parts: 4, value: 9000_00 },
+        buckets: { d180: { parts: 1, value: 1250_50 }, d365: { parts: 0, value: 0 }, more: { parts: 0, value: 0 } },
+        rows: [{ partId: "p", partNumber: "=SUM(A1)", name: "Clutch cable", category: "Clutch", unit: "nos", onHand: "2.000", lastUsedAt: null, since: new Date(0), days: 120, value: 1250_50 }],
+      },
+      () => "1 Sep 2026",
+    );
+    expect(slow).toContain("90 to 180 Days,1,1250.50");
+    expect(slow).toContain(",Clutch cable,Clutch,nos,2.000,Never,1 Sep 2026,120,1250.50");
+    expect(slow).not.toMatch(/^=SUM/m); // a part number can't run as a formula
     const t = turnaroundCsv(h, { totals: { jobs: 1, avgMinutes: 90, medianMinutes: 90 }, buckets: { d1: 1, d3: 0, d7: 0, more: 0 }, rows: [] }, () => "");
     expect(t).toContain("Average Hours,1.5");
     expect(t).toContain("Within 1 Day,1");

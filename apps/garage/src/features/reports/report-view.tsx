@@ -1,6 +1,6 @@
 import { STOCK_BASIS } from "@bms-carvolf/core/features/reports/stock-basis";
 import Link from "next/link";
-import { Boxes, Clock, Download, IndianRupee, ReceiptText, TriangleAlert, type LucideIcon } from "lucide-react";
+import { Boxes, Clock, PackageCheck, Download, IndianRupee, ReceiptText, TriangleAlert, type LucideIcon } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@bms-carvolf/ui/alert";
 import { Button } from "@bms-carvolf/ui/button";
 import { EmptyState } from "@/components/layout/empty-state";
@@ -15,7 +15,7 @@ import { formatQty } from "@bms-carvolf/core/lib/quantity";
 import { NEW_TAB } from "@bms-carvolf/core/lib/new-tab";
 import { GSTR1_SECTIONS, sectionRows, type GstReport, type InvoiceRow, type TaxFigures } from "@bms-carvolf/core/features/reports/gstr1";
 import type { LoadedReport } from "@bms-carvolf/core/features/reports/load";
-import { TURNAROUND_BUCKETS } from "@bms-carvolf/core/features/reports/reports";
+import { IDLE_BUCKETS, SLOW_DAYS, TURNAROUND_BUCKETS } from "@bms-carvolf/core/features/reports/reports";
 
 /*
  * On-screen reports: stat cards, then plain tables (rows already aggregated in SQL).
@@ -218,6 +218,66 @@ export function ReportView({ report, links, downloads = null }: { report: Loaded
                   p.value === null ? <span className="text-muted-foreground">—</span> : inr(p.value),
                 ])}
                 note={`${STOCK_BASIS.note}${more ? ` Showing the ${formatNumber(rows.length)} most valuable parts; Export CSV lists all ${formatNumber(t.parts)}.` : ""}`}
+              />
+            </div>
+          )}
+        </>
+      );
+    }
+    case "slow-moving": {
+      const { totals: t, stock, buckets, rows } = report.data;
+      return (
+        <>
+          <Stats>
+            <StatCard label="Value Tied Up" value={inr(t.value)} hint={t.uncosted ? `${STOCK_BASIS.hint}; ${formatNumber(t.uncosted)} without one` : STOCK_BASIS.hint} />
+            <StatCard label="Slow-Moving Parts" value={formatNumber(t.parts)} hint={`of ${plural(stock.parts, "part")} in stock`} />
+            <StatCard label="Share of Stock Value" value={stock.value > 0 ? `${Math.round((t.value / stock.value) * 100)}%` : "—"} hint={`of ${inr(stock.value)}`} />
+            <StatCard label="Over 1 Year" value={formatNumber(buckets.more.parts)} hint={inr(buckets.more.value)} />
+          </Stats>
+          {t.parts === 0 ? (
+            <Empty
+              icon={PackageCheck}
+              title="No slow-moving parts"
+              description={`Parts appear here once they have been in stock for ${SLOW_DAYS} days without being fitted or sold, counted from when stock was first recorded.`}
+            />
+          ) : (
+            <div className="flex flex-col gap-4">
+              <ReportTable
+                title="By Time Since Last Used"
+                label="Slow-moving parts by time since last used"
+                columns={[{ label: "Time" }, { label: "Parts", numeric: true }, { label: "Value", numeric: true }]}
+                rows={IDLE_BUCKETS.map((b) => [b.label, formatNumber(buckets[b.key].parts), inr(buckets[b.key].value)])}
+                footer={["Total", formatNumber(t.parts), inr(t.value)]}
+              />
+              <ReportTable
+                title="Slow-Moving Parts"
+                label="Slow-moving parts by value"
+                columns={[{ label: "Part Number", mono: true }, { label: "Part" }, { label: "On Hand", numeric: true }, { label: "Last Used" }, { label: "Days", numeric: true }, { label: "Value", numeric: true }]}
+                rows={rows.map((p) => [
+                  links.parts ? (
+                    <Link key="pn" href={`/inventory/parts/${p.partId}`} {...NEW_TAB} className="text-primary hover:underline">
+                      {p.partNumber}
+                    </Link>
+                  ) : (
+                    p.partNumber
+                  ),
+                  <span key="part">
+                    {p.name}
+                    <span className="block text-xs text-muted-foreground">{p.category}</span>
+                  </span>,
+                  formatQty(p.onHand, p.unit),
+                  p.lastUsedAt ? (
+                    formatDate(p.lastUsedAt)
+                  ) : (
+                    <span key="never">
+                      Never
+                      <span className="block text-xs text-muted-foreground">In stock since {formatDate(p.since)}</span>
+                    </span>
+                  ),
+                  formatNumber(p.days),
+                  p.value === null ? <span className="text-muted-foreground">—</span> : inr(p.value),
+                ])}
+                note={`In stock, and not fitted or sold for ${SLOW_DAYS} days or more.${rows.length < t.parts ? ` Showing the ${formatNumber(rows.length)} most valuable; Export CSV lists all ${formatNumber(t.parts)}.` : ""}`}
               />
             </div>
           )}

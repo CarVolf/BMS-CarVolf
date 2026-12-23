@@ -1,9 +1,9 @@
-import { formatDateTime } from "@bms-carvolf/utils/format";
+import { formatDate, formatDateTime } from "@bms-carvolf/utils/format";
 import { addDays } from "@bms-carvolf/core/features/overview/periods";
-import { collectionsCsv, gstCsv, gstr1SectionCsv, salesCsv, stockCsv, turnaroundCsv, type CsvHeader } from "@bms-carvolf/core/features/reports/export";
+import { collectionsCsv, gstCsv, gstr1SectionCsv, salesCsv, slowMovingCsv, stockCsv, turnaroundCsv, type CsvHeader } from "@bms-carvolf/core/features/reports/export";
 import { GSTR1_SECTIONS, isGstr1Section } from "@bms-carvolf/core/features/reports/gstr1";
 import { EXPORT_ROW_LIMIT, loadReport, reportSetup } from "@bms-carvolf/core/features/reports/load";
-import { isReportKey, reportDef } from "@bms-carvolf/core/features/reports/reports";
+import { isReportKey, reportDef, reportHidden } from "@bms-carvolf/core/features/reports/reports";
 import { getInventorySettings } from "@bms-carvolf/core/features/settings/settings-store";
 import { assertCan, ForbiddenError } from "@bms-carvolf/core/server/auth/session";
 import { exportCsv } from "@bms-carvolf/core/server/export";
@@ -36,8 +36,8 @@ export async function GET(request: Request, { params }: Props) {
     request,
     filename: (ctx) => (section ? `gstr1-${section.file}-${reportSetup(sp, ctx, report).branchCode}` : `${report}-report-${reportSetup(sp, ctx, report).branchCode}`),
     build: async (ctx) => {
-      // Stock Valuation needs counted stock; garages that don't count it never get quantities.
-      if (report === "stock" && !(await getInventorySettings(ctx.garage.id)).trackQuantity) throw new ForbiddenError("Stock Valuation needs Track Inventory turned on in Inventory → Parts Catalogue.");
+      // The stock reports need counted stock; garages that don't count it never get quantities.
+      if (reportHidden(report, await getInventorySettings(ctx.garage.id))) throw new ForbiddenError(`${def.label} needs stock to be counted. Ask CarVolf to turn on Track Inventory.`);
       const s = reportSetup(sp, ctx, report);
       const loaded = await loadReport(report, s.scope, s.range, EXPORT_ROW_LIMIT);
       if (section && loaded.key === "gst") {
@@ -64,6 +64,8 @@ export async function GET(request: Request, { params }: Props) {
             return gstCsv(head, loaded.data);
           case "stock":
             return stockCsv(head, loaded.data);
+          case "slow-moving":
+            return slowMovingCsv(head, loaded.data, formatDate);
           case "turnaround":
             return turnaroundCsv(head, loaded.data, formatDateTime);
         }

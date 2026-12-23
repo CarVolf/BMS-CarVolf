@@ -2,13 +2,13 @@ import "server-only";
 import { STOCK_COST_ENABLED } from "@bms-carvolf/config/inventory";
 import { and, count, desc, eq, gt, inArray, isNotNull, isNull, lt, sql, type SQLWrapper } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { branch, customer, invoice, invoiceLine, job, part, payment, state, stockLevel, vehicle } from "@bms-carvolf/database/schema";
+import { branch, customer, invoice, invoiceLine, job, part, payment, state, stockLevel, stockMovement, vehicle } from "@bms-carvolf/database/schema";
 import { db } from "../../server/db";
 import type { DbOrTx } from "../../server/db/types";
 import type { Range, Scope } from "../overview/queries";
 import type { PaymentMethodKey } from "../payments/schemas";
 import { buildGstr1, type GstLine, type GstReport, type TaxFigures } from "./gstr1";
-import type { TurnaroundBucket } from "./reports";
+import { SLOW_DAYS, type IdleBucket, type TurnaroundBucket } from "./reports";
 
 /*
  * Reports reads (PR-143). Every function takes the garage and the branches to cover from a
@@ -236,14 +236,19 @@ export type StockReport = {
   belowZero: { partId: string; partNumber: string; name: string; unit: string; onHand: string }[];
 };
 
+/** What a part's stock is worth, summed over its levels, in paise; null when it has no cost or price. */
+function stockValue() {
+  const atPrice = sql`${stockLevel.onHand} * ${part.purchasePrice}`;
+  return STOCK_COST_ENABLED ? sql<string | null>`round(sum(coalesce(${stockLevel.value}, ${atPrice})))::bigint` : sql<string | null>`round(sum(${atPrice}))::bigint`;
+}
+
 /**
  * Parts on hand today at the covered branches, valued at what they cost on average, or at each part's
  * purchase price while STOCK_COST_ENABLED is off or a part hasn't moved since it was turned on.
  */
 export async function stockReport(s: Scope, limit: number, q: DbOrTx = db): Promise<StockReport> {
   const onHand = sql<string>`sum(${stockLevel.onHand})`;
-  const atPrice = sql`${stockLevel.onHand} * ${part.purchasePrice}`;
-  const value = STOCK_COST_ENABLED ? sql<string | null>`round(sum(coalesce(${stockLevel.value}, ${atPrice})))::bigint` : sql<string | null>`round(sum(${atPrice}))::bigint`;
+  const value = stockValue();
   const unitCost = STOCK_COST_ENABLED ? sql<string | null>`round(${value} / sum(${stockLevel.onHand}))::bigint` : sql<string | null>`${part.purchasePrice}`;
   const category = sql<string>`coalesce(nullif(trim(${part.category}), ''), 'Uncategorised')`;
   const where = and(eq(stockLevel.garageId, s.garageId), inArray(stockLevel.branchId, s.branchIds), eq(part.garageId, s.garageId), isNull(part.deletedAt), gt(stockLevel.onHand, "0"));
@@ -290,6 +295,106 @@ export async function stockReport(s: Scope, limit: number, q: DbOrTx = db): Prom
     rows: rows.map((x) => ({ ...x, unitCost: x.unitCost === null ? null : n(x.unitCost), value: x.value === null ? null : n(x.value) })),
     more: Math.max(0, totals.parts - rows.length),
     belowZero,
+  };
+}
+
+// ---------- Slow-moving parts ----------
+
+export type SlowRow = {
+  partId: string;
+  partNumber: string;
+  name: string;
+  category: string;
+  unit: string;
+  onHand: string;
+  /** When it was last fitted or sold; null when it never was. */
+  lastUsedAt: Date | null;
+  /** When stock first came in. */
+  since: Date;
+  /** Days since it was last used, or since it came in if it never was. */
+  days: number;
+  value: number | null;
+};
+export type SlowReport = {
+  totals: { parts: number; value: number; uncosted: number };
+  /** Everything in stock at the covered branches, to compare with. */
+  stock: { parts: number; value: number };
+  buckets: Record<IdleBucket, { parts: number; value: number }>;
+  /** Most valuable first. */
+  rows: SlowRow[];
+};
+
+/**
+ * Parts in stock that nobody has used for SLOW_DAYS at the covered branches. Used means fitted on a
+ * job card or sold over the counter: writing off, correcting, moving or returning stock isn't demand.
+ * A part never used counts from when it first came in, so new stock isn't slow.
+ */
+export async function slowMovingReport(s: Scope, limit: number, q: DbOrTx = db): Promise<SlowReport> {
+  const seen = q
+    .select({
+      partId: stockMovement.partId,
+      lastUsedAt: sql<string | null>`max(${stockMovement.createdAt}) filter (where ${stockMovement.reason} in ('used_in_service', 'counter_sale'))`.as("last_used_at"),
+      since: sql<string>`min(${stockMovement.createdAt}) filter (where ${stockMovement.quantity} > 0)`.as("since"),
+    })
+    .from(stockMovement)
+    .where(and(eq(stockMovement.garageId, s.garageId), inArray(stockMovement.branchId, s.branchIds)))
+    .groupBy(stockMovement.partId)
+    .as("seen");
+  const held = q
+    .select({
+      partId: part.id,
+      partNumber: sql<string>`${part.partNumber}`.as("part_number"),
+      name: sql<string>`${part.name}`.as("name"),
+      category: sql<string>`coalesce(nullif(trim(${part.category}), ''), 'Uncategorised')`.as("category"),
+      unit: sql<string>`${part.unit}`.as("unit"),
+      onHand: sql<string>`sum(${stockLevel.onHand})`.as("held"),
+      value: stockValue().as("worth"),
+    })
+    .from(stockLevel)
+    .innerJoin(part, eq(part.id, stockLevel.partId))
+    .where(and(eq(stockLevel.garageId, s.garageId), inArray(stockLevel.branchId, s.branchIds), eq(part.garageId, s.garageId), isNull(part.deletedAt), gt(stockLevel.onHand, "0")))
+    .groupBy(part.id)
+    .as("held");
+  const days = sql<number>`floor(extract(epoch from (now() - coalesce(${seen.lastUsedAt}, ${seen.since}))) / 86400)::int`;
+  const worth = (where: SQLWrapper) => sql<string>`coalesce(sum(${held.value}) filter (where ${where}), 0)`;
+  const parts = (where: SQLWrapper) => sql<number>`count(*) filter (where ${where})::int`;
+  const slow = sql`${days} >= ${SLOW_DAYS}`;
+  const [d180, d365] = [sql`${days} >= ${SLOW_DAYS} and ${days} < 180`, sql`${days} >= 180 and ${days} < 365`];
+  const more = sql`${days} >= 365`;
+  const [[t], rows] = await Promise.all([
+    q
+      .select({
+        allParts: count(),
+        allValue: sql<string>`coalesce(sum(${held.value}), 0)`,
+        parts: parts(slow),
+        value: worth(slow),
+        uncosted: parts(sql`${slow} and ${held.value} is null`),
+        d180: parts(d180),
+        d180Value: worth(d180),
+        d365: parts(d365),
+        d365Value: worth(d365),
+        more: parts(more),
+        moreValue: worth(more),
+      })
+      .from(held)
+      .leftJoin(seen, eq(seen.partId, held.partId)),
+    q
+      .select({ partId: held.partId, partNumber: held.partNumber, name: held.name, category: held.category, unit: held.unit, onHand: held.onHand, value: held.value, lastUsedAt: seen.lastUsedAt, since: seen.since, days })
+      .from(held)
+      .innerJoin(seen, eq(seen.partId, held.partId))
+      .where(slow)
+      .orderBy(sql`${held.value} desc nulls last`, sql`${days} desc`, held.name)
+      .limit(limit),
+  ]);
+  return {
+    totals: { parts: t!.parts, value: n(t!.value), uncosted: t!.uncosted },
+    stock: { parts: t!.allParts, value: n(t!.allValue) },
+    buckets: {
+      d180: { parts: t!.d180, value: n(t!.d180Value) },
+      d365: { parts: t!.d365, value: n(t!.d365Value) },
+      more: { parts: t!.more, value: n(t!.moreValue) },
+    },
+    rows: rows.map((r) => ({ ...r, lastUsedAt: r.lastUsedAt ? new Date(r.lastUsedAt) : null, since: new Date(r.since), value: r.value === null ? null : n(r.value) })),
   };
 }
 

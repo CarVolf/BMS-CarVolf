@@ -9,7 +9,7 @@ import { formatDate, formatDateTime, formatDuration, formatINR, formatNumber } f
 import { loadReport, REPORT_SCREEN_ROWS, reportSetup, type LoadedReport } from "@bms-carvolf/core/features/reports/load";
 import { methodLabel } from "@/features/reports/report-view";
 import { GSTR1_SECTIONS, sectionRows, type GstReport, type InvoiceRow, type TaxFigures } from "@bms-carvolf/core/features/reports/gstr1";
-import { canReport, isReportKey, reportDef, TURNAROUND_BUCKETS } from "@bms-carvolf/core/features/reports/reports";
+import { canReport, IDLE_BUCKETS, isReportKey, reportDef, reportHidden, SLOW_DAYS, TURNAROUND_BUCKETS } from "@bms-carvolf/core/features/reports/reports";
 import { formatRateBp } from "@bms-carvolf/core/features/settings/settings-schemas";
 import { formatQty } from "@bms-carvolf/core/lib/quantity";
 import { letterhead } from "@bms-carvolf/core/server/documents/letterhead";
@@ -172,6 +172,22 @@ function Body({ report }: { report: LoadedReport }) {
         </>
       );
     }
+    case "slow-moving": {
+      const { totals: t, stock, buckets, rows } = report.data;
+      return (
+        <>
+          <Summary items={[["Value Tied Up", inr(t.value)], ["Slow-Moving Parts", `${formatNumber(t.parts)} of ${formatNumber(stock.parts)}`], ["All Stock", inr(stock.value)], ["Over 1 Year", formatNumber(buckets.more.parts)]]} />
+          <Block title="By Time Since Last Used" head={["Time", "Parts", "Value"]} numeric={[1, 2]} rows={IDLE_BUCKETS.map((b) => [b.label, formatNumber(buckets[b.key].parts), inr(buckets[b.key].value)])} foot={["Total", formatNumber(t.parts), inr(t.value)]} />
+          <Block
+            title="Slow-Moving Parts"
+            head={["Part Number", "Part", "On Hand", "Last Used", "Days", "Value"]}
+            numeric={[2, 4, 5]}
+            rows={rows.map((p) => [<span key="pn" className="font-mono">{p.partNumber}</span>, p.name, formatQty(p.onHand, p.unit), p.lastUsedAt ? formatDate(p.lastUsedAt) : `Never; in stock since ${formatDate(p.since)}`, formatNumber(p.days), p.value === null ? "—" : inr(p.value)])}
+            note={`In stock, and not fitted or sold for ${SLOW_DAYS} days or more. ${STOCK_BASIS.hint}.${rows.length < t.parts ? ` The ${formatNumber(rows.length)} most valuable of ${formatNumber(t.parts)}; the CSV export lists all of them.` : ""}`}
+          />
+        </>
+      );
+    }
     case "turnaround": {
       const { totals: t, buckets, rows } = report.data;
       const d = (m: number | null) => (m === null ? "—" : formatDuration(m));
@@ -197,7 +213,7 @@ export default async function PrintReportPage({ params, searchParams }: Props) {
   const { report } = await params;
   if (!isReportKey(report)) notFound();
   const def = reportDef(report);
-  if (report === "stock" && !(await getInventorySettings(ctx.garage.id)).trackQuantity) notFound();
+  if (reportHidden(report, await getInventorySettings(ctx.garage.id))) notFound();
   if (!canReport(ctx.access, report, "export")) redirect(`/no-access?module=${def.source}`);
   await connection(); // periods are relative to today
   const s = reportSetup(await searchParams, ctx, report);

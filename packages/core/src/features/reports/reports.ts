@@ -9,7 +9,7 @@ import { DEFAULT_PERIOD, type OverviewFilters, type OverviewPeriod } from "../ov
  * or stock a person can't already see on that module's own screen.
  */
 
-export const REPORT_KEYS = ["sales", "collections", "gst", "stock", "turnaround"] as const;
+export const REPORT_KEYS = ["sales", "collections", "gst", "stock", "slow-moving", "turnaround"] as const;
 export type ReportKey = (typeof REPORT_KEYS)[number];
 
 export type ReportDef = {
@@ -19,13 +19,16 @@ export type ReportDef = {
   source: ModuleKey;
   /** Stock is a snapshot of today, so it has no period. */
   periodic: boolean;
+  /** Needs counted stock (Track Inventory): garages that don't count it never see quantities. */
+  countedStock?: boolean;
 };
 
 export const REPORTS: readonly ReportDef[] = [
   { key: "sales", label: "Sales", source: "invoices", periodic: true },
   { key: "collections", label: "Collections", source: "payments", periodic: true },
   { key: "gst", label: "GST Summary", source: "invoices", periodic: true },
-  { key: "stock", label: "Stock Valuation", source: "inventory", periodic: false },
+  { key: "stock", label: "Stock Valuation", source: "inventory", periodic: false, countedStock: true },
+  { key: "slow-moving", label: "Slow-Moving Parts", source: "inventory", periodic: false, countedStock: true },
   { key: "turnaround", label: "Job Turnaround", source: "job_sheets", periodic: true },
 ];
 
@@ -33,13 +36,16 @@ export const isReportKey = (v: string | undefined): v is ReportKey => (REPORT_KE
 
 export const reportDef = (key: ReportKey): ReportDef => REPORTS.find((r) => r.key === key)!;
 
-/** The garage's setup that hides a report: Stock Valuation needs counted stock (Track Inventory on the Parts Catalogue). */
+/** The garage's setup that hides a report: the stock reports need counted stock (Track Inventory). */
 export type ReportSetup = { trackQuantity: boolean };
 const ALL_ON: ReportSetup = { trackQuantity: true };
 
+/** Whether the garage's setup leaves this report out, whoever asks. */
+export const reportHidden = (key: ReportKey, setup: ReportSetup) => Boolean(reportDef(key).countedStock) && !setup.trackQuantity;
+
 /** Can this person open (`view`) or download (`export`) the report? */
 export function canReport(access: Access | null | undefined, key: ReportKey, right: "view" | "export" = "view", setup: ReportSetup = ALL_ON): boolean {
-  if (key === "stock" && !setup.trackQuantity) return false;
+  if (reportHidden(key, setup)) return false;
   return can(access, "reports", right) && can(access, reportDef(key).source, "view");
 }
 
@@ -65,3 +71,14 @@ export const TURNAROUND_BUCKETS = [
   { key: "more", label: "Over 7 Days", maxDays: null },
 ] as const;
 export type TurnaroundBucket = (typeof TURNAROUND_BUCKETS)[number]["key"];
+
+/** A part is slow-moving once nothing has been fitted or sold for this many days. */
+export const SLOW_DAYS = 90;
+
+/** How long slow-moving parts have sat, in days since they were last used. */
+export const IDLE_BUCKETS = [
+  { key: "d180", label: "90 to 180 Days", maxDays: 180 },
+  { key: "d365", label: "180 Days to 1 Year", maxDays: 365 },
+  { key: "more", label: "Over 1 Year", maxDays: null },
+] as const;
+export type IdleBucket = (typeof IDLE_BUCKETS)[number]["key"];
