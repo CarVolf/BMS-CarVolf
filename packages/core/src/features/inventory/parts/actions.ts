@@ -254,14 +254,26 @@ const stockedSql = sql<boolean>`exists (select 1 from "stock_level" l where l."p
  * Sort live parts into archive (they have history), delete (they never moved) and kept: a part
  * still to be issued on an open job card (reserved, or waiting for stock) stays, since that job
  * card needs it. With `lock`, the stock levels and part rows are locked first, so a reservation or
- * a new ledger row can't land between the check and the change.
+ * a new ledger row can't land between the check and the change. Order: the parts, lightly (a
+ * movement can still write its ledger row, which points at the part), then their stock by branch and
+ * part id as every movement does, and only then the parts in full.
  */
 async function planRemoval(tx: Tx, garageId: string, ids: string[], lock: boolean): Promise<RemovalPlan> {
-  const reservedQuery = tx
+  const mine = and(inArray(part.id, ids), eq(part.garageId, garageId), isNull(part.deletedAt));
+  if (lock) {
+    await tx.select({ id: part.id }).from(part).where(mine).orderBy(asc(part.id)).for("no key update");
+    await tx
+      .select({ partId: stockLevel.partId })
+      .from(stockLevel)
+      .where(and(inArray(stockLevel.partId, ids), eq(stockLevel.garageId, garageId)))
+      .orderBy(asc(stockLevel.branchId), asc(stockLevel.partId))
+      .for("update");
+    await tx.select({ id: part.id }).from(part).where(mine).orderBy(asc(part.id)).for("update");
+  }
+  const reserved = await tx
     .select({ partId: stockLevel.partId })
     .from(stockLevel)
     .where(and(inArray(stockLevel.partId, ids), eq(stockLevel.garageId, garageId), gt(stockLevel.reserved, "0")));
-  const reserved = lock ? await reservedQuery.for("update") : await reservedQuery;
   // Lines not yet issued on job cards still in the workshop, reserved or waiting for stock.
   const onJobCards = await tx
     .select({ partId: workOrderLine.partId })
@@ -276,12 +288,11 @@ async function planRemoval(tx: Tx, garageId: string, ids: string[], lock: boolea
       ),
     );
   const blocked = new Set([...reserved, ...onJobCards].map((r) => r.partId).filter((id): id is string => id != null));
-  const partsQuery = tx
+  const rows = await tx
     .select({ row: part, hasHistory: hasHistorySql, stocked: stockedSql })
     .from(part)
-    .where(and(inArray(part.id, ids), eq(part.garageId, garageId), isNull(part.deletedAt)))
+    .where(mine)
     .orderBy(asc(part.name), asc(part.id));
-  const rows = lock ? await partsQuery.for("update") : await partsQuery;
   const plan: RemovalPlan = { archive: [], remove: [], kept: [] };
   for (const { row, hasHistory, stocked } of rows) {
     const ref = { id: row.id, name: row.name, partNumber: row.partNumber };
@@ -336,9 +347,10 @@ async function removePartsIn(tx: Tx, ctx: GarageContext, ids: string[]): Promise
   return { archived: plan.archive.map(refOnly), deleted: plan.remove.map(refOnly), kept: plan.kept.length };
 }
 
-function isForeignKeyViolation(err: unknown) {
+/** The part was used meanwhile: a foreign key now points at it, or Postgres broke a deadlock (40P01). */
+function lostRace(err: unknown) {
   const e = err as { code?: string; cause?: { code?: string } };
-  return e?.code === "23503" || e?.cause?.code === "23503";
+  return [e?.code, e?.cause?.code].some((c) => c === "23503" || c === "40P01");
 }
 
 /** A stock movement or document line landed on a part between the check and the delete. Nothing changed. */
@@ -348,7 +360,7 @@ async function runRemoval(ctx: GarageContext, ids: string[]): Promise<RemovalOut
   try {
     return await db.transaction((tx) => removePartsIn(tx, ctx, ids));
   } catch (err) {
-    if (isForeignKeyViolation(err)) return null;
+    if (lostRace(err)) return null;
     throw err;
   }
 }

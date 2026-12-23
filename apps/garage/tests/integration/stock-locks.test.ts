@@ -4,7 +4,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { Pool } from "pg";
 import * as schema from "@bms-carvolf/database/schema";
 import type { Db } from "@bms-carvolf/core/server/db";
-import { adjustStock, setBatchTracking } from "@bms-carvolf/core/server/inventory/stock";
+import { adjustStock, lockStocks, setBatchTracking } from "@bms-carvolf/core/server/inventory/stock";
 import { issueDraftInvoice, saveInvoiceDraft, voidAndRestock } from "@bms-carvolf/core/features/invoices/drafts";
 import { checkInVehicle } from "@bms-carvolf/core/features/jobs/service";
 import { createWorkOrder, releaseWorkOrderReservations } from "@bms-carvolf/core/features/job-sheets/service";
@@ -17,6 +17,9 @@ import { completeWork, startWorkOrder } from "@bms-carvolf/core/features/job-she
  * transaction at a time and can't show this: it only means something on a real Postgres, as in CI.
  */
 vi.mock("@bms-carvolf/config/inventory", () => ({ STOCK_COST_ENABLED: false, BATCHES_ENABLED: true }));
+const auth = vi.hoisted(() => ({ ctx: null as unknown }));
+vi.mock("@bms-carvolf/core/server/auth/session", () => ({ ForbiddenError: class extends Error {}, assertCan: async () => auth.ctx, requireModule: async () => auth.ctx }));
+vi.mock("next/cache", () => ({ updateTag: () => undefined, revalidateTag: () => undefined, revalidatePath: () => undefined, cacheTag: () => undefined, cacheLife: () => undefined }));
 
 const url = process.env.TEST_DATABASE_URL;
 const ROUNDS = 12;
@@ -109,6 +112,27 @@ describe.skipIf(!url)("stock lock order (integration)", () => {
     }
     const after = await Promise.all(parts.map(level));
     expect(after).toEqual(before.map((l) => ({ onHand: l.onHand - ROUNDS, reserved: l.reserved + ROUNDS })));
+  }, 60_000);
+
+  it("deleting parts while they are being sold", async () => {
+    const { deleteParts } = await import("@bms-carvolf/core/features/inventory/parts/actions");
+    auth.ctx = { ...ctx, branch: { id: branchId, name: "Main", code: "MAIN" } };
+    // Names run against the ids, as they can in a real catalogue.
+    const made = await db.insert(schema.part).values([4, 3, 2, 1].map((n) => ({ garageId, partNumber: `SL-D${n}`, name: `Old part ${n}`, unit: "nos", sellingPrice: 100_00, taxRate: 1800, isUniversal: true }))).returning({ id: schema.part.id });
+    const old = made.map((m) => m.id).sort();
+    for (const partId of old) await db.transaction((tx) => adjustStock(tx, { garageId, branchId, partId, userId }, { quantity: "5", reason: "purchase_receipt" }));
+    // A sale halfway through its parts when the delete arrives.
+    let removal: ReturnType<typeof deleteParts> | undefined;
+    await db.transaction(async (tx) => {
+      const sell = (partId: string) => adjustStock(tx, { garageId, branchId, partId, userId }, { quantity: "-1", reason: "counter_sale" });
+      await lockStocks(tx, { garageId, branchId }, old);
+      await sell(old[0]!);
+      removal = deleteParts({ ids: old });
+      await new Promise((r) => setTimeout(r, 300)); // long enough for it to be waiting on the sale
+      for (const partId of old.slice(1)) await sell(partId);
+    });
+    expect(await removal).toMatchObject({ ok: true, data: { archived: 4, deleted: 4, kept: 0 } });
+    for (const partId of old) expect((await level(partId)).onHand).toBe(4);
   }, 60_000);
 
   it("Track Inventory switched off while job cards are being finished", async () => {
