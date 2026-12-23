@@ -29,7 +29,7 @@ export type RecipientCandidate = {
   branchIds: readonly string[];
 };
 
-export type GarageModules = { planModules: readonly string[]; overrides: readonly ModuleOverride[]; workflow?: Partial<WorkflowSwitches> | null };
+export type GarageModules = { planModules: readonly string[]; overrides: readonly ModuleOverride[]; workflow?: Partial<WorkflowSwitches> | null; products?: readonly string[] };
 
 /**
  * Who receives an event. The same rules as the session (src/server/auth/session.ts):
@@ -42,7 +42,7 @@ export function selectRecipients(
   garage: GarageModules,
   opts: { module: ModuleKey; branchId?: string | null; actorId?: string | null },
 ): string[] {
-  const modules = garageModules(garage.planModules, garage.overrides, garage.workflow);
+  const modules = garageModules(garage.planModules, garage.overrides, garage.workflow, garage.products);
   if (!modules.includes(opts.module)) return [];
   const out = new Set<string>();
   for (const c of candidates) {

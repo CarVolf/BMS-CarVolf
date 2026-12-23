@@ -6,7 +6,7 @@ import { googleDriveEnabled } from "../../env";
 import { db } from "../db";
 import { log } from "../observability/logger";
 import { createBackup, recordFailedBackup } from "./create";
-import { BACKUP_EXT, KEEP_BACKUPS } from "../../features/backup/constants";
+import { KEEP_BACKUPS } from "../../features/backup/constants";
 import { decryptSecret } from "./crypto";
 import type { BackupKind } from "./format";
 import { accessToken, createFolder, DriveError, folderExists, listFiles, trashFile, uploadFile } from "./google-drive";
@@ -32,11 +32,11 @@ export async function getSchedule(garageId: string): Promise<Frequency> {
   return scheduleSchema.parse(row?.value ?? {}).frequency;
 }
 
-/** The person-readable file name, in India time: carvolf-<code>-2026-12-09-0230.cvg */
+/** The person-readable file name, in India time: carvolf-<code>-2026-12-09-023012345.cvg */
 export function backupFileName(code: string, at: Date): string {
   const p = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(at);
   const get = (t: string) => p.find((x) => x.type === t)?.value ?? "00";
-  return `carvolf-${code.replace(/[^A-Za-z0-9_-]/g, "-")}-${get("year")}-${get("month")}-${get("day")}-${get("hour")}${get("minute")}${BACKUP_EXT}`;
+  return `carvolf-${code.replace(/[^A-Za-z0-9_-]/g, "-")}-${get("year")}-${get("month")}-${get("day")}-${get("hour")}${get("minute")}${String(at.getUTCSeconds()).padStart(2, "0")}${String(at.getUTCMilliseconds()).padStart(3, "0")}.cvg`;
 }
 
 export type DriveSession = { token: string; folderId: string; photosFolderId: string };
@@ -99,7 +99,7 @@ export async function runBackup(opts: { garageId: string; kind: BackupKind; user
     if (drive) {
       const [g] = await db.select({ code: garage.code }).from(garage).where(eq(garage.id, opts.garageId));
       const uploaded = await uploadFile(drive.token, {
-        name: backupFileName(g?.code ?? "garage", new Date()),
+        name: backupFileName(g?.code ?? "garage", created.createdAt),
         parent: drive.folderId,
         bytes: created.file,
         mimeType: "application/octet-stream",

@@ -40,7 +40,7 @@ export async function readGarageRows(tx: DbOrTx, garageId: string): Promise<{ ro
   return { rows, tables };
 }
 
-export type CreatedBackup = { id: string; sizeBytes: number; rowCounts: Record<string, number>; file: Buffer };
+export type CreatedBackup = { createdAt: Date; id: string; sizeBytes: number; rowCounts: Record<string, number>; file: Buffer };
 
 /**
  * Takes a backup of one garage and stores it (garage_backup). The caller has authorised it. Returns
@@ -71,7 +71,7 @@ export async function createBackup(opts: { garageId: string; kind: BackupKind; u
       createdAt,
     })
     .returning({ id: garageBackup.id });
-  return { id: row!.id, sizeBytes: file.length, rowCounts, file };
+  return { createdAt, id: row!.id, sizeBytes: file.length, rowCounts, file };
 }
 
 /** A backup that failed, so the Backups page and the schedule can show it. */

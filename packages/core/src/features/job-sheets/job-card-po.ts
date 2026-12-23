@@ -1,6 +1,6 @@
 import "server-only";
 import { and, desc, eq, isNotNull, isNull, ne } from "drizzle-orm";
-import { job, part, purchaseOrder, purchaseOrderLine, supplier, workOrder, workOrderLine } from "@bms-carvolf/database/schema";
+import { job, part, purchaseOrder, purchaseOrderLine, workOrder, workOrderLine } from "@bms-carvolf/database/schema";
 import type { Tx } from "../../server/db/types";
 import type { GarageContext } from "../../server/auth/session";
 import { addJobEvent } from "../jobs/events";
@@ -39,8 +39,10 @@ export type JobCardPoResult = { id: string; number: string; action: "created" | 
  * card while it is a draft, and it is cancelled when nothing is left to order (parts removed, RWR,
  * cancel). Placed POs are never changed; what they carry counts as already ordered.
  *
- * Automatic calls (manual = false) never fail the job card: without a default supplier the visit
- * timeline says so and the Create PO button on the card stays available. Manual calls throw.
+ * Every job card with stocked part lines gets its draft automatically, with or without a default
+ * supplier (without one the draft has no supplier until someone picks it). Automatic calls
+ * (manual = false) never fail the job card: if the PO can't be written the visit timeline says why
+ * and the Create PO button on the card stays available. Manual calls throw.
  */
 export async function syncJobCardPo(tx: Tx, ctx: Actor, woId: string, opts: { manual?: boolean } = {}): Promise<JobCardPoResult> {
   if (opts.manual) return sync(tx, ctx, woId, true);
@@ -139,19 +141,7 @@ async function sync(tx: Tx, ctx: Actor, woId: string, manual: boolean): Promise<
     if (opts.manual) throw new PurchaseOrderError(`Every part on ${wo.number} is already on a purchase order.`);
     return null;
   }
-  if (!opts.manual) {
-    const [sup] = await tx
-      .select({ id: supplier.id })
-      .from(supplier)
-      .where(and(eq(supplier.garageId, g), eq(supplier.isDefault, true), eq(supplier.isActive, true), isNull(supplier.deletedAt)))
-      .limit(1);
-    if (!sup) {
-      await addJobEvent(tx, ctx, wo.jobId, "po_not_raised", "No purchase order raised: no active default supplier. Set one under Suppliers, then use Create PO on the job card.", {
-        workOrderId: wo.id,
-      });
-      return null;
-    }
-  }
+  // Goes to the garage's default supplier when one is set, otherwise to no supplier (chosen later on the draft).
   const po = await createPurchaseOrderDraft(tx, ctx, {
     branchId: wo.branchId,
     workOrderId: wo.id,

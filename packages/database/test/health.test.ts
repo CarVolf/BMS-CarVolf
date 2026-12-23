@@ -39,18 +39,18 @@ describe("pgErrorCode", () => {
 });
 
 describe("probeAuthSchema", () => {
-  it("is ok when every auth table answers", async () => {
+  it("is ok when every required table answers", async () => {
     const f = fakeDb();
     await expect(probeAuthSchema(f.db)).resolves.toBe("ok");
-    expect(f.state.tables).toBe(6);
+    expect(f.state.tables).toBe(10);
   });
 
   it("reports a mismatch for a missing column (the 8 Dec 2026 outage)", async () => {
     await expect(probeAuthSchema(fakeDb(wrapped("42703"), 1).db)).resolves.toBe("mismatch");
   });
 
-  it("reports a mismatch for a missing table", async () => {
-    await expect(probeAuthSchema(fakeDb(wrapped("42P01"), 4).db)).resolves.toBe("mismatch");
+  it("reports a mismatch for a missing product table", async () => {
+    await expect(probeAuthSchema(fakeDb(wrapped("42P01"), 7).db)).resolves.toBe("mismatch");
   });
 
   it("rethrows anything else, so the caller reports the database down", async () => {

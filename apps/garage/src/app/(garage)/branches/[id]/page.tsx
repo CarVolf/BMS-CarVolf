@@ -1,3 +1,6 @@
+import { BranchProducts } from "@/features/products/branch-products";
+import { readProducts } from "@bms-carvolf/core/server/auth/products";
+import { db } from "@bms-carvolf/core/server/db";
 import type { Metadata } from "next";
 import { PageTabs } from "@/components/layout/page-tabs";
 import { notFound } from "next/navigation";
@@ -33,6 +36,7 @@ export default async function BranchPage({ params, searchParams }: PageProps<"/b
   const [data, locations, facilities, methods] = await Promise.all([getBranch(id), getLocationOptions(), facilityNames(), paymentMethods()]);
   if (!data) notFound();
   const b = data.branch;
+  const productAccess = await readProducts(db, ctx.garage.id, id);
   const bank = data.details.bank;
   const canEdit = can(ctx.access, "branches", "edit");
   const masked = maskAccountNumber(bank.accountNumber);
@@ -49,6 +53,7 @@ export default async function BranchPage({ params, searchParams }: PageProps<"/b
         title={b.name}
         description={[b.code, b.type, [data.cityName, data.stateName].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}
       />
+      {ctx.staff.roleKey === "garage_admin" && !ctx.support && can(ctx.access, "branches", "settings") && <BranchProducts key={`${id}-${b.inheritProducts}-${productAccess.branchProducts.join()}`} branchId={id} business={productAccess.products} selected={productAccess.branchProducts} inherit={b.inheritProducts} />}
       <PageTabs
         label="Branch sections"
         tabs={[

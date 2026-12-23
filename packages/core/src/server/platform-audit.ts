@@ -10,7 +10,7 @@ import type { PlatformContext } from "./auth/session";
  */
 export async function logPlatformActivity(
   tx: DbOrTx,
-  ctx: PlatformContext,
+  ctx: Pick<PlatformContext, "user" | "platform">,
   garageId: string | null,
   entry: { action: AuditAction; entityType: string; entityId?: string; summary?: string; before?: unknown; after?: unknown },
 ) {

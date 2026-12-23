@@ -22,7 +22,7 @@ import { openBackupFor, previewRestore, restoreBackup, RestoreError, type Restor
 import { BACKUP_SETTING_KEY, backupFileName, driveSession, FREQUENCIES, runBackup, type Frequency, type RunResult } from "../../server/backup/service";
 import { createBackup } from "../../server/backup/create";
 import { formatDateTime } from "@bms-carvolf/utils/format";
-import { DRIVE_STATE_COOKIE } from "./constants";
+import { DRIVE_STATE_COOKIE, MAX_LOCAL_BACKUP_BYTES } from "./constants";
 
 /*
  * Settings → Backups (docs/architecture/garage-backup-and-caching.md; RBAC: docs/security/rbac-permission-matrix.md).
@@ -131,11 +131,16 @@ export async function listDriveBackups(): Promise<ActionResult<DriveBackup[]>> {
   }
 }
 
-const source = z.union([z.object({ backupId: z.uuid() }), z.object({ driveFileId: z.string().regex(/^[A-Za-z0-9_-]{10,200}$/) })]);
+const source = z.union([
+  z.object({ backupId: z.uuid() }),
+  z.object({ driveFileId: z.string().regex(/^[A-Za-z0-9_-]{10,200}$/) }),
+  z.object({ upload: z.instanceof(Uint8Array).refine((b) => b.byteLength > 0 && b.byteLength <= MAX_LOCAL_BACKUP_BYTES) }),
+]);
 type Source = z.infer<typeof source>;
 
-/** The backup's file, from the server or from the garage's own Drive folder (never any other Drive file). */
+/** The backup's file, from the server, the garage's Drive folder or a local file. All go through openBackupFor. */
 async function loadFile(garageId: string, src: Source): Promise<{ file: Buffer; backupId: string | null }> {
+  if ("upload" in src) return { file: Buffer.from(src.upload), backupId: null };
   if ("backupId" in src) {
     const [row] = await db
       .select({ id: garageBackup.id, data: garageBackup.data, driveFileId: garageBackup.driveFileId })

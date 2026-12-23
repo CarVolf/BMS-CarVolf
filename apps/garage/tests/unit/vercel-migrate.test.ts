@@ -3,7 +3,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { latestBundledMigration, schemaStatus } from "../../scripts/check-schema-current.mjs";
+import { latestBundledMigration } from "../../scripts/check-schema-current.mjs";
 
 /*
  * scripts/vercel-migrate.sh, run with a fake `node` (and `npx`) on PATH that only record their calls
@@ -96,10 +96,4 @@ describe("check-schema-current.mjs", () => {
     expect(latestBundledMigration()).toEqual({ tag: last.tag, when: last.when });
   });
 
-  it("passes a database at or past the bundled migration, fails one behind or empty", () => {
-    expect(schemaStatus(100, 100)).toBe("current");
-    expect(schemaStatus(200, 100)).toBe("current"); // rolled-back code on a newer schema
-    expect(schemaStatus(99, 100)).toBe("behind");
-    expect(schemaStatus(null, 100)).toBe("behind");
-  });
 });

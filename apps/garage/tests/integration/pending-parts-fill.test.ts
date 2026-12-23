@@ -116,7 +116,10 @@ describe.skipIf(!url)("pending parts fill from any stock (integration)", () => {
     expect(await status(woId)).toBe("awaiting_parts");
 
     const { recordPartIn } = await import("@bms-carvolf/core/features/inventory/part-in/actions");
-    expect((await recordPartIn({ billNo: "77", lines: [{ partId, quantity: "2" }] })).ok).toBe(true);
+    expect(await recordPartIn({ billNo: "77", lines: [{ partId, quantity: "2" }] })).toMatchObject({
+      ok: true,
+      message: expect.stringContaining("1 pending job card line now reserved"),
+    });
 
     expect(await line(l.id)).toMatchObject({ availability: "reserved", reservedQuantity: "2.000" });
     expect(await status(woId)).not.toBe("awaiting_parts");
@@ -132,7 +135,11 @@ describe.skipIf(!url)("pending parts fill from any stock (integration)", () => {
     expect(l).toMatchObject({ availability: "pending", reservedQuantity: "1.000" });
 
     const { adjustPartStock } = await import("@bms-carvolf/core/features/inventory/parts/actions");
-    expect((await adjustPartStock({ partId, direction: "add", quantity: "5", reason: "correction" })).ok).toBe(true);
+    expect(await adjustPartStock({ partId, direction: "add", quantity: "5", reason: "correction" })).toMatchObject({
+      ok: true,
+      data: { onHand: "6", available: "3" },
+      message: expect.stringContaining("1 pending job card line now reserved"),
+    });
 
     expect(await line(l.id)).toMatchObject({ availability: "reserved", reservedQuantity: "3.000" });
     const [lvl] = await db.select().from(schema.stockLevel).where(and(eq(schema.stockLevel.partId, partId), eq(schema.stockLevel.branchId, branchId)));

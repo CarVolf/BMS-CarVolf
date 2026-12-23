@@ -162,8 +162,20 @@ describe.skipIf(!url)("garage backup and restore (integration)", () => {
     tampered[tampered.length - 5] = tampered[tampered.length - 5]! ^ 0xff;
     expect(() => openBackupFor(b.garageId, tampered)).toThrow(/damaged or was changed/);
 
-    // Editing the readable manifest (say, pointing it at another garage) breaks it too.
+    // The new container also protects garage identifiers and table metadata.
+    expect(backup.file.includes(b.garageId)).toBe(false);
+    expect(backup.file.includes("vehicle_ownership")).toBe(false);
+    const changedHeader = Buffer.from(backup.file);
+    const metadataStart = 10 + changedHeader.readUInt32BE(6) + 4;
+    changedHeader[metadataStart] = changedHeader[metadataStart]! ^ 1;
+    expect(() => openBackupFor(b.garageId, changedHeader)).toThrow(BackupFileError);
+    // A legacy file still opens only with the original authenticated manifest.
     const { manifest, payload } = readManifest(backup.file);
+    const old = Buffer.from(JSON.stringify(manifest));
+    const oldLength = Buffer.alloc(4);
+    oldLength.writeUInt32BE(old.length);
+    const legacy = Buffer.concat([Buffer.from("CVBAK\n"), oldLength, old, payload]);
+    expect(openBackupFor(b.garageId, legacy).manifest.garageId).toBe(b.garageId);
     const forged = Buffer.from(JSON.stringify({ ...manifest, garageName: "Forged" }), "utf8");
     const len = Buffer.alloc(4);
     len.writeUInt32BE(forged.length);

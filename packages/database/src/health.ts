@@ -1,15 +1,16 @@
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import { branch, branchProduct, garageProduct } from "./schema/tenancy";
+import { job } from "./schema/service";
 import { account, rateLimit, session, twoFactor, user, verification } from "./schema/auth";
 
 /*
  * Schema probe for /api/health. Selects every column this build's schema declares on the
- * sign-in tables, with LIMIT 0: Postgres plans the query (so a missing column or table fails) but
- * reads no rows. These are the tables Better Auth selects whole on every request, so a column
- * missing here takes every signed-in page down (8 Dec 2026: session.device_id). Needs only SELECT,
+ * sign-in and product access tables, with LIMIT 0: Postgres plans the query (so a missing column or table fails) but
+ * reads no rows. Missing columns on these tables block sign-in or product access. Needs only SELECT,
  * which the runtime role has; it never touches the drizzle schema.
  */
 
-const AUTH_TABLES = [user, session, account, verification, twoFactor, rateLimit] as const;
+const REQUIRED_TABLES = [user, session, account, verification, twoFactor, rateLimit, branch, branchProduct, garageProduct, job] as const;
 
 export type SchemaProbe = "ok" | "mismatch";
 
@@ -26,13 +27,13 @@ export function pgErrorCode(err: unknown): string | undefined {
 }
 
 /**
- * "ok" when every auth table has every declared column; "mismatch" when one is missing (the code is
+ * "ok" when every required table has every declared column; "mismatch" when one is missing (the code is
  * ahead of the database). Any other failure (connection, timeout) is rethrown for the caller.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- any Drizzle Postgres client
 export async function probeAuthSchema(db: PgDatabase<PgQueryResultHKT, any>): Promise<SchemaProbe> {
   try {
-    for (const table of AUTH_TABLES) await db.select().from(table).limit(0);
+    for (const table of REQUIRED_TABLES) await db.select().from(table).limit(0);
     return "ok";
   } catch (err) {
     if (SCHEMA_ERRORS.has(pgErrorCode(err) ?? "")) return "mismatch";

@@ -108,11 +108,13 @@ Branches are kept rather than restored: staff branch assignments and access depe
 
 ### Format and versioning
 
-A backup is one file, `carvolf-<garage code>-<yyyy-mm-dd-hhmm>.cvg` (files made before 21 Dec 2026 end in `.cvbak`; the format is the same and both restore):
+New encrypted backups use `.cvg`. The Garage restore dialog also accepts legacy `.cvbak` files. Local uploads are limited to 3 MiB. Use the server or connected Drive for larger backups. Restore checks the encryption key, garage and schema before replacing records. Photos sync separately to Drive.
+
+A backup is one file, `carvolf-<garage code>-<yyyy-mm-dd-hhmmssSSS>.cvg`:
 
 ```
-"CVBAK\n", 4-byte manifest length
-manifest (readable JSON; bound to the payload as AES-GCM additional data)
+"CVG01\n", 4-byte wrapped key length, wrapped key, 4-byte encrypted manifest length
+manifest (AES-256-GCM encrypted JSON, also authenticated with the payload)
   format: 1
   schema: last migration tag from packages/database/drizzle/meta/_journal.json
   garageId, garageCode, garageName, createdAt, createdBy, kind (manual | scheduled | pre_restore)
@@ -120,6 +122,8 @@ manifest (readable JSON; bound to the payload as AES-GCM additional data)
   encryption: key id, wrapped data key, iv, tag
 payload: AES-256-GCM( gzip( lines of "<table>\t<row JSON>" ) )
 ```
+
+Older CVBAK files have a readable manifest authenticated with the encrypted rows. New files hide the manifest as well. The file name still shows the garage code and time.
 
 Rows are written by Postgres (`row_to_json(r)::jsonb::text`) and read back by Postgres (`json_populate_recordset`), so money, quantities and timestamps never pass through JavaScript numbers. Changing a single byte of the manifest or the payload makes the file fail to open.
 
@@ -142,8 +146,9 @@ How it survives schema migrations:
 
 - OAuth with the `drive.file` scope only. The app sees only files it created, never the rest of the owner's Drive.
 - Backups go to a folder named `CarVolf Backups – <garage name>`.
-- New env vars: `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET`, set by you. They are optional in `env.ts`. Until both are set, the Drive option is hidden and backups are kept on the server only, so deploys don't break.
+- Configure the same `BACKUP_ENCRYPTION_KEY`, `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` on Garage and API-CarVolf. Keep development and production secrets separate. Store the keys in the deployment secret manager. Without OAuth credentials, the owner can still download encrypted backups.
 - You create the Google Cloud project and OAuth client, with redirect URI `https://<garage domain>/api/backup/google/callback`, and publish the consent screen as "In production". While it stays in Testing mode, Google expires refresh tokens after 7 days, which would silently break weekly backups.
+- In Garage, open Settings → Backups → Connect Google Drive and sign in as the garage owner. Choose Back Up Now and verify the file under Show Backups in Drive.
 - Disconnecting revokes the token at Google and deletes the row.
 
 ### Where backups are kept
@@ -162,7 +167,7 @@ A Garage Admin can delete any backup from Settings → Backups. Deleting one fro
 
 ### Restore (replace, with a safety backup)
 
-1. Pick a backup from the server list or the Drive folder. The file is fetched on the server. Uploading a file from the computer is not offered: Vercel caps a request at 4.5 MB and production Blob uploads are refused. A downloaded file can be put back in the Drive folder and restored from there.
+1. Select a server or Google Drive backup, or upload a local .cvg or .cvbak file up to 3 MiB. CarVolf checks the file during preview and checks it again when the owner confirms the restore.
 2. Preview: the backup's date, row counts per table, and what changed since. In particular, any invoices issued after the backup was taken.
 3. Confirm: the Garage Admin re-enters their password (5 tries per 15 minutes), then types the garage code. A two-step code is not asked for yet.
 4. A pre-restore safety backup of the current data is taken first.

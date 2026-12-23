@@ -37,6 +37,7 @@ export type FeatureRow = {
   planDefault: boolean;
   override: { enabled: boolean; reason: string | null; updatedBy: string | null; updatedAt: Date } | null;
   effective: boolean;
+  productEnabled?: boolean;
 };
 
 /** The registry, grouped as the garage sidebar groups it. */

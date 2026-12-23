@@ -54,7 +54,11 @@ export const poLineSchema = z.object({
 
 export const purchaseOrderSchema = z
   .object({
-    supplierId: z.uuid("Choose a supplier."),
+    /** Optional: blank = no supplier yet. */
+    supplierId: z
+      .union([z.uuid("Choose a supplier from the list."), z.literal("")])
+      .optional()
+      .transform((v) => v || null),
     branchId: z.uuid("Choose the branch to deliver to."),
     expectedDate: optionalDate,
     paymentTermsDays: z

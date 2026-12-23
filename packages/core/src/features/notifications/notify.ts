@@ -1,4 +1,5 @@
 import "server-only";
+import { readProducts } from "../../server/auth/products";
 import { and, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { garageModuleOverride, garageSetting, garageSubscription, notification, planModule, role, staff, staffBranch } from "@bms-carvolf/database/schema";
 import type { DbOrTx } from "../../server/db/types";
@@ -68,9 +69,10 @@ export async function notify(tx: DbOrTx, ctx: NotifyActor, input: NotifyInput): 
   if (rows.length === 0) return 0;
   const first = rows[0]!;
   if (!pushEnabled(parseAlertSettings(first.alerts), input.event)) return 0;
+  const { branchProducts } = await readProducts(tx, garageId, input.branchId);
   const userIds = selectRecipients(
     rows.map((r) => ({ userId: r.userId!, roleKey: r.roleKey, permissions: staffPermissions(r.permissions), branchIds: r.branchIds ?? [] })),
-    { planModules: first.planModules ?? [], overrides: first.overrides ?? [], workflow: parseWorkflowSettings(first.workflow) },
+    { products: branchProducts, planModules: first.planModules ?? [], overrides: first.overrides ?? [], workflow: parseWorkflowSettings(first.workflow) },
     { module: input.module, branchId: input.branchId, actorId },
   );
   if (userIds.length === 0) return 0;

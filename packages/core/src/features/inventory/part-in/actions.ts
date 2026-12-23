@@ -46,8 +46,9 @@ export async function recordPartIn(input: RecordPartInInput): Promise<ActionResu
   if (missing >= 0) return { ok: false, message: "Check the highlighted fields.", fieldErrors: { [`lines.${missing}.partId`]: ["This part no longer exists."] } };
 
   const note = partInNote(v);
+  let reserved: number;
   try {
-    await db.transaction(async (tx) => {
+    reserved = await db.transaction(async (tx) => {
       // Job cards waiting on these parts, locked before the stock rows (sheet → stock order).
       const waiting = await lockSheetsWaitingFor(tx, g, ctx.branch.id, ids);
       for (const l of v.lines) {
@@ -57,7 +58,7 @@ export async function recordPartIn(input: RecordPartInInput): Promise<ActionResu
           { quantity: l.quantity, reason: "purchase_receipt", unitCost: l.unitCost, refType: sup ? "supplier" : undefined, refId: sup?.id, note },
         );
       }
-      await fillWaitingSheets(tx, ctx, waiting, `Part In${v.billNo ? ` (bill ${v.billNo})` : ""}`);
+      const filled = await fillWaitingSheets(tx, ctx, waiting, `Part In${v.billNo ? ` (bill ${v.billNo})` : ""}`);
       const first = byId.get(v.lines[0]!.partId)!;
       const what = v.lines.length === 1 ? `${formatQty(v.lines[0]!.quantity, first.unit)} ${first.name}` : `${v.lines.length} parts`;
       await logActivity(tx, ctx, {
@@ -77,6 +78,7 @@ export async function recordPartIn(input: RecordPartInInput): Promise<ActionResu
         entityType: v.lines.length === 1 ? "part" : "stock",
         entityId: v.lines.length === 1 ? v.lines[0]!.partId : ctx.branch.id,
       });
+      return filled;
     });
   } catch (err) {
     if (err instanceof StockError) return { ok: false, message: err.message };
@@ -84,5 +86,7 @@ export async function recordPartIn(input: RecordPartInInput): Promise<ActionResu
   }
   revalidatePath("/inventory/part-in");
   revalidatePath("/inventory/parts");
-  return { ok: true, data: { count: v.lines.length }, message: v.lines.length === 1 ? "Part added to stock." : `${v.lines.length} parts added to stock.` };
+  const held = reserved ? ` ${reserved} pending job card ${reserved === 1 ? "line" : "lines"} now reserved.` : "";
+  const message = v.lines.length === 1 ? "Part added to stock." : `${v.lines.length} parts added to stock.`;
+  return { ok: true, data: { count: v.lines.length }, message: message + held };
 }

@@ -4,11 +4,11 @@ import journal from "@bms-carvolf/database/migrations-journal";
 import { decryptWith, encryptWith, newDataKey, unwrapDataKey, type Envelope } from "./crypto";
 
 /*
- * A backup file (.cvg; .cvbak before 21 Dec 2026, same format):
+ * A backup file (.cvg, formerly .cvbak):
  *
- *   "CVBAK\n"  4-byte big-endian manifest length  manifest JSON  payload
+ *   "CVG01\n"  4-byte header length  wrapped key  4-byte length  encrypted manifest  encrypted rows
  *
- * The manifest is readable without the key (dates, counts) but is bound to the payload as AES-GCM
+ * The manifest is encrypted separately in .cvg files. Both formats bind it to the payload as AES-GCM
  * additional data, so changing either makes the file fail to open. The payload is
  * gzip(lines of "<table>\t<row JSON>"), each row exactly as Postgres's row_to_json wrote it: keyed by
  * column name, numbers and dates untouched by JavaScript. Restoring hands the same JSON back to
@@ -17,7 +17,14 @@ import { decryptWith, encryptWith, newDataKey, unwrapDataKey, type Envelope } fr
  */
 
 export const BACKUP_FORMAT = 1;
-const MAGIC = Buffer.from("CVBAK\n", "utf8");
+const MAGIC = Buffer.from("CVG01\n", "utf8");
+const LEGACY_MAGIC = Buffer.from("CVBAK\n", "utf8");
+
+function lengthPrefix(size: number) {
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(size);
+  return length;
+}
 
 export type BackupKind = "manual" | "scheduled" | "pre_restore";
 
@@ -68,9 +75,12 @@ export function packBackup(meta: Omit<Manifest, "format" | "schema" | "encryptio
   const sealed = encryptWith(dataKey, plain, aad);
   const manifest: Manifest = { ...head, encryption: { ...envelope, iv: sealed.iv.toString("base64"), tag: sealed.tag.toString("base64") } };
   const manifestBytes = Buffer.from(JSON.stringify(manifest), "utf8");
-  const len = Buffer.alloc(4);
-  len.writeUInt32BE(manifestBytes.length);
-  return Buffer.concat([MAGIC, len, manifestBytes, sealed.data]);
+  // Keep garage identity, schema and record counts private as well. Only the wrapped key is public.
+  const keyBytes = Buffer.from(JSON.stringify(envelope));
+  const header = Buffer.concat([MAGIC, lengthPrefix(keyBytes.length), keyBytes]);
+  const metadata = encryptWith(dataKey, manifestBytes, header);
+  const block = Buffer.concat([metadata.iv, metadata.tag, metadata.data]);
+  return Buffer.concat([header, lengthPrefix(block.length), block, sealed.data]);
 }
 
 /** What the AES-GCM tag covers: everything in the manifest except the iv and tag themselves. */
@@ -78,22 +88,39 @@ function aadOf(m: Manifest) {
   return { ...m, encryption: { keyId: m.encryption.keyId, wrapped: m.encryption.wrapped } };
 }
 
-/** Reads the manifest only (no key needed). */
+/** Legacy files have a plaintext manifest. Both formats authenticate it before returning rows. */
 export function readManifest(file: Buffer): { manifest: Manifest; payload: Buffer } {
-  if (file.length < MAGIC.length + 4 || !file.subarray(0, MAGIC.length).equals(MAGIC)) {
+  const magic = file.subarray(0, MAGIC.length);
+  if (!magic.equals(MAGIC) && !magic.equals(LEGACY_MAGIC)) {
     throw new BackupFileError("This isn't a CarVolf backup file.");
   }
-  const len = file.readUInt32BE(MAGIC.length);
-  const start = MAGIC.length + 4;
-  if (len > 10_000_000 || start + len > file.length) throw new BackupFileError("This backup file is damaged.");
+  let offset = magic.length;
+  function block(max: number): Buffer {
+    const length = file.readUInt32BE(offset);
+    offset += 4;
+    if (length > max || offset + length > file.length) throw new BackupFileError("This backup file is damaged.");
+    const bytes = file.subarray(offset, offset + length);
+    offset += length;
+    return bytes;
+  }
   let manifest: Manifest;
   try {
-    manifest = JSON.parse(file.subarray(start, start + len).toString("utf8")) as Manifest;
-  } catch {
-    throw new BackupFileError("This backup file is damaged.");
+    let bytes: Buffer;
+    if (magic.equals(LEGACY_MAGIC)) {
+      bytes = block(10_000_000);
+    } else {
+      const envelope = JSON.parse(block(4096).toString("utf8")) as Envelope;
+      const header = file.subarray(0, offset);
+      const sealed = block(10_000_028);
+      bytes = decryptWith(unwrapDataKey(envelope), sealed.subarray(0, 12), sealed.subarray(12, 28), sealed.subarray(28), header);
+    }
+    manifest = JSON.parse(bytes.toString("utf8")) as Manifest;
+  } catch (err) {
+    if (err instanceof Error && err.name === "BackupKeyError") throw err;
+    throw new BackupFileError("This backup file is damaged or was changed after it was made.");
   }
   if (typeof manifest?.format !== "number" || !manifest.encryption || !manifest.tables) throw new BackupFileError("This backup file is damaged.");
-  return { manifest, payload: file.subarray(start + len) };
+  return { manifest, payload: file.subarray(offset) };
 }
 
 /** Opens a backup: checks it, decrypts it and splits its rows by table. */

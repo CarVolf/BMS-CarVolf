@@ -31,6 +31,7 @@ export type FeatureItem = {
   alwaysOn: boolean;
   /** One garage: on or off. All garages: how many have it on. */
   on: boolean;
+  productEnabled?: boolean;
   count?: number;
   /** One garage: the plan's default and the override, if any. */
   planDefault?: boolean;
@@ -75,7 +76,7 @@ export function FeaturesPanel({ scope, items, trackQuantity }: { scope: FeatureS
   const [active, setActive] = useState<string | null>(null);
   const all = scope.kind === "all";
   const n = all ? scope.garages : 1;
-  const switchable = items.filter((i) => !i.alwaysOn);
+  const switchable = items.filter((i) => !i.alwaysOn && i.productEnabled !== false);
   const onCount = switchable.filter((i) => i.on).length;
   const overrides = all ? switchable.reduce((s, i) => s + (i.overridden ?? 0), 0) : switchable.filter((i) => i.override).length;
   const byKey = new Map(items.map((i) => [i.key, i]));
@@ -150,7 +151,7 @@ export function FeaturesPanel({ scope, items, trackQuantity }: { scope: FeatureS
   function toggleEntry(label: string, screens: FeatureItem[], next: boolean) {
     const pages = names(screens.map((i) => i.label));
     setChange({
-      keys: screens.map((i) => i.key),
+      keys: screens.filter((i) => i.productEnabled !== false).map((i) => i.key),
       target: next ? "on" : "off",
       label: `Turn ${label} ${next ? "on" : "off"} for ${where}?`,
       affected: next ? `${pages} turn on. ${entryOnNote(screens)}` : `${pages} turn off. Their data is kept.`,
@@ -199,6 +200,7 @@ export function FeaturesPanel({ scope, items, trackQuantity }: { scope: FeatureS
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
             {label}
+            {item.productEnabled === false && <StatusBadge>Product line off</StatusBadge>}
             {unbuilt(item) && <StatusBadge>Release {item.release}</StatusBadge>}
             {FEATURE_KEYS.includes(item.key) && <StatusBadge>Page Option</StatusBadge>}
           </p>
@@ -224,6 +226,7 @@ export function FeaturesPanel({ scope, items, trackQuantity }: { scope: FeatureS
             )}
             {mixed && <span className="text-xs text-muted-foreground">Mixed</span>}
             <Switch
+              disabled={item.productEnabled === false}
               checked={item.on}
               onCheckedChange={(v) => toggle(item, v)}
               aria-label={`${item.label}: ${all ? `on for ${item.count ?? 0} of ${n} garages` : item.on ? "on" : "off"}`}
@@ -317,7 +320,7 @@ export function FeaturesPanel({ scope, items, trackQuantity }: { scope: FeatureS
                   {st.screens.length > 1 && (
                     <div className="flex items-center gap-3">
                       {st.someOn && !st.allOn && <span className="text-xs text-muted-foreground">Mixed</span>}
-                      <Switch checked={st.allOn} onCheckedChange={(v) => toggleEntry(current.label, st.screens, v)} aria-label={`All ${current.label} pages: ${st.onN} of ${st.screens.length} on`} />
+                      <Switch checked={st.allOn} disabled={st.screens.some((i) => i.productEnabled === false)} onCheckedChange={(v) => toggleEntry(current.label, st.screens, v)} aria-label={`All ${current.label} pages: ${st.onN} of ${st.screens.length} on`} />
                     </div>
                   )}
                 </div>

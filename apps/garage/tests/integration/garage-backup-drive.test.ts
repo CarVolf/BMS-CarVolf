@@ -150,6 +150,7 @@ describe.skipIf(!url)("garage backups to Google Drive (integration)", () => {
     expect(r).toMatchObject({ drive: "saved", photos: { copied: 2, missing: 0, failed: 0, remaining: 0 } });
     const [row] = await db.select().from(schema.garageBackup).where(eq(schema.garageBackup.id, r.backupId!));
     expect(row!.driveFileId).toBeTruthy();
+    expect(google.files.get(row!.driveFileId!)?.name).toMatch(/\.cvg$/);
     // The Drive copy is the same encrypted file, and restores like the server copy.
     const driveCopy = await downloadFile("ya29.test", row!.driveFileId!);
     expect(driveCopy.equals(row!.data!)).toBe(true);

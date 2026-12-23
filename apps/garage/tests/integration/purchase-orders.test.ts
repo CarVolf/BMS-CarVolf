@@ -168,4 +168,23 @@ describe.skipIf(!url)("purchase orders (integration)", () => {
       .where(and(eq(schema.activityLog.garageId, garageId), eq(schema.activityLog.entityId, po.id)));
     expect(log.map((l) => l.summary)).toEqual(expect.arrayContaining([expect.stringMatching(/^Cancelled PO-\d{4}/)]));
   });
+
+  it("creates, places and receives a PO without a supplier when there is no default", async () => {
+    await db.update(schema.supplier).set({ isDefault: false }).where(eq(schema.supplier.garageId, garageId));
+    try {
+      const po = await db.transaction((tx) => createPurchaseOrderDraft(tx, ctx, { branchId, lines: [{ partId: pads, quantity: "1" }] }));
+      const [row] = await db.select().from(schema.purchaseOrder).where(eq(schema.purchaseOrder.id, po.id));
+      expect(row!.supplierId).toBeNull();
+      await db.transaction((tx) => placePurchaseOrder(tx, ctx, po.id));
+      const [line] = await db.select().from(schema.purchaseOrderLine).where(eq(schema.purchaseOrderLine.purchaseOrderId, po.id));
+      const r = await db.transaction((tx) => receivePurchaseOrder(tx, ctx, po.id, [{ lineId: line!.id, quantity: "1" }]));
+      expect(r.status).toBe("received");
+      // An explicit supplier id must still exist.
+      await expect(
+        db.transaction((tx) => createPurchaseOrderDraft(tx, ctx, { supplierId: "01a1d566-0000-7000-8000-000000000000", branchId, lines: [{ partId: pads, quantity: "1" }] })),
+      ).rejects.toThrow(/Supplier not found/);
+    } finally {
+      await db.update(schema.supplier).set({ isDefault: true }).where(eq(schema.supplier.garageId, garageId));
+    }
+  });
 });

@@ -8,7 +8,7 @@ import { garagePartBrand, garagePartCategory, part, workOrder, workOrderLine, pa
 import type { Tx } from "../../../server/db/types";
 import { logActivity } from "../../../server/audit";
 import { assertCan, ForbiddenError, type GarageContext } from "../../../server/auth/session";
-import { StockError, adjustStock, isStockTracked, setBinLocation } from "../../../server/inventory/stock";
+import { StockError, adjustStock, readLevel, isStockTracked, setBinLocation } from "../../../server/inventory/stock";
 import { getInventorySettings } from "../../settings/settings-store";
 import { fillWaitingSheets, lockSheetsWaitingFor } from "../../job-sheets/service";
 import { fieldErrorsFrom, type ActionResult } from "../../../lib/action";
@@ -561,7 +561,7 @@ export async function adjustPartStock(input: AdjustStockInput): Promise<ActionRe
   const milli = toMilli(v.quantity);
   const signed = fromMilli(v.direction === "remove" ? -milli : milli);
   try {
-    const level = await db.transaction(async (tx) => {
+    const { level, reserved } = await db.transaction(async (tx) => {
       // Stock added: job cards waiting on this part get it, locked before the stock row.
       const waiting = v.direction === "add" ? await lockSheetsWaitingFor(tx, ctx.garage.id, ctx.branch.id, [v.partId]) : [];
       const l = await adjustStock(
@@ -569,7 +569,7 @@ export async function adjustPartStock(input: AdjustStockInput): Promise<ActionRe
         { garageId: ctx.garage.id, branchId: ctx.branch.id, partId: v.partId, userId: ctx.user.id },
         { quantity: signed, reason: v.reason, note: v.note },
       );
-      await fillWaitingSheets(tx, ctx, waiting, `${formatQty(v.quantity, p.unit)} of ${p.name} was added to stock`);
+      const reserved = await fillWaitingSheets(tx, ctx, waiting, `${formatQty(v.quantity, p.unit)} of ${p.name} was added to stock`);
       await logActivity(tx, ctx, {
         action: "update",
         entityType: "part",
@@ -586,12 +586,14 @@ export async function adjustPartStock(input: AdjustStockInput): Promise<ActionRe
         entityType: "part",
         entityId: v.partId,
       });
-      return l;
+      const level = reserved ? await readLevel(tx, { garageId: ctx.garage.id, branchId: ctx.branch.id, partId: v.partId }) : l;
+      return { level, reserved };
     });
+    const held = reserved ? ` ${reserved} pending job card ${reserved === 1 ? "line" : "lines"} now reserved.` : "";
     return {
       ok: true,
       data: { onHand: level.onHand, available: level.available },
-      message: `${p.name}: ${formatQty(level.onHand, p.unit)} on hand.`,
+      message: `${p.name}: ${formatQty(level.onHand, p.unit)} on hand.${held}`,
     };
   } catch (err) {
     if (err instanceof StockError) return { ok: false, message: err.message };

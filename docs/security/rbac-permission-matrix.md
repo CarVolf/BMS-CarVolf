@@ -383,6 +383,23 @@ period, even during a trial (`subscriptions.ts → changePlan`, `paid`). Unpaid 
 Customers' payments for a garage's own repair invoices are not collected here: CarVolf taking money on
 a garage's behalf may fall under RBI's payment aggregator rules (`api-platform-database.md` §4.8).
 
+### Product lines (Garage and Inventory)
+
+Each garage has product lines (`garage_product`), and a branch inherits them unless it has its own list
+(`branch_product`). They only narrow access: a module opens when the plan and overrides allow it, the
+active branch has one of the module's product lines (`MODULE_PRODUCTS` in `packages/config/src/products.ts`;
+shared modules need none) and the role has the right. Every garage starts with both.
+
+| Action | Who | Enforced by |
+|---|---|---|
+| Turn a product line on or off for a garage | Super Admin only, with a reason | `changeBusinessProduct`: `assertPlatform("features", { superAdmin: true })`; logged |
+| Choose a branch's product lines | Garage Admin with branches:settings; never in support mode; only lines the garage has | `changeBranchProducts`: `assertCan("branches", "settings")`, role check in `setBranchProducts`; logged |
+| Turn off a line that has records | Nobody | `assertUnused` |
+
+Database triggers (migration 0056) refuse job, part, supplier, purchase order and stock writes for a line
+that is off. Details: `docs/architecture/product-lines.md`. Tests: `products.test.ts` in
+`packages/authorization/test`, `packages/config/test` and `apps/garage/tests/integration`.
+
 ### Cross-garage service history (21 Dec 2026, not released)
 
 A vehicle row belongs to one garage, so a car serviced at two garages is two rows with one

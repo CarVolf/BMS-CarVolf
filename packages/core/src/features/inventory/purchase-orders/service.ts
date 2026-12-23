@@ -38,7 +38,10 @@ export type PoLineDraft = {
 };
 
 export type PurchaseOrderDraftInput = {
-  /** Defaults to the garage's default supplier. */
+  /**
+   * undefined → the garage's default supplier, or none when there is no active default.
+   * null → no supplier. A supplier is never required: it can be chosen later on the draft.
+   */
   supplierId?: string | null;
   branchId: string;
   /** Set when raised from a job card's shortages; such POs are never deleted. */
@@ -59,7 +62,14 @@ async function lockPo(tx: Tx, garageId: string, id: string) {
   return po;
 }
 
-async function resolveSupplier(tx: Tx, garageId: string, supplierId?: string | null) {
+type ResolvedSupplier = { id: string; name: string; paymentTermsDays: number | null } | null;
+
+/**
+ * A given supplier must exist and be active. Without one (undefined) the garage's active default
+ * is used when there is one; otherwise, and for null, the PO has no supplier.
+ */
+async function resolveSupplier(tx: Tx, garageId: string, supplierId?: string | null): Promise<ResolvedSupplier> {
+  if (supplierId === null) return null;
   const [row] = await tx
     .select({ id: supplier.id, name: supplier.name, paymentTermsDays: supplier.paymentTermsDays, isActive: supplier.isActive })
     .from(supplier)
@@ -67,14 +77,19 @@ async function resolveSupplier(tx: Tx, garageId: string, supplierId?: string | n
       and(
         eq(supplier.garageId, garageId),
         isNull(supplier.deletedAt),
-        supplierId ? eq(supplier.id, supplierId) : eq(supplier.isDefault, true),
+        supplierId ? eq(supplier.id, supplierId) : and(eq(supplier.isDefault, true), eq(supplier.isActive, true)),
       ),
     )
     .limit(1);
-  if (!row) throw new PurchaseOrderError(supplierId ? "Supplier not found." : "No default supplier is set. Choose a supplier.");
+  if (!row) {
+    if (supplierId) throw new PurchaseOrderError("Supplier not found.");
+    return null;
+  }
   if (!row.isActive) throw new PurchaseOrderError(`${row.name} is inactive. Choose another supplier.`);
-  return row;
+  return { id: row.id, name: row.name, paymentTermsDays: row.paymentTermsDays };
 }
+
+const withSupplier = (sup: ResolvedSupplier) => (sup ? ` with ${sup.name}` : "");
 
 async function assertBranch(tx: Tx, garageId: string, branchId: string) {
   const [row] = await tx
@@ -149,12 +164,12 @@ export async function createPurchaseOrder(
     .values({
       garageId: g,
       branchId: input.branchId,
-      supplierId: sup.id,
+      supplierId: sup?.id ?? null,
       number,
       status,
       workOrderId: input.workOrderId ?? null,
       expectedDate: input.expectedDate ?? null,
-      paymentTermsDays: input.paymentTermsDays ?? sup.paymentTermsDays ?? null,
+      paymentTermsDays: input.paymentTermsDays ?? sup?.paymentTermsDays ?? null,
       notes: input.notes ?? null,
       createdBy: ctx.user.id,
       approvedBy: placed ? ctx.user.id : null,
@@ -167,14 +182,17 @@ export async function createPurchaseOrder(
     action: "create",
     entityType: "purchase_order",
     entityId: po!.id,
-    summary: placed ? `Placed ${number} with ${sup.name} (${lines.length} ${lines.length === 1 ? "item" : "items"})` : `Saved ${number} for ${sup.name} as a draft (${lines.length} ${lines.length === 1 ? "item" : "items"})`,
+    summary: placed
+      ? `Placed ${number}${withSupplier(sup)} (${lines.length} ${lines.length === 1 ? "item" : "items"})`
+      : `Saved ${number}${sup ? ` for ${sup.name}` : ""} as a draft (${lines.length} ${lines.length === 1 ? "item" : "items"})`,
   });
   return { id: po!.id, number };
 }
 
 /**
- * Raise a draft PO (e.g. from a job card's shortages in Phase 4). Without a supplier it
- * goes to the garage's default supplier; blank unit costs fall back to the part's purchase price.
+ * Raise a draft PO (e.g. from a job card's parts). Without a supplier it goes to the garage's
+ * default supplier, or to no supplier when none is set; blank unit costs fall back to the part's
+ * purchase price.
  */
 export function createPurchaseOrderDraft(tx: Tx, ctx: PoActor, input: PurchaseOrderDraftInput) {
   return createPurchaseOrder(tx, ctx, input, "draft");
@@ -191,7 +209,8 @@ export async function updateDraftPurchaseOrder(
   const g = ctx.garage.id;
   const po = await lockPo(tx, g, id);
   if (po.status !== "draft") throw new PurchaseOrderError(`${po.number} has been placed and can't be edited.`);
-  const sup = await resolveSupplier(tx, g, input.supplierId ?? po.supplierId);
+  // undefined keeps the draft's supplier; null clears it.
+  const sup = await resolveSupplier(tx, g, input.supplierId === undefined ? po.supplierId : input.supplierId);
   await assertBranch(tx, g, input.branchId);
   const lines = await prepareLines(tx, g, input.lines);
   await tx.delete(purchaseOrderLine).where(eq(purchaseOrderLine.purchaseOrderId, id));
@@ -199,7 +218,7 @@ export async function updateDraftPurchaseOrder(
   await tx
     .update(purchaseOrder)
     .set({
-      supplierId: sup.id,
+      supplierId: sup?.id ?? null,
       branchId: input.branchId,
       expectedDate: input.expectedDate ?? null,
       paymentTermsDays: input.paymentTermsDays ?? null,
@@ -212,7 +231,7 @@ export async function updateDraftPurchaseOrder(
     action: place ? "status_change" : "update",
     entityType: "purchase_order",
     entityId: id,
-    summary: place ? `Placed ${po.number} with ${sup.name} (${lines.length} ${lines.length === 1 ? "item" : "items"})` : `Updated draft ${po.number}`,
+    summary: place ? `Placed ${po.number}${withSupplier(sup)} (${lines.length} ${lines.length === 1 ? "item" : "items"})` : `Updated draft ${po.number}`,
   });
   return { id, number: po.number };
 }
@@ -224,6 +243,7 @@ export async function placePurchaseOrder(tx: Tx, ctx: PoActor, id: string) {
   if (po.status !== "draft") throw new PurchaseOrderError(`${po.number} has already been placed.`);
   const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(purchaseOrderLine).where(eq(purchaseOrderLine.purchaseOrderId, id));
   if (!n) throw new PurchaseOrderError("Add at least one part before placing the order.");
+  // A supplier isn't required to place an order; one that is set must still be active.
   await resolveSupplier(tx, g, po.supplierId);
   await tx
     .update(purchaseOrder)

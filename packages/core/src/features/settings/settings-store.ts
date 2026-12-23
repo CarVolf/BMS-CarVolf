@@ -1,4 +1,5 @@
 import "server-only";
+import { readProducts } from "../../server/auth/products";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "../../server/db";
 import { cachedSettingValue } from "../../server/reference-cache";
@@ -74,7 +75,8 @@ export async function workflowStepsInPlan(garageId: string, tx: DbOrTx = db): Pr
       .where(and(eq(garageSubscription.garageId, garageId), inArray(garageSubscription.status, [...LIVE_SUBSCRIPTION_STATUSES]))),
     tx.select({ moduleKey: garageModuleOverride.moduleKey, enabled: garageModuleOverride.enabled }).from(garageModuleOverride).where(eq(garageModuleOverride.garageId, garageId)),
   ]);
-  const has = enabledModules(plan.map((p) => p.key), overrides);
+  const { products } = await readProducts(tx, garageId);
+  const has = enabledModules(plan.map((p) => p.key), overrides, products);
   return WORKFLOW_MODULES.filter((m) => has.includes(m));
 }
 

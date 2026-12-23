@@ -71,6 +71,7 @@ describe.skipIf(!url)("check-in → inspection → job card (integration)", () =
 
   afterAll(async () => {
     if (garageId) {
+      await db.delete(schema.purchaseOrder).where(eq(schema.purchaseOrder.garageId, garageId));
       await db.delete(schema.job).where(eq(schema.job.garageId, garageId));
       await db.delete(schema.stockMovement).where(eq(schema.stockMovement.garageId, garageId));
       await db.delete(schema.garage).where(eq(schema.garage.id, garageId));

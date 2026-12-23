@@ -158,21 +158,25 @@ describe.skipIf(!url)("job cards workflow (integration)", () => {
     expect(await events("part_reserved")).toHaveLength(1);
   });
 
-  it("without a default supplier the card still saves and notes it; Create PO raises it later, and removing the part cancels the draft", async () => {
+  it("without a default supplier the job card still gets its draft PO (no supplier yet), and removing the part cancels the draft", async () => {
     await db.update(schema.supplier).set({ isDefault: false }).where(eq(schema.supplier.garageId, garageId));
     await db.transaction((tx) => addSheetLine(tx, ctx, woId, { kind: "part", partId: oil, description: "Engine Oil 5W-30", quantity: "2", unitPrice: 520_00, taxRate: 1800 }));
-    expect(await events("po_not_raised")).toHaveLength(1);
+    expect(await events("po_not_raised")).toHaveLength(0);
     const oilLine = (await lines()).find((l) => l.partId === oil)!;
     expect(lineStockOf(oilLine)).toBe("in_stock");
-    await expect(db.transaction((tx) => raisePurchaseOrderForShortages(tx, ctx, woId))).rejects.toThrow(/No default supplier/);
-
-    await db.update(schema.supplier).set({ isDefault: true }).where(eq(schema.supplier.garageId, garageId));
-    const po = await db.transaction((tx) => raisePurchaseOrderForShortages(tx, ctx, woId));
-    const ordered = await db.select().from(schema.purchaseOrderLine).where(eq(schema.purchaseOrderLine.purchaseOrderId, po.id));
+    const [po] = await db
+      .select()
+      .from(schema.purchaseOrder)
+      .where(and(eq(schema.purchaseOrder.workOrderId, woId), eq(schema.purchaseOrder.status, "draft")));
+    expect(po!.supplierId).toBeNull();
+    const ordered = await db.select().from(schema.purchaseOrderLine).where(eq(schema.purchaseOrderLine.purchaseOrderId, po!.id));
     expect(ordered.map((l) => [l.partId, toMilli(l.quantityOrdered)])).toEqual([[oil, 2000]]);
+    // Nothing left for Create PO to add.
+    await expect(db.transaction((tx) => raisePurchaseOrderForShortages(tx, ctx, woId))).rejects.toThrow(/already on/);
+    await db.update(schema.supplier).set({ isDefault: true }).where(eq(schema.supplier.garageId, garageId));
 
     await db.transaction((tx) => removeSheetLine(tx, ctx, woId, oilLine.id));
-    const [after] = await db.select().from(schema.purchaseOrder).where(eq(schema.purchaseOrder.id, po.id));
+    const [after] = await db.select().from(schema.purchaseOrder).where(eq(schema.purchaseOrder.id, po!.id));
     expect(after!.status).toBe("cancelled");
     expect(await events("po_cancelled")).toHaveLength(1);
     expect(await level(oil)).toEqual({ onHand: 10, reserved: 0 });

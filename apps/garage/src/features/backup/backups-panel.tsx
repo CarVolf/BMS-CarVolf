@@ -31,7 +31,7 @@ import {
   saveBackupSchedule,
   type DriveBackup,
 } from "@bms-carvolf/core/features/backup/actions";
-import { FREQUENCY_LABELS, KEEP_BACKUPS } from "@bms-carvolf/core/features/backup/constants";
+import { FREQUENCY_LABELS, KEEP_BACKUPS, MAX_LOCAL_BACKUP_BYTES } from "@bms-carvolf/core/features/backup/constants";
 import type { BackupRow, BackupsData } from "@bms-carvolf/core/features/backup/queries";
 import type { RestorePreview } from "@bms-carvolf/core/server/backup/restore";
 import { LocalBackupCard } from "./local-backup";
@@ -39,9 +39,9 @@ import { LocalBackupCard } from "./local-backup";
 const KIND_LABEL: Record<BackupRow["kind"], string> = { manual: "Manual", scheduled: "Scheduled", pre_restore: "Safety (before restore)" };
 const FREQUENCY_OPTIONS = (Object.keys(FREQUENCY_LABELS) as (keyof typeof FREQUENCY_LABELS)[]).map((value) => ({ value, label: FREQUENCY_LABELS[value] }));
 
-type Source = { backupId: string } | { driveFileId: string };
+type Source = Parameters<typeof previewBackupRestore>[0];
 type RestoreTarget = { source: Source; label: string };
-type DeleteTarget = { source: Source; label: string; inDrive: boolean; safety: boolean };
+type DeleteTarget = { source: Exclude<Source, { upload: unknown }>; label: string; inDrive: boolean; safety: boolean };
 
 export function BackupsPanel({
   data,
@@ -114,8 +114,7 @@ export function BackupsPanel({
             )}
           </div>
           <p className="text-sm text-muted-foreground">
-            A backup holds customers, vehicles, job cards, estimates, invoices, payments, parts and stock, and the garage&apos;s settings. Staff, roles and your plan aren&apos;t restored from a backup. The
-            last {KEEP_BACKUPS} backups are kept; each new one replaces the oldest.
+            Encrypted .cvg backups include customers, vehicles, inspections, job cards, estimates, invoices, payments, inventory, purchase orders and garage settings. Restore them in CarVolf for this garage. Staff access, roles and plans stay unchanged. Only the newest {KEEP_BACKUPS} regular backups are kept.
           </p>
         </CardContent>
       </Card>
@@ -173,7 +172,7 @@ export function BackupsPanel({
             </>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-muted-foreground">Connect your Google Drive to keep a copy of your last {KEEP_BACKUPS} backups, and your photos, outside CarVolf. CarVolf only sees the files it saves there.</p>
+              <p className="text-sm text-muted-foreground">Sign in with the garage owner&apos;s Google account. CarVolf saves encrypted .cvg backups and separate encrypted photo files in Google Drive.</p>
               {canChange && (
                 <Button variant="outline" disabled={pending} onClick={() => run(connectGoogleDrive)}>
                   Connect Google Drive
@@ -192,6 +191,37 @@ export function BackupsPanel({
         </CardContent>
       </Card>
 
+      {canRestore && (
+        <Card>
+          <CardContent className="flex flex-col gap-2">
+            <FormField label="Restore from this computer" help="Choose a .cvg or older .cvbak file up to 3 MB. For larger backups, use the CarVolf or Google Drive list. You can review changes before restoring.">
+              {(props) => (
+                <Input
+                  {...props}
+                  type="file"
+                  accept=".cvg,.cvbak"
+                  disabled={pending}
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0];
+                    event.currentTarget.value = "";
+                    if (!file) return;
+                    if (!/\.(cvg|cvbak)$/i.test(file.name) || !file.size) return toast.error("Choose a CarVolf backup file.");
+                    if (file.size > MAX_LOCAL_BACKUP_BYTES) return toast.error("Use CarVolf or Google Drive for backups over 3 MB.");
+                    startTransition(async () => {
+                      try {
+                        const upload = new Uint8Array(await file.arrayBuffer());
+                        setRestoring({ source: { upload }, label: file.name });
+                      } catch {
+                        toast.error("Could not read the selected backup.");
+                      }
+                    });
+                  }}
+                />
+              )}
+            </FormField>
+          </CardContent>
+        </Card>
+      )}
       {canDownload && <LocalBackupCard garageId={garageId} />}
 
       <div className="overflow-hidden rounded-xl border border-border bg-card">
