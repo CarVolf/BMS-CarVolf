@@ -3,7 +3,7 @@ import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { branch, customer, garage, garageService, invoice, invoiceLine, part, state, vehicle } from "@bms-carvolf/database/schema";
 import type { Tx } from "../../server/db/types";
 import { logActivity } from "../../server/audit";
-import { adjustStock, StockError } from "../../server/inventory/stock";
+import { adjustStock, ExpiredStockError, lockStocks, StockError } from "../../server/inventory/stock";
 import { fillWaitingSheets, lockSheetsWaitingFor } from "../job-sheets/service";
 import type { GarageContext } from "../../server/auth/session";
 import { addJobEvent } from "../jobs/events";
@@ -227,7 +227,9 @@ export async function issueDraftInvoice(tx: Tx, ctx: Actor, id: string, opts: { 
   const inv = await lockInvoice(tx, ctx, id);
   const r = await issueInvoice(tx, ctx, id, opts);
   if (!inv.jobId) {
-    for (const l of await counterSaleParts(tx, id)) {
+    const parts = await counterSaleParts(tx, id);
+    await lockStocks(tx, { garageId: g, branchId: inv.branchId }, parts.map((l) => l.partId));
+    for (const l of parts) {
       if (!l.partId) throw new InvoiceError(`${l.description}: choose the part from inventory so stock can be updated.`);
       try {
         await adjustStock(
@@ -236,6 +238,8 @@ export async function issueDraftInvoice(tx: Tx, ctx: Actor, id: string, opts: { 
           { quantity: fromMilli(-toMilli(l.quantity)), reason: COUNTER_SALE_OUT, refType: "invoice", refId: id, note: `Counter sale ${r.number}` },
         );
       } catch (err) {
+        // This one already names the part.
+        if (err instanceof ExpiredStockError) throw new InvoiceError(`${err.message} Receive fresh stock to sell it.`);
         if (err instanceof StockError) throw new InvoiceError(`${l.description}: ${err.message}`);
         throw err;
       }

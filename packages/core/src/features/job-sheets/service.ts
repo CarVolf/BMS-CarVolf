@@ -10,7 +10,7 @@ import { addJobEvent } from "../jobs/events";
 import { syncJobCardPo } from "./job-card-po";
 import { BATCHES_ENABLED } from "@bms-carvolf/config/inventory";
 import { readBatches } from "../../server/inventory/batches";
-import { ExpiredStockError, issueReservedStock, issueShortStock, releaseStock, reserveStock } from "../../server/inventory/stock";
+import { ExpiredStockError, lockStocks, issueReservedStock, issueShortStock, releaseStock, reserveStock } from "../../server/inventory/stock";
 import { documentTotals, lineAmounts } from "../../lib/money";
 import { fromMilli, toMilli } from "../../lib/quantity";
 import type { GarageContext } from "../../server/auth/session";
@@ -182,6 +182,7 @@ async function holdForLine(tx: Tx, ctx: Actor, branchId: string, partId: string,
 }
 
 async function insertLines(tx: Tx, ctx: Actor, wo: { id: string; branchId: string }, lines: Awaited<ReturnType<typeof resolveCatalogue>>, startOrder: number) {
+  await lockStocks(tx, { garageId: ctx.garage.id, branchId: wo.branchId }, lines.map((l) => l.partId));
   let order = startOrder;
   for (const l of lines) {
     const amounts = priceLine(l);
@@ -391,7 +392,7 @@ export async function syncWorkOrderLines(tx: Tx, ctx: Actor, woId: string, desir
     const q = wantQ.get(lineKey(l));
     return q === undefined || q < toMilli(l.reservedQuantity);
   });
-  const waiting = await lockSheetsWaitingFor(tx, g, j.branchId, freeing.map((l) => l.partId), [woId]);
+  const waiting = await lockSheetsWaitingFor(tx, g, j.branchId, freeing.map((l) => l.partId), [woId], [...want.map((l) => l.partId ?? null), ...current.filter((l) => l.availability !== "issued").map((l) => l.partId)]);
 
   for (const l of want) {
     const key = lineKey(l);
@@ -459,6 +460,7 @@ export async function retryPendingParts(tx: Tx, ctx: Actor, woId: string): Promi
     .select()
     .from(workOrderLine)
     .where(and(eq(workOrderLine.workOrderId, woId), eq(workOrderLine.availability, "pending")));
+  await lockStocks(tx, { garageId: g, branchId: j.branchId }, pending.map((l) => l.partId));
   let filled = 0;
   for (const l of pending) {
     const hold = await holdForLine(tx, ctx, j.branchId, l.partId!, l.quantity, l.reservedQuantity);
@@ -506,14 +508,14 @@ export async function issueReservedParts(tx: Tx, ctx: Actor, woId: string): Prom
   const g = ctx.garage.id;
   const wo = await lockWorkOrder(tx, ctx, woId);
   const j = await jobBranch(tx, g, wo.jobId);
-  const lines = await tx
-    .select()
-    .from(workOrderLine)
-    .where(and(eq(workOrderLine.workOrderId, woId), eq(workOrderLine.availability, "reserved")));
+  // Pending parts too: a force close fits those right after, in the same transaction.
+  const toFit = await tx.select().from(workOrderLine).where(and(eq(workOrderLine.workOrderId, woId), inArray(workOrderLine.availability, ["reserved", "pending"])));
+  await lockStocks(tx, { garageId: g, branchId: j.branchId }, toFit.map((l) => l.partId));
+  const lines = toFit.filter((l) => l.availability === "reserved");
   for (const l of lines) {
     await issueReservedStock(tx, { garageId: g, branchId: j.branchId, partId: l.partId!, userId: ctx.user.id }, { quantity: l.quantity, workOrderLineId: l.id, firstBatch: l.batchId, allowExpired: l.expiredReason !== null }).catch((err: unknown) => {
       if (!(err instanceof ExpiredStockError)) throw err;
-      throw new WorkOrderError(`${err.message} Use Batch beside the part to approve it, or receive fresh stock.`);
+      throw new WorkOrderError(`${err.message} Someone with the Inventory settings right can allow it on the job card in the web app, or receive fresh stock.`);
     });
     await tx.update(workOrderLine).set({ availability: "issued", reservedQuantity: "0" }).where(eq(workOrderLine.id, l.id));
   }
@@ -543,7 +545,7 @@ export async function issuePendingPartsShort(tx: Tx, ctx: Actor, woId: string, r
     const r = await issueShortStock(
       tx,
       { garageId: g, branchId: j.branchId, partId: l.partId, userId: ctx.user.id },
-      { quantity: l.quantity, reservedQuantity: l.reservedQuantity, workOrderLineId: l.id, note: `Force closed ${wo.number}: ${reason}` },
+      { quantity: l.quantity, reservedQuantity: l.reservedQuantity, workOrderLineId: l.id, note: `Force closed ${wo.number}: ${reason}`, firstBatch: l.batchId, allowExpired: l.expiredReason !== null },
     );
     await tx.update(workOrderLine).set({ availability: "issued", reservedQuantity: "0" }).where(eq(workOrderLine.id, l.id));
     out.push({ lineId: l.id, partId: l.partId, description: l.description, quantity: l.quantity, unit: l.unit, issuedShort: r.issuedShort, onHandAfter: r.onHand });
@@ -561,6 +563,7 @@ export async function releaseWorkOrderReservations(tx: Tx, ctx: Actor, jobId: st
     .select({ id: workOrder.id })
     .from(workOrder)
     .where(and(eq(workOrder.garageId, g), eq(workOrder.jobId, jobId), notInArray(workOrder.status, CLOSED_WO_STATUSES)))
+    .orderBy(asc(workOrder.id))
     .for("update");
   if (!sheets.length) return;
   const j = await jobBranch(tx, g, jobId);
@@ -592,6 +595,9 @@ export async function releaseWorkOrderReservations(tx: Tx, ctx: Actor, jobId: st
  * Called before stock comes in or a reservation is given back, so the lock order stays
  * sheet → stock_level (the same order every job card change uses). `exclude` skips sheets the
  * caller is closing or already holds.
+ *
+ * Then locks the stock of these parts, of every other part those cards wait for (fillWaitingSheets
+ * tries them all again) and of `also`, the rest the caller will touch.
  */
 export async function lockSheetsWaitingFor(
   tx: Tx,
@@ -599,9 +605,14 @@ export async function lockSheetsWaitingFor(
   branchId: string,
   partIds: (string | null)[],
   exclude: string[] = [],
+  also: (string | null)[] = [],
 ): Promise<{ id: string; number: string; jobId: string }[]> {
   const ids = [...new Set(partIds.filter((id): id is string => !!id))];
-  if (ids.length === 0) return [];
+  const place = { garageId, branchId };
+  if (ids.length === 0) {
+    await lockStocks(tx, place, also);
+    return [];
+  }
   const waiting = await tx
     .selectDistinct({ id: workOrder.id, createdAt: workOrder.createdAt })
     .from(workOrder)
@@ -617,7 +628,10 @@ export async function lockSheetsWaitingFor(
         exclude.length ? notInArray(workOrder.id, exclude) : undefined,
       ),
     );
-  if (waiting.length === 0) return [];
+  if (waiting.length === 0) {
+    await lockStocks(tx, place, [...ids, ...also]);
+    return [];
+  }
   // Lock in id order (deadlock-safe), hand back in age order (oldest sheet gets stock first).
   const locked = await tx
     .select({ id: workOrder.id, number: workOrder.number, jobId: workOrder.jobId, createdAt: workOrder.createdAt })
@@ -625,9 +639,17 @@ export async function lockSheetsWaitingFor(
     .where(and(eq(workOrder.garageId, garageId), inArray(workOrder.id, waiting.map((w) => w.id))))
     .orderBy(asc(workOrder.id))
     .for("update");
+  await lockStocks(tx, place, [...ids, ...also, ...(await pendingParts(tx, locked.map((l) => l.id)))]);
   return locked
     .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime() || a.id.localeCompare(b.id))
     .map(({ id, number, jobId }) => ({ id, number, jobId }));
+}
+
+/** Parts still pending on these job cards. */
+async function pendingParts(tx: Tx, sheetIds: string[]): Promise<(string | null)[]> {
+  if (sheetIds.length === 0) return [];
+  const rows = await tx.selectDistinct({ partId: workOrderLine.partId }).from(workOrderLine).where(and(inArray(workOrderLine.workOrderId, sheetIds), eq(workOrderLine.availability, "pending")));
+  return rows.map((r) => r.partId);
 }
 
 /** A part line on a job card that holds stock, newest card first: the first to give it up. */
@@ -646,6 +668,8 @@ export async function lockSheetsForCount(
 ): Promise<{ waiting: { id: string; number: string; jobId: string }[]; sheets: Map<string, { number: string; jobId: string }>; holding: HoldingLine[] }> {
   const wants = parts.more.length ? and(eq(workOrderLine.availability, "pending"), inArray(workOrderLine.partId, parts.more), inArray(workOrder.status, OPEN_WO_STATUSES)) : undefined;
   const holds = parts.fewer.length ? and(sql`${workOrderLine.reservedQuantity} > 0`, inArray(workOrderLine.partId, parts.fewer)) : undefined;
+  const place = { garageId, branchId };
+  const counted = [...parts.more, ...parts.fewer];
   if (!wants && !holds) return { waiting: [], sheets: new Map(), holding: [] };
   const atBranch = and(eq(workOrder.garageId, garageId), eq(job.branchId, branchId));
   const touched = await tx
@@ -654,13 +678,17 @@ export async function lockSheetsForCount(
     .innerJoin(job, eq(job.id, workOrder.jobId))
     .innerJoin(workOrderLine, eq(workOrderLine.workOrderId, workOrder.id))
     .where(and(atBranch, or(wants, holds)));
-  if (touched.length === 0) return { waiting: [], sheets: new Map(), holding: [] };
+  if (touched.length === 0) {
+    await lockStocks(tx, place, counted);
+    return { waiting: [], sheets: new Map(), holding: [] };
+  }
   const locked = await tx
     .select({ id: workOrder.id, number: workOrder.number, jobId: workOrder.jobId, createdAt: workOrder.createdAt })
     .from(workOrder)
     .where(and(eq(workOrder.garageId, garageId), inArray(workOrder.id, touched.map((t) => t.id))))
     .orderBy(asc(workOrder.id))
     .for("update");
+  await lockStocks(tx, place, [...counted, ...(await pendingParts(tx, locked.map((l) => l.id)))]);
   // Read the lines only now: they can't change while their card is locked.
   const lines = await tx
     .select({

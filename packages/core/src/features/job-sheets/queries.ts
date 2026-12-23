@@ -311,9 +311,11 @@ export async function getJobSheet(id: string) {
       .where(and(eq(delivery.garageId, g), eq(delivery.jobId, sheet.jobId))),
   ]);
   if (!summary) return null;
+  // What is in each batch is stock: garages that don't count it never see quantities. What was used is history.
+  const counted = BATCHES_ENABLED && (await getInventorySettings(g)).trackQuantity;
   const [batches, used] = BATCHES_ENABLED
     ? await Promise.all([
-        batchesOf(db, { garageId: g, branchId: wo.branchId }, [...new Set(lines.flatMap((l) => (l.keepsBatches && l.line.partId ? [l.line.partId] : [])))]),
+        batchesOf(db, { garageId: g, branchId: wo.branchId }, counted ? [...new Set(lines.flatMap((l) => (l.keepsBatches && l.line.partId ? [l.line.partId] : [])))] : []),
         batchesUsed(db, g, lines.filter((l) => l.keepsBatches && l.line.availability === "issued").map((l) => l.line.id)),
       ])
     : [new Map(), new Map()] as [Awaited<ReturnType<typeof batchesOf>>, Awaited<ReturnType<typeof batchesUsed>>];

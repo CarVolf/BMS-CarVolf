@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { stockCountLine, stockLevel, stockMovement, part } from "@bms-carvolf/database/schema";
 import type { Tx } from "../db/types";
 import { BATCHES_ENABLED, STOCK_COST_ENABLED } from "@bms-carvolf/config/inventory";
@@ -88,6 +88,11 @@ async function lockLevel(tx: Tx, s: Scope): Promise<Locked> {
     .from(stockLevel)
     .where(and(eq(stockLevel.garageId, s.garageId), eq(stockLevel.partId, s.partId), eq(stockLevel.branchId, s.branchId)))
     .for("update");
+  if (BATCHES_ENABLED) {
+    // Read again now that the row is ours: batches may have been turned on or off while we waited.
+    const [now] = await tx.select({ trackBatches: part.trackBatches }).from(part).where(and(eq(part.id, s.partId), eq(part.garageId, s.garageId)));
+    if (now) owned.trackBatches = now.trackBatches;
+  }
   return { onHand: toMilli(row!.onHand), reserved: toMilli(row!.reserved), cost: STOCK_COST_ENABLED ? { value: row!.value, unit: row!.unitCost } : NO_COST, part: owned };
 }
 
@@ -329,7 +334,7 @@ export async function issueReservedStock(tx: Tx, s: Scope, i: { quantity: string
 export async function issueShortStock(
   tx: Tx,
   s: Scope,
-  i: { quantity: string; reservedQuantity: string; workOrderLineId: string; note?: string },
+  i: { quantity: string; reservedQuantity: string; workOrderLineId: string; note?: string } & Pick<BatchChoice, "firstBatch" | "allowExpired">,
 ): Promise<Level & { issuedShort: string }> {
   const qty = toMilli(i.quantity);
   const held = toMilli(i.reservedQuantity);
@@ -339,10 +344,30 @@ export async function issueShortStock(
   const level = await lockLevel(tx, s);
   if (held > level.reserved) throw new StockError(`Only ${fromMilli(level.reserved)} is reserved for this part.`);
   const coveredBefore = Math.max(level.onHand - level.reserved, 0);
-  const result = await moveStock(tx, s, level, { quantity: -qty, reason: "used_in_service", refType: "work_order_line", refId: i.workOrderLineId, note: i.note, reserved: level.reserved - held, mayGoShort: true });
+  const result = await moveStock(tx, s, level, { quantity: -qty, reason: "used_in_service", refType: "work_order_line", refId: i.workOrderLineId, note: i.note, reserved: level.reserved - held, mayGoShort: true, firstBatch: i.firstBatch, allowExpired: i.allowExpired });
   // What the free stock couldn't cover: the line's own reservation plus whatever was free.
   const short = Math.max(qty - held - coveredBefore, 0);
   return { ...result, issuedShort: fromMilli(short) };
+}
+
+/**
+ * Lock the stock of every part an action is about to touch at a branch, in part id order. Actions on
+ * several parts call this first, whatever order they then work in: two of them sharing two parts would
+ * otherwise each hold one and wait for the other. Job cards are locked before this, never after.
+ */
+export async function lockStocks(tx: Tx, s: { garageId: string; branchId: string }, partIds: (string | null | undefined)[]): Promise<void> {
+  const wanted = [...new Set(partIds.filter((id): id is string => !!id))];
+  // One row can't be taken in the wrong order; the move locks it.
+  if (wanted.length < 2 || !(await isStockTracked(tx, s.garageId))) return;
+  const own = await tx.select({ id: part.id }).from(part).where(and(eq(part.garageId, s.garageId), inArray(part.id, wanted))).orderBy(asc(part.id));
+  if (own.length === 0) return;
+  await tx.insert(stockLevel).values(own.map((p) => ({ garageId: s.garageId, branchId: s.branchId, partId: p.id }))).onConflictDoNothing();
+  await tx
+    .select({ partId: stockLevel.partId })
+    .from(stockLevel)
+    .where(and(eq(stockLevel.garageId, s.garageId), eq(stockLevel.branchId, s.branchId), inArray(stockLevel.partId, own.map((p) => p.id))))
+    .orderBy(asc(stockLevel.partId))
+    .for("update");
 }
 
 /** Locks a part's stock at a branch for the rest of the transaction and returns it. Job cards are locked before this, never after. */
@@ -464,7 +489,8 @@ export async function setBatchTracking(tx: Tx, s: { garageId: string; partId: st
     .select({ on: part.trackBatches })
     .from(part)
     .where(and(eq(part.id, s.partId), eq(part.garageId, s.garageId)))
-    .for("update");
+    // Not a full lock: a movement holding this part's stock still has to write its ledger row, which points at the part.
+    .for("no key update");
   if (!row) throw new StockError("Part not found in this garage.");
   if (row.on === on) return;
   await tx.update(part).set({ trackBatches: on }).where(and(eq(part.id, s.partId), eq(part.garageId, s.garageId)));

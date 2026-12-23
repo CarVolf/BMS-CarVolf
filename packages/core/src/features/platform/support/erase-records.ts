@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq, inArray, notExists, sql } from "drizzle-orm";
 import type { Tx } from "../../../server/db/types";
 import { estimate, invoice, invoiceLine, job, payment, paymentAllocation, purchaseOrder, workOrder, workOrderLine } from "@bms-carvolf/database/schema";
-import { adjustStock, releaseStock } from "../../../server/inventory/stock";
+import { adjustStock, lockStocks, releaseStock } from "../../../server/inventory/stock";
 import { fromMilli, toMilli } from "../../../lib/quantity";
 
 /*
@@ -34,6 +34,7 @@ export async function eraseServiceOrder(tx: Tx, garageId: string, id: string, us
     .select({ partId: workOrderLine.partId, reserved: workOrderLine.reservedQuantity })
     .from(workOrderLine)
     .where(eq(workOrderLine.workOrderId, wo.id));
+  await lockStocks(tx, { garageId, branchId: wo.branchId }, lines.map((l) => l.partId));
   for (const l of lines) {
     if (l.partId && toMilli(l.reserved) > 0) await releaseStock(tx, { garageId, branchId: wo.branchId, partId: l.partId, userId }, l.reserved);
   }
@@ -70,6 +71,7 @@ export async function eraseInvoice(tx: Tx, garageId: string, id: string, userId:
       .select({ partId: invoiceLine.partId, quantity: invoiceLine.quantity })
       .from(invoiceLine)
       .where(and(eq(invoiceLine.invoiceId, inv.id), eq(invoiceLine.kind, "part")));
+    await lockStocks(tx, { garageId, branchId: inv.branchId }, parts.map((p) => p.partId));
     for (const p of parts) {
       if (!p.partId || toMilli(p.quantity) <= 0) continue;
       await adjustStock(

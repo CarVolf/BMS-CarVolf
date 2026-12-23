@@ -45,7 +45,7 @@ Stages 3 and 4 wait for 2.5 only.
 ## 4. Rules for every step
 
 - **Stock moves only through `stock.ts`**, inside the business transaction. New moves are new functions there.
-- **Lock order stays job card → stock row**, and stock rows in part id order when there are several. Two people counting, receiving and fitting at once must never deadlock.
+- **Lock order stays job card → stock row**, and stock rows in part id order when there are several. Two people counting, receiving and fitting at once must never deadlock. `lockStocks` in `stock.ts` does this: every action on several parts calls it before its first movement. `stock-locks.test.ts` checks it, and only a real Postgres (CI) can fail it. Not covered yet: two job cards that each wait for a part the other is giving up.
 - **Two new locks**, in the manner of stage 1: `STOCK_COST_ENABLED` and `BATCHES_ENABLED`, both false until CarVolf-API is deployed with the same `stock.ts`. The API moving stock without updating cost or batches would leave wrong figures that look right.
 - **Enum values ship one release ahead of any migration that uses them** (`supplier_return`). Postgres can't use a new value in the transaction that adds it, and pending migrations run together.
 - **Every new table:** `garage_id`, tenant-isolation tests, a `BACKUP_TABLES` entry, removal when a business is erased, and single-column foreign keys.

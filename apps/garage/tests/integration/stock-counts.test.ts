@@ -406,6 +406,11 @@ describe.skipIf(!url)("stock counts (integration)", () => {
       const { kind } = (started as PromiseFulfilledResult<Awaited<ReturnType<typeof start>>>).value;
       const [s] = await db.select().from(schema.garageSetting).where(and(eq(schema.garageSetting.garageId, garageId), eq(schema.garageSetting.key, "inventory")));
       expect((s!.value as { trackQuantity: boolean }).trackQuantity).toBe(kind === "full");
+      if (kind === "opening") {
+        // The count won, so the switch was refused. Turn tracking on properly for the tests after this one.
+        await db.transaction((tx) => cancelStockCount(tx, ctx, (started as PromiseFulfilledResult<Awaited<ReturnType<typeof start>>>).value.id));
+        await switchTo(true);
+      }
     });
 
     it("tells the console what is ready, and logs what was applied", async () => {

@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import { job, workOrder, workOrderLine } from "@bms-carvolf/database/schema";
 import type { Tx } from "../../server/db/types";
-import { releaseStock, reserveStock } from "../../server/inventory/stock";
+import { lockStocks, releaseStock, reserveStock } from "../../server/inventory/stock";
 import { toMilli } from "../../lib/quantity";
 import { OPEN_WO_STATUSES, refreshWorkOrder } from "./service";
 
@@ -19,6 +19,13 @@ import { OPEN_WO_STATUSES, refreshWorkOrder } from "./service";
  * Fitted (issued) lines are history and are left as they are.
  */
 export async function resyncOpenJobCards(tx: Tx, actor: { garageId: string; userId: string }, trackNow: boolean): Promise<number> {
+  // The cards first, then their stock, as every job card change does: someone may be finishing one now.
+  await tx
+    .select({ id: workOrder.id })
+    .from(workOrder)
+    .where(and(eq(workOrder.garageId, actor.garageId), inArray(workOrder.status, OPEN_WO_STATUSES)))
+    .orderBy(asc(workOrder.id))
+    .for("update");
   const lines = await tx
     .select({
       id: workOrderLine.id,
@@ -42,6 +49,8 @@ export async function resyncOpenJobCards(tx: Tx, actor: { garageId: string; user
     // Oldest first: when there isn't enough for everyone, the card that has waited longest gets it.
     .orderBy(asc(workOrder.createdAt), asc(workOrder.id), asc(workOrderLine.id))
     .for("update", { of: workOrderLine });
+
+  for (const branchId of [...new Set(lines.map((l) => l.branchId))].sort()) await lockStocks(tx, { garageId: actor.garageId, branchId }, lines.filter((l) => l.branchId === branchId).map((l) => l.partId));
 
   for (const l of lines) {
     const scope = { garageId: actor.garageId, branchId: l.branchId, partId: l.partId!, userId: actor.userId };

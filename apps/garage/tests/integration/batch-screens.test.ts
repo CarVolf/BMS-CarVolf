@@ -8,7 +8,8 @@ import { partToInput } from "@bms-carvolf/core/features/inventory/parts/schemas"
 import { createPurchaseOrder } from "@bms-carvolf/core/features/inventory/purchase-orders/service";
 import { checkInVehicle } from "@bms-carvolf/core/features/jobs/service";
 import { createWorkOrder } from "@bms-carvolf/core/features/job-sheets/service";
-import { completeWork, startWorkOrder } from "@bms-carvolf/core/features/job-sheets/workflow";
+import { issueDraftInvoice, saveInvoiceDraft } from "@bms-carvolf/core/features/invoices/drafts";
+import { completeWork, forceCompleteWork, startWorkOrder } from "@bms-carvolf/core/features/job-sheets/workflow";
 
 /* Batches as the screens use them, with the lock open: receive, choose, approve, fit, and be warned. */
 const lock = vi.hoisted(() => ({ on: true }));
@@ -41,6 +42,7 @@ describe.skipIf(!url)("batches on the screens (integration)", () => {
   let branchId = "";
   let customerId = "";
   let supplierId = "";
+  let stateId = "";
   let seq = 0;
   type Ctx = Parameters<typeof completeWork>[1];
   let ctx: Ctx;
@@ -61,12 +63,12 @@ describe.skipIf(!url)("batches on the screens (integration)", () => {
   };
   const page = async (partId: string) => (await (await import("@bms-carvolf/core/features/inventory/parts/queries")).getPart(partId))!;
   const shown = async (partId: string) => (await page(partId)).batches?.map((b) => [b.batchNo, b.onHand, b.expired ? "expired" : b.soon ? "soon" : ""]);
-  async function card(partId: string, quantity: string) {
+  async function card(partId: string, quantity: string, start = true) {
     const n = ++seq;
     const [v] = await db.insert(schema.vehicle).values({ garageId, customerId, make: "Maruti", model: "Swift", registrationNo: `RJ14BS${n}`, registrationKey: `RJ14BS${stamp}${n}`, qrToken: `bs-${stamp}-${n}` }).returning({ id: schema.vehicle.id });
     const j = await db.transaction((tx) => checkInVehicle(tx, ctx, { branchId, customerId, vehicleId: v!.id, source: "walk_in", complaint: "", odometerIn: 1000 }));
     const wo = await db.transaction((tx) => createWorkOrder(tx, ctx, { jobId: j.id, source: "manual", tasks: [], lines: [{ kind: "part", partId, description: "Ceramic coating", quantity, unitPrice: 100_00, taxRate: 1800 }] }));
-    await db.transaction((tx) => startWorkOrder(tx, ctx, wo.id));
+    if (start) await db.transaction((tx) => startWorkOrder(tx, ctx, wo.id));
     const [line] = await db.select({ id: schema.workOrderLine.id }).from(schema.workOrderLine).where(eq(schema.workOrderLine.workOrderId, wo.id));
     return { id: wo.id, jobId: j.id, lineId: line!.id };
   }
@@ -82,6 +84,9 @@ describe.skipIf(!url)("batches on the screens (integration)", () => {
     branchId = b!.id;
     const [s] = await db.insert(schema.supplier).values({ garageId, name: "Paint House", isDefault: true }).returning({ id: schema.supplier.id });
     supplierId = s!.id;
+    await db.insert(schema.state).values({ name: "Rajasthan", code: "RJ", gstCode: "08" }).onConflictDoNothing();
+    const [st] = await db.select({ id: schema.state.id }).from(schema.state).where(eq(schema.state.gstCode, "08"));
+    stateId = st!.id;
     const [c] = await db.insert(schema.customer).values({ garageId, code: "CU-1", name: "Asha Mehta", phone: "+919820125566" }).returning({ id: schema.customer.id });
     customerId = c!.id;
     ctx = {
@@ -97,7 +102,7 @@ describe.skipIf(!url)("batches on the screens (integration)", () => {
   });
   afterAll(async () => {
     if (garageId) {
-      for (const t of [schema.purchaseOrder, schema.stockMovement, schema.workOrder, schema.job, schema.vehicle, schema.customer] as const) await db.delete(t).where(eq(t.garageId, garageId));
+      for (const t of [schema.purchaseOrder, schema.stockMovement, schema.invoice, schema.workOrder, schema.job, schema.vehicle, schema.customer] as const) await db.delete(t).where(eq(t.garageId, garageId));
       await db.delete(schema.garage).where(eq(schema.garage.id, garageId));
     }
     await db.delete(schema.user).where(eq(schema.user.id, userId));
@@ -173,7 +178,7 @@ describe.skipIf(!url)("batches on the screens (integration)", () => {
     const partId = await newPart();
     await partIn(partId, "2", "OLD", day(-3));
     const wo = await card(partId, "1");
-    await expect(finish(wo.id)).rejects.toThrow(/only expired stock is left \(2 cans\)\. Use Batch beside the part/);
+    await expect(finish(wo.id)).rejects.toThrow(/only expired stock is left \(2 cans\)\. Someone with the Inventory settings right can allow it/);
     const old = (await line(wo.id)).batches!.inStock[0]!.id;
     as(["view", "edit"]);
     expect(await chooseBatch(wo.id, wo.lineId, { batchId: old })).toMatchObject({ ok: false, message: expect.stringMatching(/has expired/) });
@@ -194,6 +199,43 @@ describe.skipIf(!url)("batches on the screens (integration)", () => {
     const wo = await card(mine, "1");
     const theirs = (await page(other)).batches![0]!.id;
     expect(await chooseBatch(wo.id, wo.lineId, { batchId: theirs })).toMatchObject({ ok: false, message: expect.stringMatching(/isn't in stock/) });
+  });
+
+  it("uses the chosen batch when a job card is force closed", async () => {
+    const { chooseBatch } = await import("@bms-carvolf/core/features/job-sheets/actions");
+    const partId = await newPart();
+    await partIn(partId, "2", "EARLY", day(40));
+    await partIn(partId, "2", "LATE", day(400));
+    await card(partId, "2"); // holds two of the four, so the next card waits
+    const wo = await card(partId, "3", false); // short of a part, so it is already awaiting parts
+    const late = (await line(wo.id)).batches!.inStock.find((b) => b.batchNo === "LATE")!.id;
+    expect(await chooseBatch(wo.id, wo.lineId, { batchId: late })).toMatchObject({ ok: true });
+    const access = { modules: ["job_sheets"], permissions: { job_sheets: FULL } } as never;
+    await db.transaction((tx) => forceCompleteWork(tx, { ...ctx, access }, wo.id, { qc: true, reason: "Customer is waiting" }));
+    expect((await line(wo.id)).batches!.used).toEqual([{ batchNo: "EARLY", expiresOn: day(40), quantity: "1" }, { batchNo: "LATE", expiresOn: day(400), quantity: "2" }]);
+  });
+
+  it("shows no batch quantities on a job card once stock isn't counted", async () => {
+    const partId = await newPart();
+    await partIn(partId, "2", "B", day(40));
+    const wo = await card(partId, "1");
+    const track = (trackQuantity: boolean) => db.update(schema.garageSetting).set({ value: { trackQuantity } }).where(and(eq(schema.garageSetting.garageId, garageId), eq(schema.garageSetting.key, "inventory")));
+    expect((await line(wo.id)).batches!.inStock).toHaveLength(1);
+    await track(false);
+    try {
+      expect((await line(wo.id)).batches!.inStock).toEqual([]);
+    } finally {
+      await track(true);
+    }
+  });
+
+  it("names the part once when a counter sale has only expired stock", async () => {
+    const partId = await newPart();
+    await partIn(partId, "2", "OLD", day(-3));
+    const { id } = await db.transaction((tx) =>
+      saveInvoiceDraft(tx, ctx, { branchId }, { customerId, vehicleId: null, placeOfSupplyStateId: stateId, withGst: true, notes: null, lines: [{ kind: "part", partId, description: "Ceramic coating", quantity: "1", unit: "can", hsnSac: "3208", unitPrice: 100_00, discount: 0, taxRate: 1800 }] } as never),
+    );
+    await expect(db.transaction((tx) => issueDraftInvoice(tx, ctx, id))).rejects.toThrow(/^Coating \d+: only expired stock is left \(2 cans\)\. Receive fresh stock to sell it\.$/);
   });
 
   it("warns about batches expiring within 30 days, and lists their parts", async () => {
