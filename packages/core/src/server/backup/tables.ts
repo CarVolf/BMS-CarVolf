@@ -151,6 +151,8 @@ export const BACKUP_TABLES: Record<string, Entry> = {
   service_master_part: { mode: "skip", why: "global" },
   part_category_master: { mode: "skip", why: "global" },
   part_brand_master: { mode: "skip", why: "global" },
+  insurer: { mode: "skip", why: "global" },
+  insurer_office: { mode: "skip", why: "global" },
   facility_master: { mode: "skip", why: "global" },
   inventory_master: { mode: "skip", why: "global" },
   inventory_master_fit: { mode: "skip", why: "global" },

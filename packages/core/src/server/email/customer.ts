@@ -90,7 +90,8 @@ export function emailInvoice(garageId: string, invoiceId: string) {
       .innerJoin(customer, eq(customer.id, invoice.customerId))
       .leftJoin(vehicle, eq(vehicle.id, invoice.vehicleId))
       .where(and(eq(invoice.id, invoiceId), eq(invoice.garageId, garageId)));
-    if (!row?.email || !row.inv.number || row.inv.status !== "issued") return;
+    // An insurer's invoice is about this customer's car but isn't theirs to pay or to see.
+    if (!row?.email || !row.inv.number || row.inv.status !== "issued" || row.inv.payer !== "customer") return;
     const lines = await db.select().from(invoiceLine).where(eq(invoiceLine.invoiceId, invoiceId)).orderBy(asc(invoiceLine.sortOrder));
     const sender = await senderFor(garageId, row.inv.branchId);
     const i = row.inv;

@@ -1,11 +1,11 @@
 import { sql } from "drizzle-orm";
 import { boolean, check, date, index, jsonb, pgTable, smallint, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { invoiceKind, invoiceStatus, lineKind, paymentMethod, paymentRecordStatus, paymentStatus } from "./enums";
+import { invoiceKind, invoicePayer, invoiceStatus, lineKind, paymentMethod, paymentRecordStatus, paymentStatus } from "./enums";
 import { idempotencyKey, money, pk, qty, rateBp, rowVersion, timestamps, tstz } from "./_columns";
 import { user } from "./auth";
 import { customer, vehicle } from "./crm";
 import { part } from "./inventory";
-import { state } from "./platform";
+import { insurer, insurerOffice, state } from "./platform";
 import { job } from "./service";
 import { branch, garage, garageService } from "./tenancy";
 
@@ -30,9 +30,14 @@ export const invoice = pgTable(
       .references(() => branch.id, { onDelete: "restrict" }),
     /** Null for counter sales. */
     jobId: uuid().references(() => job.id, { onDelete: "restrict" }),
+    /** Whose vehicle or sale it is for. On an insurer's invoice this isn't who owes the money: see payer. */
     customerId: uuid()
       .notNull()
       .references(() => customer.id, { onDelete: "restrict" }),
+    /** Who owes it. Dues, payments and the release of a car all ask (features/invoices/dues.ts, features/delivery/release.ts). */
+    payer: invoicePayer().notNull().default("customer"),
+    insurerId: uuid().references(() => insurer.id, { onDelete: "restrict" }),
+    insurerOfficeId: uuid().references(() => insurerOffice.id, { onDelete: "restrict" }),
     vehicleId: uuid().references(() => vehicle.id, { onDelete: "set null" }),
     /** Assigned on issue from the gap-free series; drafts have none. */
     number: text(), // INV-2026-0418 (tax invoice) / PM-… (payment memo)
@@ -77,6 +82,9 @@ export const invoice = pgTable(
     index("invoice_garage_issued_idx").on(t.garageId, t.issuedAt),
     index("invoice_customer_idx").on(t.customerId, t.issuedAt),
     index("invoice_job_idx").on(t.jobId),
+    // One open invoice per job and payer. Void ones stay as history.
+    uniqueIndex("invoice_job_payer_open_uq").on(t.jobId, t.payer).where(sql`${t.status} in ('draft', 'issued')`),
+    index("invoice_insurer_idx").on(t.insurerId),
     // Invoices list: the branch's documents by date (issue date, or created for drafts), newest first.
     index("invoice_garage_branch_doc_date_idx").on(t.garageId, t.branchId, sql`coalesce(${t.issuedAt}, ${t.createdAt})`, t.id),
     // Money still due (Outstanding, overdue alert, dashboard queue): a small slice of all invoices.
@@ -85,6 +93,7 @@ export const invoice = pgTable(
       .where(sql`${t.status} = 'issued' and ${t.total} - ${t.amountPaid} > 0`),
     uniqueIndex("invoice_garage_idempotency_uq").on(t.garageId, t.idempotencyKey).where(sql`${t.idempotencyKey} is not null`),
     check("invoice_paid_le_total", sql`${t.amountPaid} <= ${t.total}`),
+    check("invoice_payer_insurer", sql`(${t.payer} = 'insurer') = (${t.insurerId} is not null)`),
   ],
 );
 
@@ -124,9 +133,9 @@ export const payment = pgTable(
     branchId: uuid()
       .notNull()
       .references(() => branch.id, { onDelete: "restrict" }),
-    customerId: uuid()
-      .notNull()
-      .references(() => customer.id, { onDelete: "restrict" }),
+    /** Paid by a customer or by an insurer, never both (payment_one_payer). */
+    customerId: uuid().references(() => customer.id, { onDelete: "restrict" }),
+    insurerId: uuid().references(() => insurer.id, { onDelete: "restrict" }),
     receiptNumber: text().notNull(), // RCT-2026-0311
     method: paymentMethod().notNull(),
     amount: money().notNull(),
@@ -143,8 +152,10 @@ export const payment = pgTable(
     uniqueIndex("payment_garage_receipt_uq").on(t.garageId, t.receiptNumber),
     index("payment_garage_received_idx").on(t.garageId, t.receivedAt),
     index("payment_customer_idx").on(t.customerId),
+    index("payment_insurer_idx").on(t.insurerId),
     uniqueIndex("payment_garage_idempotency_uq").on(t.garageId, t.idempotencyKey).where(sql`${t.idempotencyKey} is not null`),
     check("payment_amount_positive", sql`${t.amount} > 0`),
+    check("payment_one_payer", sql`num_nonnulls(${t.customerId}, ${t.insurerId}) = 1`),
   ],
 );
 
@@ -158,12 +169,16 @@ export const paymentAllocation = pgTable(
     invoiceId: uuid()
       .notNull()
       .references(() => invoice.id, { onDelete: "restrict" }),
+    /** What the invoice is settled by. */
     amount: money().notNull(),
+    /** The part of `amount` the payer held back as TDS, so the money received is amount − tds. */
+    tds: money().notNull().default(0),
     createdAt: tstz().notNull().defaultNow(),
   },
   (t) => [
     uniqueIndex("payment_allocation_uq").on(t.paymentId, t.invoiceId),
     index("payment_allocation_invoice_idx").on(t.invoiceId),
     check("payment_allocation_positive", sql`${t.amount} > 0`),
+    check("payment_allocation_tds", sql`${t.tds} >= 0 and ${t.tds} <= ${t.amount}`),
   ],
 );

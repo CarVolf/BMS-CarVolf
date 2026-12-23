@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, index, integer, jsonb, pgTable, primaryKey, smallint, text, uniqueIndex, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
+import { boolean, check, index, integer, jsonb, pgTable, primaryKey, smallint, text, uniqueIndex, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { masterStatus, partType, platformAdminRole, recordStatus } from "./enums";
 import { money, pk, qty, rateBp, timestamps, tstz } from "./_columns";
 import { user } from "./auth";
@@ -364,4 +364,37 @@ export const inventoryMasterFit = pgTable(
       .references(() => vehicleModel.id, { onDelete: "cascade" }),
   },
   (t) => [primaryKey({ columns: [t.itemId, t.vehicleModelId] }), index("inventory_master_fit_model_idx").on(t.vehicleModelId)],
+);
+
+// ---------- Insurers ----------
+
+/** Insurance companies and their claim handlers (TPAs): CarVolf's shared list, for Body Shop claims and bills. */
+export const insurer = pgTable(
+  "insurer",
+  {
+    id: pk(),
+    name: text().notNull().unique(),
+    kind: text().notNull().default("insurer"), // insurer, tpa
+    isActive: boolean().notNull().default(true),
+    ...timestamps,
+  },
+  (t) => [check("insurer_kind_known", sql`${t.kind} in ('insurer', 'tpa')`)],
+);
+
+/** An insurer's GST registration and billing address in one state: insurers register state by state. */
+export const insurerOffice = pgTable(
+  "insurer_office",
+  {
+    id: pk(),
+    insurerId: uuid()
+      .notNull()
+      .references(() => insurer.id, { onDelete: "cascade" }),
+    stateId: uuid()
+      .notNull()
+      .references(() => state.id, { onDelete: "restrict" }),
+    gstin: text().notNull(),
+    address: text(),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("insurer_office_state_uq").on(t.insurerId, t.stateId)],
 );

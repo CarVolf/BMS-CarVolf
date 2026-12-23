@@ -2,6 +2,7 @@ import "server-only";
 import { BATCHES_ENABLED } from "@bms-carvolf/config/inventory";
 import { batchesOf, batchesUsed } from "../inventory/batches/queries";
 import { getInventorySettings } from "../settings/settings-store";
+import { mainInvoice } from "../delivery/release";
 import { stockOption } from "../inventory/parts/stock-helpers";
 import { resolveServiceParts } from "../service-parts/resolve";
 import { letterhead } from "../../server/documents/letterhead";
@@ -296,7 +297,7 @@ export async function getJobSheet(id: string) {
       .where(and(eq(workOrderRecommendation.garageId, g), eq(workOrderRecommendation.workOrderId, sheet.id)))
       .orderBy(desc(workOrderRecommendation.createdAt)),
     db
-      .select({ id: invoice.id, number: invoice.number, status: invoice.status, total: invoice.total, paymentStatus: invoice.paymentStatus })
+      .select({ id: invoice.id, payer: invoice.payer, number: invoice.number, status: invoice.status, total: invoice.total, paymentStatus: invoice.paymentStatus, payLater: invoice.payLater })
       .from(invoice)
       .where(and(eq(invoice.garageId, g), eq(invoice.jobId, sheet.jobId), inArray(invoice.status, ["draft", "issued"]))),
     inspectionPoints(g, sheet.id),
@@ -336,7 +337,7 @@ export async function getJobSheet(id: string) {
     purchaseOrders: pos,
     recommendations: recommendations.map((r) => ({ ...r.rec, author: r.author })),
     inspectionPoints: points,
-    invoice: invoices.find((i) => i.status === "issued") ?? invoices[0] ?? null,
+    invoice: mainInvoice(invoices),
     readyAt: ready[0]?.at ? new Date(ready[0].at) : null,
     deliveredAt: handover[0]?.deliveredAt ?? null,
   };

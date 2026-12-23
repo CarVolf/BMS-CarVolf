@@ -1,6 +1,6 @@
 # Stage 3: Body Shop plan
 
-- **Status:** waiting for approval, 23 Dec 2026. No code written.
+- **Status:** approved, 23 Dec 2026. Step 3.0 is built (branch `Sufiyan/body-shop`): nothing creates an insurer invoice yet, and CarVolf-API doesn't have it. An accountant's answers (section 12) are still needed.
 - **Part of:** [product-lines-plan.md](product-lines-plan.md), section 7. Checked against `Sufiyan/stock-counts` at `a272b993`.
 - **Covers:** the "Body Shop plan" in the product lines handoff: billing two payers, insurers, claims, insurer approval, split invoices, insurer dues and settlements, damage photos, bay board.
 
@@ -72,7 +72,7 @@ The tables for insurers come here because invoices point at them; their screens 
 
 **The release rule.** A car may leave when:
 
-1. every issued invoice with the customer as payer is paid or on Pay Later, **and**
+1. every issued invoice the customer owes is paid or on Pay Later, **and**
 2. the insurer's invoice, if the job has one, is issued, **and**
 3. no draft invoice is left for either payer, **and**
 4. at least one invoice is issued.
@@ -219,8 +219,16 @@ The GST and TDS points are my understanding of common practice, not advice. An a
 
 ## 14. First step
 
-Step 3.0, in three changes, none visible to users:
+Step 3.0, in three parts, none visible to users. **Built:**
 
 1. **Payer on invoices and payments:** tables, migration, the one-per-payer rule.
 2. **The release rule:** one place, used by every list and by the gate, compared with the old rule.
 3. **Dues by payer:** the table in section 5, the helper and the guardrail test.
+
+Settled while building:
+
+- Where a screen shows one invoice for a job, it is the one holding the car, the customer's first (`mainInvoice`).
+- The collection rate, like dues, covers customers' invoices only.
+- Completed Jobs shows a visit's total for both payers, and paid and balance for the customer. Top Spending counts what customers paid for themselves.
+- The invoice list and its download accept a payer filter (`?payer=`). The control and the payer's label on screens come with 3.2, when there is something to show.
+- The migration stops and names the job if one already has two open invoices.

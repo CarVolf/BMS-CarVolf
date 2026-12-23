@@ -73,7 +73,7 @@ export async function listCustomers(params: ListParams, filters: CustomerListFil
   // customer). Sorting by last visit needs the figure for every customer, so that sort keeps the
   // garage-wide aggregate.
   const vehiclesOf = sql<number>`(select count(*) from ${vehicle} where ${vehicle.garageId} = ${g} and ${vehicle.customerId} = "customer"."id" and ${vehicle.deletedAt} is null)::int`;
-  const spendOf = sql<number>`(select coalesce(sum(${invoice.total}), 0) from ${invoice} where ${invoice.garageId} = ${g} and ${invoice.customerId} = "customer"."id" and ${invoice.status} = 'issued')::bigint`;
+  const spendOf = sql<number>`(select coalesce(sum(${invoice.total}), 0) from ${invoice} where ${invoice.garageId} = ${g} and ${invoice.customerId} = "customer"."id" and ${invoice.payer} = 'customer' and ${invoice.status} = 'issued')::bigint`;
   const sortByVisit = params.sort?.field === "visit";
   const visitsSq = db
     .select({ customerId: job.customerId, last: max(job.checkedInAt).as("last") })
@@ -224,7 +224,7 @@ export async function getCustomer(id: string) {
     db
       .select({ total: sql<number>`coalesce(sum(${invoice.total}), 0)::bigint` })
       .from(invoice)
-      .where(and(eq(invoice.garageId, g), eq(invoice.customerId, id), eq(invoice.status, "issued"))),
+      .where(and(eq(invoice.garageId, g), eq(invoice.customerId, id), eq(invoice.payer, "customer"), eq(invoice.status, "issued"))),
     db
       .select({ id: activityLog.id, action: activityLog.action, summary: activityLog.summary, actor: activityLog.actorLabel, at: activityLog.createdAt })
       .from(activityLog)

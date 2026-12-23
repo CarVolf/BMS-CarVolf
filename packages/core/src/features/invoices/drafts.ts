@@ -113,6 +113,8 @@ export async function saveInvoiceDraft(tx: Tx, ctx: Actor, target: { invoiceId: 
   if ("invoiceId" in target) {
     existing = await lockInvoice(tx, ctx, target.invoiceId);
     if (existing.status !== "draft") throw new InvoiceError(`${existing.number ?? "This invoice"} is ${existing.status}; it can't change. Void it and reissue to correct it.`);
+    // Its lines are what the insurer approved; the customer's invoice carries the rest.
+    if (existing.payer === "insurer") throw new InvoiceError("An insurer's invoice is changed from its claim, not here.");
     branchId = existing.branchId;
   } else {
     branchId = target.branchId;
@@ -277,7 +279,7 @@ export async function voidAndRestock(tx: Tx, ctx: Actor, id: string, reason: str
 
 /**
  * After a job invoice is voided: a new draft with the voided invoice's lines, so the job can be
- * billed again. One open invoice per job, so an existing draft or issued invoice blocks it.
+ * billed again. One open invoice per job and payer, so an existing draft or issued one blocks it.
  */
 export async function reissueInvoice(tx: Tx, ctx: Actor, voidedId: string): Promise<{ id: string }> {
   const g = ctx.garage.id;
@@ -288,7 +290,7 @@ export async function reissueInvoice(tx: Tx, ctx: Actor, voidedId: string): Prom
   const [open] = await tx
     .select({ id: invoice.id, status: invoice.status, number: invoice.number })
     .from(invoice)
-    .where(and(eq(invoice.garageId, g), eq(invoice.jobId, old.jobId), inArray(invoice.status, ["draft", "issued"])))
+    .where(and(eq(invoice.garageId, g), eq(invoice.jobId, old.jobId), eq(invoice.payer, old.payer), inArray(invoice.status, ["draft", "issued"])))
     .limit(1);
   if (open) throw new InvoiceError(open.status === "draft" ? "This job already has a draft invoice. Open it from the invoice list." : `This job is already billed on ${open.number}.`);
 
@@ -303,7 +305,11 @@ export async function reissueInvoice(tx: Tx, ctx: Actor, voidedId: string): Prom
       vehicleId: old.vehicleId,
       kind: old.kind,
       status: "draft",
-      customerName: c?.name ?? old.customerName,
+      payer: old.payer,
+      insurerId: old.insurerId,
+      insurerOfficeId: old.insurerOfficeId,
+      // The buyer's name on the invoice: the insurer's stays as it was billed.
+      customerName: old.payer === "insurer" ? old.customerName : (c?.name ?? old.customerName),
       customerGstin: old.customerGstin,
       sellerGstin: old.sellerGstin,
       billingAddress: old.billingAddress,
@@ -349,6 +355,6 @@ export async function reissueInvoice(tx: Tx, ctx: Actor, voidedId: string): Prom
     );
   }
   await addJobEvent(tx, ctx, old.jobId, "invoice_redrafted", `New draft invoice from voided ${old.number}`, { invoiceId: id, voidedInvoiceId: old.id });
-  await logActivity(tx, ctx, { action: "create", entityType: "invoice", entityId: id, summary: `Reissued ${old.number} as a new draft for ${c?.name ?? old.customerName}` });
+  await logActivity(tx, ctx, { action: "create", entityType: "invoice", entityId: id, summary: `Reissued ${old.number} as a new draft for ${old.payer === "insurer" ? old.customerName : (c?.name ?? old.customerName)}` });
   return { id };
 }

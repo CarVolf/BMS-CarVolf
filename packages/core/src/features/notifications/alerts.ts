@@ -12,6 +12,7 @@ import { can, type Access } from "@bms-carvolf/authorization/access";
 import { formatINR } from "@bms-carvolf/utils/format";
 import { formatQty } from "../../lib/quantity";
 import { todayIST } from "../invoices/billing";
+import { balanceSql, owedBy } from "../invoices/dues";
 import type { Severity } from "./rules";
 
 /*
@@ -134,7 +135,7 @@ async function expiringStock(conn: DbOrTx, s: AlertScope): Promise<BusinessAlert
   };
 }
 
-/** Issued invoices with money due, more than 30 days past their due date. */
+/** Invoices customers still owe, more than 30 days past their due date. */
 async function overdueInvoices(conn: DbOrTx, s: AlertScope): Promise<BusinessAlert | null> {
   const today = todayIST();
   const days = sql<number>`(${today}::date - ${invoice.dueDate})`;
@@ -143,18 +144,17 @@ async function overdueInvoices(conn: DbOrTx, s: AlertScope): Promise<BusinessAle
       id: invoice.id,
       number: invoice.number,
       customerName: invoice.customerName,
-      due: sql<number>`(${invoice.total} - ${invoice.amountPaid})::bigint`,
+      due: balanceSql,
       days: sql<number>`${days}::int`,
       total: sql<number>`count(*) over ()::int`,
-      amount: sql<string>`sum(${invoice.total} - ${invoice.amountPaid}) over ()`,
+      amount: sql<string>`sum(${balanceSql}) over ()`,
     })
     .from(invoice)
     .where(
       and(
         eq(invoice.garageId, s.garageId),
         eq(invoice.branchId, s.branchId),
-        eq(invoice.status, "issued"),
-        gt(sql`${invoice.total} - ${invoice.amountPaid}`, 0),
+        owedBy("customer"),
         sql`${days} > ${sql.raw(String(OVERDUE_DAYS))}`,
       ),
     )

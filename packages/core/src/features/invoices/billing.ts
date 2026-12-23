@@ -43,7 +43,7 @@ export function isOverdue(inv: Pick<InvoiceRow, "status" | "paymentStatus" | "du
   return inv.status === "issued" && inv.paymentStatus !== "paid" && !!inv.dueDate && inv.dueDate < today;
 }
 
-/** A job's bill is settled for handover when its issued invoice is paid or marked Pay Later. */
+/** One invoice is settled for handover when it is issued, and paid or marked Pay Later. A job's whole bill: delivery/release.ts. */
 export function isSettled(inv: Pick<InvoiceRow, "status" | "paymentStatus" | "payLater"> | null | undefined): boolean {
   return !!inv && inv.status === "issued" && (inv.paymentStatus === "paid" || inv.payLater);
 }
@@ -169,6 +169,7 @@ export async function voidInvoice(tx: Tx, ctx: Actor, id: string, reason: string
 export async function setPayLater(tx: Tx, ctx: Actor, id: string, dueDate: string) {
   const inv = await lockInvoice(tx, ctx, id);
   if (inv.status !== "issued") throw new InvoiceError("Issue the invoice before allowing Pay Later.");
+  if (inv.payer !== "customer") throw new InvoiceError(`${inv.number} is owed by the insurer, so Pay Later doesn't apply.`);
   if (balanceOf(inv) <= 0) throw new InvoiceError(`${inv.number} is already paid.`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate) || dueDate < todayIST()) throw new InvoiceError("Choose a due date from today onwards.");
   await tx.update(invoice).set({ payLater: true, dueDate, updatedAt: sql`now()` }).where(and(eq(invoice.id, id), eq(invoice.garageId, ctx.garage.id)));

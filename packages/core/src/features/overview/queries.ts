@@ -1,7 +1,8 @@
 import "server-only";
-import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, sql, type SQL, type SQLWrapper } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { db } from "../../server/db";
 import { activityLog, invoice, job, jobEvent, jobRating, part, payment, purchaseOrder, qcCheck, staff, workOrder } from "@bms-carvolf/database/schema";
+import { balanceSql, balanceSum, owedBy } from "../invoices/dues";
 import type { DbOrTx } from "../../server/db/types";
 import { lastMonths } from "../payments/periods";
 import { stockReport } from "../reports/queries";
@@ -57,12 +58,12 @@ export async function headline(s: Scope, range: Range, today: string, q: DbOrTx 
       .groupBy(job.stage),
     q
       .select({
-        value: sql<string>`coalesce(sum(${invoice.total} - ${invoice.amountPaid}), 0)`,
+        value: balanceSum,
         n: count(),
         overdue: sql<number>`count(*) filter (where ${invoice.dueDate} < ${today}::date)::int`,
       })
       .from(invoice)
-      .where(and(eq(invoice.garageId, s.garageId), inArray(invoice.branchId, s.branchIds), eq(invoice.status, "issued"), gt(sql`${invoice.total} - ${invoice.amountPaid}`, 0))),
+      .where(and(eq(invoice.garageId, s.garageId), inArray(invoice.branchId, s.branchIds), owedBy("customer"))),
   ]);
   const byStage = new Map(stages.map((r) => [r.stage, r.n]));
   const stageCounts = WORKSHOP_STAGES.map((stage) => ({ stage, n: byStage.get(stage) ?? 0 }));
@@ -160,11 +161,11 @@ export async function pendingQueue(s: Scope, today: string, q: DbOrTx = db): Pro
       customerName: invoice.customerName,
       dueDate: invoice.dueDate,
       daysOverdue: sql<number>`greatest(${today}::date - coalesce(${invoice.dueDate}, ${today}::date), 0)::int`,
-      due: sql<string>`${invoice.total} - ${invoice.amountPaid}`,
+      due: balanceSql,
     })
     .from(invoice)
-    .where(and(eq(invoice.garageId, s.garageId), inArray(invoice.branchId, s.branchIds), eq(invoice.status, "issued"), gt(sql`${invoice.total} - ${invoice.amountPaid}`, 0)))
-    .orderBy(sql`${invoice.dueDate} asc nulls last`, desc(sql`${invoice.total} - ${invoice.amountPaid}`), asc(invoice.number))
+    .where(and(eq(invoice.garageId, s.garageId), inArray(invoice.branchId, s.branchIds), owedBy("customer")))
+    .orderBy(sql`${invoice.dueDate} asc nulls last`, desc(balanceSql), asc(invoice.number))
     .limit(5);
   return rows.map((r) => ({ ...r, number: r.number ?? "", due: Number(r.due) }));
 }

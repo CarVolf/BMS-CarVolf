@@ -12,7 +12,7 @@ import { notify } from "../notifications/notify";
 import { referenceError } from "./schemas";
 
 /*
- * Money received. One payment settles one or more issued invoices of the same customer via
+ * Money received from customers. One payment settles one or more issued invoices the customer owes via
  * payment_allocation; invoice.amount_paid and payment_status are caches updated in the same
  * transaction. R1 has no unallocated advances: allocations must add up to the amount.
  */
@@ -82,6 +82,7 @@ export async function recordPayment(tx: Tx, ctx: Actor, input: RecordPaymentInpu
     .for("update");
   if (invoices.length !== ids.length) throw new PaymentError("An invoice on this payment no longer exists.");
   for (const inv of invoices) {
+    if (inv.payer !== "customer") throw new PaymentError(`${inv.number ?? "That invoice"} is owed by the insurer, not ${c.name}.`);
     if (inv.customerId !== c.id) throw new PaymentError(`${inv.number ?? "That invoice"} belongs to another customer.`);
     if (inv.status !== "issued") throw new PaymentError(inv.status === "draft" ? "Issue the invoice before recording a payment." : `${inv.number} is void.`);
     const want = merged.get(inv.id)!;

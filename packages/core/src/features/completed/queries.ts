@@ -19,7 +19,7 @@ import {
 } from "@bms-carvolf/database/schema";
 import type { DbOrTx } from "../../server/db/types";
 import { getJobSummary, getJobTimeline } from "../jobs/queries";
-import { todayIST } from "../invoices/billing";
+import { balanceOf, todayIST } from "../invoices/billing";
 import { registrationKey } from "../../lib/numbering";
 import { offsetOf, type ListParams } from "../../lib/list-params";
 import type { CompletedFilters, PaymentState } from "./schemas";
@@ -33,8 +33,10 @@ import type { CompletedFilters, PaymentState } from "./schemas";
 const isUuid = (v: string | undefined): v is string => !!v && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const num = (v: unknown) => Number(v ?? 0);
 
+const ofCustomer = sql`${invoice.payer} = 'customer'`;
+
 /**
- * Issued invoices (tax invoices and payment memos) summed per job, for the branch's delivered jobs
+ * Issued invoices (tax invoices and payment memos) summed per job, all of them and the customer's own, for the branch's delivered jobs
  * only: the set joins on exactly those jobs, so summing other branches' invoices was wasted work.
  */
 function invoiceTotals(q: DbOrTx, garageId: string, branchId: string) {
@@ -42,8 +44,10 @@ function invoiceTotals(q: DbOrTx, garageId: string, branchId: string) {
     .select({
       jobId: invoice.jobId,
       total: sql<string>`sum(${invoice.total})`.as("inv_total"),
-      paid: sql<string>`sum(${invoice.amountPaid})`.as("inv_paid"),
-      overdue: sql<boolean>`bool_or(${invoice.paymentStatus} <> 'paid' and ${invoice.dueDate} < ${todayIST()}::date)`.as("inv_overdue"),
+      /** What the customer was billed and has paid. An insurer's part counts as revenue, not as their debt. */
+      billed: sql<string>`coalesce(sum(${invoice.total}) filter (where ${ofCustomer}), 0)`.as("inv_billed"),
+      paid: sql<string>`coalesce(sum(${invoice.amountPaid}) filter (where ${ofCustomer}), 0)`.as("inv_paid"),
+      overdue: sql<boolean>`bool_or(${ofCustomer} and ${invoice.paymentStatus} <> 'paid' and ${invoice.dueDate} < ${todayIST()}::date)`.as("inv_overdue"),
       numbers: sql<string>`string_agg(${invoice.number}, ', ' order by ${invoice.issuedAt})`.as("inv_numbers"),
     })
     .from(invoice)
@@ -67,7 +71,7 @@ function completedSet(q: DbOrTx, garageId: string, branchId: string, f: Complete
   const completedAt = sql`coalesce(${delivery.deliveredAt}, ${job.closedAt}, ${job.updatedAt})`;
   const state = sql`case
     when ${inv.jobId} is null then 'not_invoiced'
-    when ${inv.total} - ${inv.paid} <= 0 then 'paid'
+    when ${inv.billed} - ${inv.paid} <= 0 then 'paid'
     when ${inv.overdue} then 'overdue'
     when ${inv.paid} > 0 then 'partial'
     else 'unpaid' end`;
@@ -110,6 +114,7 @@ function completedSet(q: DbOrTx, garageId: string, branchId: string, f: Complete
         order by (wo.status in ('rwr', 'cancelled')), wo.created_at desc limit 1)`.as("technician"),
       invoiceNumbers: sql<string | null>`${inv.numbers}`.as("invoice_numbers"),
       total: sql<string>`coalesce(${inv.total}, 0)::bigint`.as("total"),
+      billed: sql<string>`coalesce(${inv.billed}, 0)::bigint`.as("billed"),
       paid: sql<string>`coalesce(${inv.paid}, 0)::bigint`.as("paid"),
       paymentState: sql<PaymentState>`${state}`.as("payment_state"),
     })
@@ -133,7 +138,9 @@ export type CompletedRow = {
   registrationNo: string;
   technician: string | null;
   invoiceNumbers: string | null;
+  /** Every issued invoice of the visit. */
   total: number;
+  /** By the customer, and what they still owe. */
   paid: number;
   balance: number;
   paymentState: PaymentState;
@@ -156,7 +163,7 @@ function toRow(r: SetRow): CompletedRow {
     invoiceNumbers: (r.invoiceNumbers as string | null) ?? null,
     total,
     paid,
-    balance: total - paid,
+    balance: num(r.billed) - paid,
     paymentState: r.paymentState as PaymentState,
   };
 }
@@ -199,7 +206,8 @@ export async function completedStats(garageId: string, branchId: string, f: Comp
     .select({
       name: sql<string>`${c.customer}`.as("g_name"),
       visits: sql<number>`count(*)`.as("g_visits"),
-      spent: sql<number>`coalesce(sum(${c.total}), 0)::bigint`.as("g_spent"),
+      spent: sql<number>`coalesce(sum(${c.billed}), 0)::bigint`.as("g_spent"),
+      revenue: sql<number>`coalesce(sum(${c.total}), 0)::bigint`.as("g_revenue"),
     })
     .from(c)
     .groupBy(c.customerId, c.customer)
@@ -207,7 +215,7 @@ export async function completedStats(garageId: string, branchId: string, f: Comp
   const [row] = await q
     .select({
       completed: sql<string | null>`sum(${groups.visits})`,
-      revenue: sql<string | null>`sum(${groups.spent})`,
+      revenue: sql<string | null>`sum(${groups.revenue})`,
       visitor: sql<[string, number, number] | null>`(array_agg(json_build_array(${groups.name}, ${groups.visits}, ${groups.spent}) order by ${groups.visits} desc, ${groups.spent} desc, ${groups.name} asc))[1]`,
       spender: sql<[string, number, number] | null>`(array_agg(json_build_array(${groups.name}, ${groups.visits}, ${groups.spent}) order by ${groups.spent} desc, ${groups.visits} desc, ${groups.name} asc))[1]`,
     })
@@ -267,6 +275,7 @@ export async function getCompletedJob(garageId: string, branchIds: string[], job
     q
       .select({
         id: invoice.id,
+        payer: invoice.payer,
         number: invoice.number,
         kind: invoice.kind,
         status: invoice.status,
@@ -279,7 +288,7 @@ export async function getCompletedJob(garageId: string, branchIds: string[], job
       })
       .from(invoice)
       .where(and(eq(invoice.garageId, garageId), eq(invoice.jobId, jobId), inArray(invoice.status, ["issued", "void"])))
-      .orderBy(asc(invoice.issuedAt)),
+      .orderBy(asc(invoice.issuedAt), asc(invoice.payer)),
     q
       .select({ deliveryId: delivery.id, deliveredAt: delivery.deliveredAt, gatePass: gatePass.number })
       .from(delivery)
@@ -336,8 +345,9 @@ export async function getCompletedJob(garageId: string, branchIds: string[], job
       : Promise.resolve([]),
   ]);
 
+  const theirs = issued.filter((i) => i.payer === "customer");
   const total = issued.reduce((s, i) => s + i.total, 0);
-  const paid = issued.reduce((s, i) => s + i.amountPaid, 0);
+  const paid = theirs.reduce((s, i) => s + i.amountPaid, 0);
   return {
     job: summary,
     sheets,
@@ -348,9 +358,10 @@ export async function getCompletedJob(garageId: string, branchIds: string[], job
     lines,
     payments,
     timeline,
-    totals: { total, paid, balance: total - paid },
-    payable: issued
-      .filter((i) => i.total - i.amountPaid > 0 && i.number)
+    // Billed to everyone; paid and still owed by the customer.
+    totals: { total, paid, balance: theirs.reduce((s, i) => s + balanceOf(i), 0) },
+    payable: theirs
+      .filter((i) => balanceOf(i) > 0 && i.number)
       .map((i) => ({ id: i.id, number: i.number!, total: i.total, amountPaid: i.amountPaid, dueDate: i.dueDate, payLater: i.payLater })),
   };
 }

@@ -45,7 +45,8 @@ export function placeOfSupply(input: {
 /**
  * Create (or refresh) the job's draft invoice from its job card lines. One draft per job:
  * a second call replaces the draft's lines (e.g. QC passed again after a reopen). If the job
- * already has an issued invoice nothing changes and that invoice is returned.
+ * already has an issued invoice nothing changes and that invoice is returned. This is the customer's
+ * invoice; an insurer's is made from its claim.
  */
 export async function createDraftInvoiceFromWorkOrder(tx: Tx, ctx: Actor, workOrderId: string): Promise<{ id: string; created: boolean; total: number }> {
   const g = ctx.garage.id;
@@ -79,12 +80,12 @@ export async function createDraftInvoiceFromWorkOrder(tx: Tx, ctx: Actor, workOr
     .where(and(eq(job.id, wo.jobId), eq(job.garageId, g)));
   if (!j) throw new InvoiceError("Job not found.");
 
-  // One invoice per visit: serialise on the job so two QC submissions can't both insert.
+  // One invoice per visit and payer: serialise on the job so two QC submissions can't both insert.
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`invoice:${j.id}`}))`);
   const existing = await tx
     .select({ id: invoice.id, status: invoice.status, total: invoice.total })
     .from(invoice)
-    .where(and(eq(invoice.garageId, g), eq(invoice.jobId, j.id), inArray(invoice.status, ["draft", "issued"])));
+    .where(and(eq(invoice.garageId, g), eq(invoice.jobId, j.id), eq(invoice.payer, "customer"), inArray(invoice.status, ["draft", "issued"])));
   const issued = existing.find((i) => i.status === "issued");
   if (issued) return { id: issued.id, created: false, total: issued.total };
   const draft = existing.find((i) => i.status === "draft");

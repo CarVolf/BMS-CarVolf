@@ -1,12 +1,13 @@
 import "server-only";
-import { and, asc, count, desc, eq, gt, ilike, inArray, ne, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, ne, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { byLastActivity } from "../jobs/last-activity";
 import { db } from "../../server/db";
 import { branch, customer, garage, invoice, job, jobEvent, payment, paymentAllocation, user, vehicle, workOrder } from "@bms-carvolf/database/schema";
-import { billClearedSql } from "../delivery/queries";
+import { billClearedSql, mainInvoice } from "../delivery/release";
 import { requireModule } from "../../server/auth/session";
 import { offsetOf, type ListParams } from "../../lib/list-params";
 import { balanceOf, todayIST } from "../invoices/billing";
+import { balanceSql, balanceSum, owedBy } from "../invoices/dues";
 import { letterhead } from "../../server/documents/letterhead";
 import { AGE_BUCKETS, ageBucket, bucketBounds, daysPastDue, lastMonths, periodRange, type AgeBucket, type Period } from "./periods";
 import type { PayableInvoice } from "./schemas";
@@ -74,7 +75,7 @@ export async function listAwaitingPayment() {
   const [invoices, sheets] = jobIds.length
     ? await Promise.all([
         db
-          .select({ id: invoice.id, jobId: invoice.jobId, number: invoice.number, status: invoice.status, total: invoice.total, amountPaid: invoice.amountPaid, dueDate: invoice.dueDate, payLater: invoice.payLater })
+          .select({ id: invoice.id, jobId: invoice.jobId, payer: invoice.payer, paymentStatus: invoice.paymentStatus, number: invoice.number, status: invoice.status, total: invoice.total, amountPaid: invoice.amountPaid, dueDate: invoice.dueDate, payLater: invoice.payLater })
           .from(invoice)
           .where(and(eq(invoice.garageId, g), inArray(invoice.jobId, jobIds), ne(invoice.status, "void")))
           .orderBy(sql`(${invoice.status} = 'issued') desc`, desc(invoice.createdAt)),
@@ -90,11 +91,10 @@ export async function listAwaitingPayment() {
     for (const x of list) if (x.jobId && !m.has(x.jobId)) m.set(x.jobId, x);
     return m;
   };
-  const invByJob = first(invoices);
   const woByJob = first(sheets);
 
   return rows.map((r): AwaitingPaymentRow => {
-    const inv = invByJob.get(r.jobId);
+    const inv = mainInvoice(invoices.filter((i) => i.jobId === r.jobId));
     return {
       jobId: r.jobId,
       jobNumber: r.jobNumber,
@@ -119,7 +119,8 @@ export async function collectionsOverview(period: Period) {
   const range = periodRange(period, today);
   const months = lastMonths(today, 6);
   const received = and(eq(payment.garageId, g), eq(payment.branchId, ctx.branch.id), eq(payment.status, "received"));
-  const issued = and(eq(invoice.garageId, g), eq(invoice.branchId, ctx.branch.id), eq(invoice.status, "issued"));
+  // Customers' invoices: insurers pay on their own terms and have their own figures.
+  const issued = and(eq(invoice.garageId, g), eq(invoice.branchId, ctx.branch.id), eq(invoice.status, "issued"), eq(invoice.payer, "customer"));
 
   const [[collected], [todayRow], [rate], [pending], trend, methods, recent] = await Promise.all([
     db.select({ value: sql<string>`coalesce(sum(${payment.amount}), 0)`, n: count() }).from(payment).where(and(received, inRange(payment.receivedAt, range))),
@@ -130,9 +131,9 @@ export async function collectionsOverview(period: Period) {
       .from(invoice)
       .where(and(issued, inRange(invoice.issuedAt, range))),
     db
-      .select({ value: sql<string>`coalesce(sum(${invoice.total} - ${invoice.amountPaid}), 0)`, n: count() })
+      .select({ value: balanceSum, n: count() })
       .from(invoice)
-      .where(and(issued, ne(invoice.paymentStatus, "paid"))),
+      .where(and(eq(invoice.garageId, g), eq(invoice.branchId, ctx.branch.id), owedBy("customer"))),
     db
       .select({ month: sql<string>`to_char(${payment.receivedAt} at time zone 'Asia/Kolkata', 'YYYY-MM')`, value: sql<string>`sum(${payment.amount})` })
       .from(payment)
@@ -213,8 +214,7 @@ function outstandingWhere(garageId: string, branchId: string, today: string, opt
   return and(
     eq(invoice.garageId, garageId),
     eq(invoice.branchId, branchId),
-    eq(invoice.status, "issued"),
-    gt(sql`${invoice.total} - ${invoice.amountPaid}`, 0),
+    owedBy("customer"),
     search,
     age,
   )!;
@@ -267,7 +267,7 @@ export async function listOutstanding(params: ListParams, filters: { age?: strin
   const g = ctx.garage.id;
   const today = todayIST();
   const where = outstandingWhere(g, ctx.branch.id, today, { q: params.q, age: filters.age });
-  const sortCol = { due: sql`${invoice.dueDate}`, amount: sql`${invoice.total} - ${invoice.amountPaid}`, customer: sql`${invoice.customerName}` }[params.sort?.field ?? "due"] ?? sql`${invoice.dueDate}`;
+  const sortCol = { due: sql`${invoice.dueDate}`, amount: balanceSql, customer: sql`${invoice.customerName}` }[params.sort?.field ?? "due"] ?? sql`${invoice.dueDate}`;
   const order = params.sort?.dir === "desc" ? sql`${sortCol} desc nulls last` : sql`${sortCol} asc nulls last`;
 
   const [rows, [{ total }], buckets] = await Promise.all([
@@ -276,7 +276,7 @@ export async function listOutstanding(params: ListParams, filters: { age?: strin
     db
       .select({
         bucket: sql<AgeBucket>`case when ${daysOver(today)} <= 30 then '0-30' when ${daysOver(today)} <= 60 then '31-60' when ${daysOver(today)} <= 90 then '61-90' else '90+' end`,
-        value: sql<string>`sum(${invoice.total} - ${invoice.amountPaid})`,
+        value: balanceSum,
         n: count(),
       })
       .from(invoice)
@@ -291,7 +291,7 @@ export async function listOutstanding(params: ListParams, filters: { age?: strin
     ? await db
         .select({ id: invoice.id, customerId: invoice.customerId, number: invoice.number, total: invoice.total, amountPaid: invoice.amountPaid, dueDate: invoice.dueDate, payLater: invoice.payLater })
         .from(invoice)
-        .where(and(eq(invoice.garageId, g), inArray(invoice.customerId, customerIds), eq(invoice.status, "issued"), gt(sql`${invoice.total} - ${invoice.amountPaid}`, 0)))
+        .where(and(eq(invoice.garageId, g), inArray(invoice.customerId, customerIds), owedBy("customer")))
         .orderBy(sql`${invoice.dueDate} asc nulls last`, asc(invoice.number))
     : [];
   const payables: Record<string, PayableInvoice[]> = {};

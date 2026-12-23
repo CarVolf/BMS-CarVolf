@@ -6,6 +6,7 @@ import { customer, delivery, gatePass, invoice, job, jobEvent, payment, paymentA
 import { PAYMENT_METHODS } from "../payments/service";
 import type { GarageContext } from "../../server/auth/session";
 import { offsetOf, type ListParams } from "../../lib/list-params";
+import { billClearedSql, mainInvoice } from "./release";
 import { getJobSummary, getJobTimeline } from "../jobs/queries";
 import { billStateOf, type BillState, type DeliveryStatus, type DeliveryTab } from "./schemas";
 import { letterhead } from "../../server/documents/letterhead";
@@ -25,13 +26,9 @@ export const DELIVERY_SORT = ["job", "ready"] as const;
 const readyAtSql = sql<Date | null>`(select max(${jobEvent.createdAt}) from ${jobEvent} where ${jobEvent.jobId} = ${job.id} and ${jobEvent.type} = 'stage_changed' and ${jobEvent.data}->>'to' = 'ready_for_delivery')`;
 
 /**
- * The visit's bill is cleared: an issued invoice that is paid in full or allowed Pay Later.
- * Until then a completed vehicle is held under Payments (Awaiting Payment) and doesn't reach
- * the Delivery queue. Outer column fully qualified (see CLAUDE.md on correlated subqueries).
+ * At Ready for Delivery with the bill cleared: the vehicles Delivery works on. Until then a
+ * completed vehicle is held under Payments (Awaiting Payment).
  */
-export const billClearedSql = sql<boolean>`exists (select 1 from ${invoice} where ${invoice.jobId} = "job"."id" and ${invoice.garageId} = "job"."garage_id" and ${invoice.status} = 'issued' and (${invoice.paymentStatus} = 'paid' or ${invoice.payLater}))`;
-
-/** At Ready for Delivery with the bill cleared: the vehicles Delivery works on. */
 const releasable = and(eq(job.stage, "ready_for_delivery"), billClearedSql);
 
 function tabWhere(tab: DeliveryTab): SQL | undefined {
@@ -127,7 +124,7 @@ export async function listDeliveries(ctx: Ctx, params: ListParams, tab: Delivery
   const [invoices, sheets, passes] = jobIds.length
     ? await Promise.all([
         db
-          .select({ jobId: invoice.jobId, status: invoice.status, paymentStatus: invoice.paymentStatus, payLater: invoice.payLater, total: invoice.total, amountPaid: invoice.amountPaid, createdAt: invoice.createdAt })
+          .select({ jobId: invoice.jobId, payer: invoice.payer, status: invoice.status, paymentStatus: invoice.paymentStatus, payLater: invoice.payLater, total: invoice.total, amountPaid: invoice.amountPaid, createdAt: invoice.createdAt })
           .from(invoice)
           .where(and(eq(invoice.garageId, g), inArray(invoice.jobId, jobIds), ne(invoice.status, "void")))
           .orderBy(sql`(${invoice.status} = 'issued') desc`, desc(invoice.createdAt)),
@@ -150,7 +147,6 @@ export async function listDeliveries(ctx: Ctx, params: ListParams, tab: Delivery
     for (const item of list) if (!m.has(key(item))) m.set(key(item), item);
     return m;
   };
-  const invByJob = firstBy(invoices, (i) => i.jobId);
   const woByJob = firstBy(sheets, (w) => w.jobId);
   const gpByDelivery = firstBy(passes, (p) => p.deliveryId);
 
@@ -158,7 +154,7 @@ export async function listDeliveries(ctx: Ctx, params: ListParams, tab: Delivery
     total,
     counts: { ready: counts[0]?.ready ?? 0, gate_pass_issued: counts[0]?.issued ?? 0 },
     rows: rows.map((r): DeliveryRow => {
-      const inv = invByJob.get(r.jobId);
+      const inv = mainInvoice(invoices.filter((i) => i.jobId === r.jobId));
       return {
         jobId: r.jobId,
         jobNumber: r.jobNumber,
@@ -229,8 +225,7 @@ export async function getDeliveryDetail(ctx: Ctx, jobId: string) {
       .select()
       .from(invoice)
       .where(and(eq(invoice.garageId, g), eq(invoice.jobId, jobId), ne(invoice.status, "void")))
-      .orderBy(sql`(${invoice.status} = 'issued') desc`, desc(invoice.createdAt))
-      .limit(1),
+      .orderBy(sql`(${invoice.status} = 'issued') desc`, desc(invoice.createdAt)),
     db
       .select({ id: workOrder.id, number: workOrder.number, status: workOrder.status, completedAt: workOrder.completedAt, engineer: staff.name })
       .from(workOrder)
@@ -253,7 +248,7 @@ export async function getDeliveryDetail(ctx: Ctx, jobId: string) {
         .orderBy(desc(gatePass.createdAt))
     : [];
   const current = passes.find((p) => !p.revokedAt) ?? null;
-  const inv = invRows[0] ?? null;
+  const inv = mainInvoice(invRows);
   const [services, payments] = await Promise.all([
     wo
       ? db

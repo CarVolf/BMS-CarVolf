@@ -4,7 +4,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { db } from "../../server/db";
 import { job, workOrder } from "@bms-carvolf/database/schema";
 import { assertGarage } from "../../server/auth/session";
-import { billClearedSql } from "../delivery/queries";
+import { billClearedSql } from "../delivery/release";
 import { can } from "@bms-carvolf/authorization/access";
 
 const isUuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);

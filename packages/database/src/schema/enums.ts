@@ -92,6 +92,8 @@ export const followUpStatus = pgEnum("follow_up_status", ["not_contacted", "will
 // Finance
 export const invoiceKind = pgEnum("invoice_kind", ["tax_invoice", "payment_memo"]);
 export const invoiceStatus = pgEnum("invoice_status", ["draft", "issued", "void"]);
+/** Who owes an invoice. A body job can have one of each: the insurer's part and the customer's. */
+export const invoicePayer = pgEnum("invoice_payer", ["customer", "insurer"]);
 export const paymentStatus = pgEnum("payment_status", ["unpaid", "partial", "paid"]);
 export const paymentMethod = pgEnum("payment_method", [
   "upi",

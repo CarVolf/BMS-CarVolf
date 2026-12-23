@@ -456,6 +456,13 @@
       "when": 1798005202298,
       "tag": "0064_supplier_bills_module",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1798007908034,
+      "tag": "0065_invoice_payer",
+      "breakpoints": true
     }
   ]
 }

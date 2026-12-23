@@ -10,7 +10,7 @@ import { notify } from "../notifications/notify";
 import type { Access } from "@bms-carvolf/authorization/access";
 import { formatDateTime } from "@bms-carvolf/utils/format";
 import { addJobEvent, lockJob, returnWithoutRepair, setJobStage, type JobRow, type RwrReason, type ServiceActor } from "../jobs/service";
-import { isSettled } from "../invoices/billing";
+import { billHold } from "./release";
 import { reopenWorkOrder } from "../job-sheets/workflow";
 import { getDocumentSettings } from "../settings/settings-store";
 import { hashOtp, newOtp, newScanToken, otpMatches } from "./otp";
@@ -23,7 +23,7 @@ import { MANUAL_CHECKS, MANUAL_CHECK_KEYS, MAX_OTP_ATTEMPTS, RELATION_LABELS, ty
  * already lock job → sheet), then writes job_event and activity_log in the same transaction.
  *
  * Rules enforced here, not only in the UI: a gate pass only with every manual check ticked,
- * an issued invoice that is paid or Pay Later, and the visit ready for delivery; release only
+ * a bill that no longer holds the vehicle (release.ts), and the visit ready for delivery; release only
  * on a matching scan token or OTP (5 attempts, expiry from settings); RWR only before exit.
  */
 
@@ -53,16 +53,15 @@ async function findDeliveryForUpdate(tx: Tx, garageId: string, jobId: string): P
   return row ?? null;
 }
 
-/** The job's current invoice: an issued one if any, else the latest draft. Void invoices don't count. */
-export async function jobInvoiceForUpdate(tx: Tx, garageId: string, jobId: string) {
-  const [row] = await tx
+/** What still holds the job's vehicle (release.ts), with its invoices locked so none changes under the answer. */
+async function lockedBillHold(tx: Tx, garageId: string, jobId: string) {
+  const rows = await tx
     .select()
     .from(invoice)
     .where(and(eq(invoice.garageId, garageId), eq(invoice.jobId, jobId), ne(invoice.status, "void")))
-    .orderBy(sql`(${invoice.status} = 'issued') desc`, desc(invoice.createdAt))
-    .limit(1)
+    .orderBy(invoice.id)
     .for("share");
-  return row ?? null;
+  return billHold(rows);
 }
 
 /** Inside a locked job: the delivery row, created (status ready) if the job is ready for delivery. */
@@ -103,9 +102,9 @@ export async function setChecklistItem(tx: Tx, ctx: ServiceActor, jobId: string,
   if (d.status !== "ready") throw new DeliveryError("The checklist is locked once the gate pass is issued.");
   if (value) {
     // The vehicle is held under Payments until its bill is cleared; the handover starts after that.
-    const inv = await jobInvoiceForUpdate(tx, ctx.garage.id, jobRow.id);
-    if (!inv || inv.status !== "issued") throw new DeliveryError(`${jobRow.jobNumber} is waiting for payment. Issue its invoice first.`);
-    if (!isSettled(inv)) throw new DeliveryError(`${jobRow.jobNumber} is waiting for payment on ${inv.number}. Record the payment or allow Pay Later first.`);
+    const hold = await lockedBillHold(tx, ctx.garage.id, jobRow.id);
+    if (hold && hold.invoice?.status !== "issued") throw new DeliveryError(`${jobRow.jobNumber} is waiting for payment. Issue ${hold.invoice?.payer === "insurer" ? "the insurer's" : "its"} invoice first.`);
+    if (hold) throw new DeliveryError(`${jobRow.jobNumber} is waiting for payment on ${hold.invoice!.number}. Record the payment or allow Pay Later first.`);
   }
   if (!!d.checklist[key] === value) return { label: checkLabel(key), value };
   const checklist: Record<string, boolean> = {};
@@ -142,9 +141,9 @@ export async function issueGatePass(tx: Tx, ctx: ServiceActor, jobId: string, in
   if (missing.length) {
     throw new DeliveryError(`Finish the handover checklist first: ${missing.map((k) => checkLabel(k).toLowerCase()).join(", ")}.`);
   }
-  const inv = await jobInvoiceForUpdate(tx, g, jobId);
-  if (!inv || inv.status !== "issued") throw new DeliveryError("Issue the invoice before the gate pass.");
-  if (!isSettled(inv)) throw new DeliveryError(`${inv.number} isn't paid. Record the payment or allow Pay Later first.`);
+  const hold = await lockedBillHold(tx, g, jobId);
+  if (hold && hold.invoice?.status !== "issued") throw new DeliveryError(`Issue the ${hold.invoice?.payer === "insurer" ? "insurer's " : ""}invoice before the gate pass.`);
+  if (hold) throw new DeliveryError(`${hold.invoice!.number} isn't paid. Record the payment or allow Pay Later first.`);
 
   // The ID is optional; when the last 4 are given they must be 4 letters or digits, with the ID type.
   if (input.idProofLast4 != null && !/^[A-Z0-9]{4}$/.test(input.idProofLast4)) throw new DeliveryError("Enter only the last 4 letters or digits of the ID.");
@@ -238,8 +237,7 @@ export async function verifyAtGate(tx: Tx, ctx: ServiceActor, input: { token: st
   }
 
   // The bill could have been voided after the pass was issued.
-  const inv = await jobInvoiceForUpdate(tx, g, jobRow.id);
-  if (!isSettled(inv)) return refuse("unpaid", `The bill for ${jobRow.jobNumber} isn't settled. Send the customer back to the service desk.`);
+  if (await lockedBillHold(tx, g, jobRow.id)) return refuse("unpaid", `The bill for ${jobRow.jobNumber} isn't settled. Send the customer back to the service desk.`);
 
   const method = byToken ? "scan" : "otp";
   await tx

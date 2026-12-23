@@ -2,7 +2,7 @@
 
 import { emailAfterResponse } from "../../server/email/later";
 import { emailInvoice } from "../../server/email/customer";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { db } from "../../server/db";
 import { invoice } from "@bms-carvolf/database/schema";
 import { assertCan, ForbiddenError, type GarageContext } from "../../server/auth/session";
@@ -139,6 +139,8 @@ export async function issueInvoiceFromDelivery(jobId: string, input: IssueInput 
         .select({ id: invoice.id })
         .from(invoice)
         .where(and(eq(invoice.garageId, g.ctx.garage.id), eq(invoice.jobId, jobId), eq(invoice.status, "draft")))
+        // Two payers can each have one: the customer's first, as the screen shows it.
+        .orderBy(asc(invoice.payer))
         .limit(1);
       if (!draft) throw new DeliveryError("There's no draft invoice for this visit. It's created when QC passes.");
       return { ...(await issueInvoice(tx, g.ctx, draft.id, { dueDate: parsed.data.dueDate || null })), id: draft.id };

@@ -6,7 +6,7 @@ import { exportCsv, exportedCount, exportListParams, isoDateIST, param, yesNo } 
 
 /**
  * GET /invoices/export: the active branch's invoices with the list's search, filters and sort
- * (?q=&status=&kind=&from=&to=&sort=), through listInvoices without pagination, capped at
+ * (?q=&status=&kind=&payer=&from=&to=&sort=), through listInvoices without pagination, capped at
  * EXPORT_ROW_LIMIT rows.
  */
 export function GET(request: Request) {
@@ -15,7 +15,7 @@ export function GET(request: Request) {
     request,
     filename: (ctx) => `invoices-${ctx.branch.code}`,
     build: async (ctx, sp) => {
-      const filters = { status: param(sp, "status"), kind: param(sp, "kind"), from: param(sp, "from"), to: param(sp, "to") };
+      const filters = { status: param(sp, "status"), kind: param(sp, "kind"), payer: param(sp, "payer"), from: param(sp, "from"), to: param(sp, "to") };
       const { rows, total } = await listInvoices(exportListParams(sp, INVOICE_SORT), filters, ctx);
       return {
         header: ["Invoice No.", "Kind", "Job ID", "Date", "Due Date", "Customer", "Vehicle", "Registration", "Amount", "Paid", "Balance", "Status", "Overdue", "Pay Later"],

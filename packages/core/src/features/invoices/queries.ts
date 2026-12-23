@@ -4,7 +4,7 @@ import type { CarFit } from "../job-sheets/fitment";
 import { getInventorySettings } from "../settings/settings-store";
 import { stockOption } from "../inventory/parts/stock-helpers";
 import { letterhead } from "../../server/documents/letterhead";
-import { and, asc, count, desc, eq, gt, ilike, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { db } from "../../server/db";
 import { cachedServiceCatalogue } from "../../server/reference-cache";
 import {
@@ -29,6 +29,7 @@ import { offsetOf, type ListParams } from "../../lib/list-params";
 import type { PayableInvoice } from "../payments/schemas";
 import { periodRange } from "../payments/periods";
 import { balanceOf, isOverdue, todayIST } from "./billing";
+import { balanceSum, owedBy, type Payer } from "./dues";
 import { INVOICE_FILTERS, INVOICE_KINDS, invoiceDisplay, type InvoiceDisplay, type InvoiceFilter, type InvoiceKind } from "./schemas";
 
 /*
@@ -49,6 +50,7 @@ export type InvoiceListRow = {
   id: string;
   number: string | null;
   kind: InvoiceKind;
+  payer: Payer;
   display: InvoiceDisplay;
   overdue: boolean;
   payLater: boolean;
@@ -71,7 +73,7 @@ function statusFilter(status: string | undefined, today: string): SQL | undefine
   return and(eq(invoice.status, "issued"), eq(invoice.paymentStatus, s));
 }
 
-export type InvoiceListFilters = { status?: string; kind?: string; from?: string; to?: string };
+export type InvoiceListFilters = { status?: string; kind?: string; payer?: string; from?: string; to?: string };
 
 /** The active branch's invoices, newest first. Date range filters on the issue date (drafts: created). */
 export async function listInvoices(params: ListParams, filters: InvoiceListFilters = {}, scope?: GarageContext) {
@@ -96,6 +98,7 @@ export async function listInvoices(params: ListParams, filters: InvoiceListFilte
     search,
     statusFilter(filters.status, today),
     kind,
+    filters.payer === "customer" || filters.payer === "insurer" ? eq(invoice.payer, filters.payer) : undefined,
     isDate(filters.from) ? sql`${docDate()} >= ${istStart(filters.from)}` : undefined,
     isDate(filters.to) ? sql`${docDate()} < ${istNextDay(filters.to)}` : undefined,
   );
@@ -108,6 +111,7 @@ export async function listInvoices(params: ListParams, filters: InvoiceListFilte
         id: invoice.id,
         number: invoice.number,
         kind: invoice.kind,
+        payer: invoice.payer,
         status: invoice.status,
         paymentStatus: invoice.paymentStatus,
         payLater: invoice.payLater,
@@ -147,6 +151,7 @@ export async function listInvoices(params: ListParams, filters: InvoiceListFilte
         id: r.id,
         number: r.number,
         kind: r.kind,
+        payer: r.payer,
         display: invoiceDisplay(r),
         overdue: isOverdue(r, today),
         payLater: r.payLater,
@@ -172,7 +177,8 @@ export async function invoiceStats() {
   const today = todayIST();
   const { from, to } = periodRange("month", today);
   const scope = and(eq(invoice.garageId, g), eq(invoice.branchId, ctx.branch.id), eq(invoice.status, "issued"));
-  const open = and(scope, ne(invoice.paymentStatus, "paid"));
+  // What customers owe; an insurer's dues are its own list.
+  const open = and(scope, owedBy("customer"));
   const [[issued], [collected], [outstanding], [overdue]] = await Promise.all([
     db
       .select({ n: count(), value: sql<string>`coalesce(sum(${invoice.total}), 0)` })
@@ -189,9 +195,9 @@ export async function invoiceStats() {
           sql`${payment.receivedAt} >= ${istStart(from)} and ${payment.receivedAt} < ${istStart(to)}`,
         ),
       ),
-    db.select({ n: count(), value: sql<string>`coalesce(sum(${invoice.total} - ${invoice.amountPaid}), 0)` }).from(invoice).where(open),
+    db.select({ n: count(), value: balanceSum }).from(invoice).where(open),
     db
-      .select({ n: count(), value: sql<string>`coalesce(sum(${invoice.total} - ${invoice.amountPaid}), 0)` })
+      .select({ n: count(), value: balanceSum })
       .from(invoice)
       .where(and(open, sql`${invoice.dueDate} < ${today}::date`)),
   ]);
@@ -294,12 +300,12 @@ export async function getInvoice(id: string) {
       .where(and(eq(activityLog.garageId, g), eq(activityLog.entityType, "invoice"), eq(activityLog.entityId, inv.id)))
       .orderBy(desc(activityLog.createdAt))
       .limit(50),
-    // After a void: the job's current draft or issued invoice, if it was billed again.
+    // After a void: the same payer's current draft or issued invoice, if it was billed again.
     inv.status === "void" && inv.jobId
       ? db
           .select({ id: invoice.id, number: invoice.number, status: invoice.status })
           .from(invoice)
-          .where(and(eq(invoice.garageId, g), eq(invoice.jobId, inv.jobId), inArray(invoice.status, ["draft", "issued"])))
+          .where(and(eq(invoice.garageId, g), eq(invoice.jobId, inv.jobId), eq(invoice.payer, inv.payer), inArray(invoice.status, ["draft", "issued"])))
           .limit(1)
       : Promise.resolve([]),
   ]);
@@ -335,7 +341,7 @@ export async function payableInvoicesFor(customerId: string): Promise<PayableInv
   const rows = await db
     .select({ id: invoice.id, number: invoice.number, total: invoice.total, amountPaid: invoice.amountPaid, dueDate: invoice.dueDate, payLater: invoice.payLater })
     .from(invoice)
-    .where(and(eq(invoice.garageId, ctx.garage.id), eq(invoice.customerId, customerId), eq(invoice.status, "issued"), gt(sql`${invoice.total} - ${invoice.amountPaid}`, 0)))
+    .where(and(eq(invoice.garageId, ctx.garage.id), eq(invoice.customerId, customerId), owedBy("customer")))
     .orderBy(sql`${invoice.dueDate} asc nulls last`, asc(invoice.number));
   return rows.filter((r) => balanceOf(r) > 0).map((r) => ({ ...r, number: r.number ?? "" }));
 }
@@ -345,7 +351,7 @@ export const CUSTOMER_INVOICE_LIMIT = 100;
 
 /**
  * The customer's invoices across every branch, newest first, for the Invoices tab on the
- * customer's profile. Voided ones stay in the list so the history reads the same as the numbers.
+ * customer's profile. What an insurer was billed for their car isn't listed. Voided ones stay in the list so the history reads the same as the numbers.
  */
 export async function invoicesForCustomer(customerId: string) {
   const ctx = await requireModule("invoices");
@@ -369,7 +375,7 @@ export async function invoicesForCustomer(customerId: string) {
     .from(invoice)
     .leftJoin(job, eq(job.id, invoice.jobId))
     .leftJoin(vehicle, eq(vehicle.id, invoice.vehicleId))
-    .where(and(eq(invoice.garageId, ctx.garage.id), eq(invoice.customerId, customerId)))
+    .where(and(eq(invoice.garageId, ctx.garage.id), eq(invoice.customerId, customerId), eq(invoice.payer, "customer")))
     .orderBy(sql`${docDate()} desc`, desc(invoice.id))
     .limit(CUSTOMER_INVOICE_LIMIT);
   return rows.map((r) => ({
