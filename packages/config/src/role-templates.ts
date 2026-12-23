@@ -1,4 +1,5 @@
 import { MODULE_KEYS, RIGHTS, type ModuleKey, type Right } from "./modules";
+import type { ProductKey } from "./products";
 
 /**
  * Default garage roles (product doc §02, decision D5). Copied into each garage at
@@ -87,8 +88,29 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
   },
 ];
 
+/**
+ * Default roles that make sense only with one product line. A business gets them when CarVolf
+ * switches the line on (or starts it with the line), so nobody sees a role for work they don't do.
+ */
+export const LINE_ROLE_TEMPLATES: (RoleTemplate & { line: ProductKey })[] = [
+  {
+    key: "insurance_coordinator",
+    line: "body_shop",
+    name: "Insurance Coordinator",
+    description: "Insurance claims from intimation to the insurer's decision, with their estimates and invoices.",
+    permissions: { claims: VCE, estimates: ["view", "edit"], invoices: VIEW },
+  },
+];
+
+/** The roles a business with these lines starts with. */
+export function roleTemplatesFor(lines: readonly ProductKey[]): RoleTemplate[] {
+  return [...ROLE_TEMPLATES, ...LINE_ROLE_TEMPLATES.filter((t) => lines.includes(t.line))];
+}
+
+const ALL_TEMPLATES: readonly RoleTemplate[] = [...ROLE_TEMPLATES, ...LINE_ROLE_TEMPLATES];
+
 export function roleTemplate(key: string): RoleTemplate | undefined {
-  return ROLE_TEMPLATES.find((t) => t.key === key);
+  return ALL_TEMPLATES.find((t) => t.key === key);
 }
 
 /**
@@ -97,8 +119,8 @@ export function roleTemplate(key: string): RoleTemplate | undefined {
  */
 export function byRoleOrder(a: { key: string; name: string; isSystem: boolean }, b: { key: string; name: string; isSystem: boolean }): number {
   const rank = (r: { key: string; isSystem: boolean }) => {
-    const i = r.isSystem ? ROLE_TEMPLATES.findIndex((t) => t.key === r.key) : -1;
-    return i === -1 ? ROLE_TEMPLATES.length + (r.isSystem ? 0 : 1) : i;
+    const i = r.isSystem ? ALL_TEMPLATES.findIndex((t) => t.key === r.key) : -1;
+    return i === -1 ? ALL_TEMPLATES.length + (r.isSystem ? 0 : 1) : i;
   };
   return rank(a) - rank(b) || a.name.localeCompare(b.name);
 }

@@ -19,6 +19,7 @@ export function ReasonDialog({
   go,
   placeholder,
   action,
+  onDone,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -29,6 +30,8 @@ export function ReasonDialog({
   go: string;
   placeholder: string;
   action: (reason: string) => Promise<ActionResult<unknown>>;
+  /** What follows, when the page itself is gone. Otherwise it reloads. */
+  onDone?: () => void;
 }) {
   const router = useRouter();
   const id = useId();
@@ -64,7 +67,8 @@ export function ReasonDialog({
                 if (!r.ok) return setError(r.message);
                 toast.success(r.message);
                 onOpenChange(false);
-                router.refresh();
+                if (onDone) onDone();
+                else router.refresh();
               })
             }
           >

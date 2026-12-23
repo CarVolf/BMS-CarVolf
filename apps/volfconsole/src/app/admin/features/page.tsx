@@ -3,6 +3,7 @@ import { Building2 } from "lucide-react";
 import { EmptyState } from "@/components/layout/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { MODULES } from "@bms-carvolf/config/modules";
+import { moduleReleased } from "@bms-carvolf/config/products";
 import { requirePlatform } from "@/server/auth/session";
 import { FeaturesPanel, type FeatureItem } from "@/features/platform/features/features-panel";
 import { GaragePicker } from "@/features/platform/features/garage-list";
@@ -18,7 +19,7 @@ export default async function FeaturesPage({ searchParams }: PageProps<"/admin/f
   const garageId = typeof sp.garage === "string" && UUID.test(sp.garage) ? sp.garage : null;
   const [matrix, selected] = await Promise.all([featureMatrix(), garageId ? garageFeatures(garageId) : Promise.resolve(null)]);
 
-  const allItems: FeatureItem[] = MODULES.map((m) => {
+  const allItems: FeatureItem[] = MODULES.filter((m) => moduleReleased(m.key)).map((m) => {
     const alwaysOn = "alwaysOn" in m && Boolean(m.alwaysOn);
     const s = matrix.modules[m.key];
     const count = alwaysOn ? matrix.garages.length : (s?.on ?? 0);

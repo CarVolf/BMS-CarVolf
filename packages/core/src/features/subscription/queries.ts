@@ -4,6 +4,7 @@ import { db } from "../../server/db";
 import { addon, garageAddon, garageChangeRequest, plan, planAddon, planModule } from "@bms-carvolf/database/schema";
 import { requireModule } from "../../server/auth/session";
 import { ALWAYS_ON, CURRENT_RELEASE, MODULES, type ModuleKey } from "@bms-carvolf/config/modules";
+import { moduleReleased } from "@bms-carvolf/config/products";
 import { PLAN_REQUEST, type PlanRequestValue } from "../platform/subscriptions";
 import { garageUsage, liveSubscription } from "./usage";
 import { periodPrice } from "./rules";
@@ -58,7 +59,7 @@ export async function getSubscriptionOverview() {
   const [payments, accepting] = pending ? await Promise.all([paymentsForPlanRequests([g], [pending.id]), acceptsPayments()]) : [[], false];
   const wanted = pending && plans.find((p) => p.id === pending.planId);
 
-  const shown = MODULES.filter((m) => m.release <= CURRENT_RELEASE && !ALWAYS_ON.includes(m.key));
+  const shown = MODULES.filter((m) => m.release <= CURRENT_RELEASE && !ALWAYS_ON.includes(m.key) && moduleReleased(m.key));
   const modulesFor = (planId: string) => {
     const keys = new Set(modules.filter((m) => m.planId === planId).map((m) => m.key as ModuleKey));
     return shown.filter((m) => keys.has(m.key)).map((m) => m.label);

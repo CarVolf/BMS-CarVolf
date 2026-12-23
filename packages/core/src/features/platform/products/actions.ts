@@ -1,6 +1,7 @@
 "use server";
 
 import { db } from "../../../server/db";
+import { updateGarageTags } from "../../../server/cache-tags";
 import { assertPlatform, ForbiddenError } from "../../../server/auth/session";
 import { fieldErrorsFrom, type ActionResult } from "../../../lib/action";
 import { productDef } from "@bms-carvolf/config/products";
@@ -15,6 +16,8 @@ export async function setProductLineAction(input: SetProductLineInput): Promise<
     if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Check the reason.", fieldErrors: fieldErrorsFrom(parsed.error) };
     const v = parsed.data;
     const r = await db.transaction((tx) => setProductLine(tx, ctx, v));
+    // A line can bring its own role. The console's own deployment can't clear the garage app's cache: there it shows within ten minutes.
+    if (r.changed) updateGarageTags(v.garageId, "roles");
     const label = productDef(v.productKey).label;
     return {
       ok: true,

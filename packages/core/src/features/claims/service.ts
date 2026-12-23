@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { estimate, estimateLine, insuranceClaim, insurer, invoice } from "@bms-carvolf/database/schema";
-import type { Tx } from "../../server/db/types";
+import type { DbOrTx, Tx } from "../../server/db/types";
 import { logActivity } from "../../server/audit";
 import { allocateNumber } from "../../server/db/sequence";
 import { todayIST } from "../invoices/billing";
@@ -113,7 +113,7 @@ export async function addClaim(tx: Tx, ctx: ServiceActor, jobId: string, d: Clai
 }
 
 /** Any invoice of the job that isn't void, drafts included. */
-async function billed(tx: Tx, garageId: string, jobId: string): Promise<boolean> {
+export async function billed(tx: DbOrTx, garageId: string, jobId: string): Promise<boolean> {
   const [row] = await tx.select({ id: invoice.id }).from(invoice).where(and(eq(invoice.garageId, garageId), eq(invoice.jobId, jobId), ne(invoice.status, "void"))).limit(1);
   return !!row;
 }
@@ -130,10 +130,13 @@ async function lockClaim(tx: Tx, ctx: ServiceActor, id: string): Promise<{ claim
   return { claim, job: j };
 }
 
-/** Change a claim's details. Who pays and the excess are fixed once the job is billed. */
-export async function updateClaim(tx: Tx, ctx: ServiceActor, id: string, d: ClaimDetails): Promise<{ number: string }> {
+/**
+ * Change some of a claim's details; what isn't given stays as it is now, so saving the survey can't
+ * undo someone else's change to the policy. Who pays and the excess are fixed once the job is billed.
+ */
+export async function updateClaim(tx: Tx, ctx: ServiceActor, id: string, d: Partial<ClaimDetails>): Promise<{ number: string }> {
   const { claim, job: j } = await lockClaim(tx, ctx, id);
-  const next = await checked(tx, d, claim);
+  const next = await checked(tx, { ...claim, ...d }, claim);
   const money = next.insurerId !== claim.insurerId || next.kind !== claim.kind || next.excess !== claim.excess;
   if (money && (await billed(tx, ctx.garage.id, j.id))) throw new ClaimError(`${j.jobNumber} already has an invoice, so the insurer, claim type and excess can't change. Void it, or delete the draft, first.`);
   const changed = (Object.keys(next) as (keyof typeof next)[]).filter((k) => next[k] !== claim[k]);

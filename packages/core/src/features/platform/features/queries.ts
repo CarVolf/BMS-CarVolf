@@ -5,7 +5,7 @@ import { branch, city, garage, garageModuleOverride, garageProduct, garageSubscr
 import type { DbOrTx } from "../../../server/db/types";
 import { enabledModules } from "@bms-carvolf/authorization/access";
 import { ALWAYS_ON, MODULES, isModuleKey, type ModuleKey } from "@bms-carvolf/config/modules";
-import { moduleInLines, ownersOf, productDef, productLines, RELEASED_PRODUCTS } from "@bms-carvolf/config/products";
+import { moduleInLines, moduleReleased, ownersOf, productDef, productLines, RELEASED_PRODUCTS } from "@bms-carvolf/config/products";
 import { getInventorySettings } from "../../settings/settings-store";
 import { openingCounts } from "../../inventory/stock-counts/opening";
 import type { OpeningCount } from "../../inventory/stock-counts/opening-note";
@@ -58,7 +58,7 @@ export async function garageFeatures(garageId: string, conn: DbOrTx = db): Promi
   const lineOff = (key: ModuleKey) =>
     moduleInLines(key, lines) ? null : ownersOf(key).filter((p) => RELEASED_PRODUCTS.includes(p)).map((p) => productDef(p).label).join(" or ");
   const byKey = new Map(overrides.filter((o) => isModuleKey(o.moduleKey)).map((o) => [o.moduleKey, o]));
-  const rows: FeatureRow[] = MODULES.map((m) => {
+  const rows: FeatureRow[] = MODULES.filter((m) => moduleReleased(m.key)).map((m) => {
     const alwaysOn = "alwaysOn" in m && Boolean(m.alwaysOn);
     const o = byKey.get(m.key);
     return {
@@ -78,7 +78,7 @@ export async function garageFeatures(garageId: string, conn: DbOrTx = db): Promi
 // ---------- The matrix behind the page: every garage's effective features ----------
 
 /** Modules CarVolf can switch per garage (always-on ones can't be). */
-export const TOGGLEABLE: ModuleKey[] = MODULES.filter((m) => !(ALWAYS_ON as string[]).includes(m.key)).map((m) => m.key);
+export const TOGGLEABLE: ModuleKey[] = MODULES.filter((m) => !(ALWAYS_ON as string[]).includes(m.key) && moduleReleased(m.key)).map((m) => m.key);
 
 export type MatrixGarage = {
   id: string;

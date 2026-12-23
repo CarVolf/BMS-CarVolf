@@ -470,6 +470,13 @@
       "when": 1798008646117,
       "tag": "0066_insurance_claim",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1798009944601,
+      "tag": "0067_claims_module",
+      "breakpoints": true
     }
   ]
 }

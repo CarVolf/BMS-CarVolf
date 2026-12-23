@@ -1,5 +1,5 @@
 import { MODULE_KEYS, RIGHTS, type ModuleKey, type Right } from "@bms-carvolf/config/modules";
-import { ROLE_TEMPLATES, type Permissions } from "@bms-carvolf/config/role-templates";
+import { LINE_ROLE_TEMPLATES, ROLE_TEMPLATES, type Permissions } from "@bms-carvolf/config/role-templates";
 
 /**
  * Pure staff and role rules, shared by server actions and unit tests. No database access.
@@ -121,7 +121,7 @@ export function roleKeyFrom(name: string, taken: readonly string[]): string {
       .replace(/[^a-z0-9]+/g, "_")
       .replace(/^_+|_+$/g, "")
       .slice(0, 40) || "role";
-  const used = new Set([...taken, ...ROLE_TEMPLATES.map((t) => t.key)]);
+  const used = new Set([...taken, ...[...ROLE_TEMPLATES, ...LINE_ROLE_TEMPLATES].map((t) => t.key)]);
   let key = base;
   for (let i = 2; used.has(key); i++) key = `${base}_${i}`;
   return key;

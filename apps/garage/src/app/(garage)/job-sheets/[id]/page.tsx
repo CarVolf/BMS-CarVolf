@@ -14,6 +14,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { lineStock, partAvailability, purchaseOrderStatus, warrantyTag, workOrderStatus } from "@bms-carvolf/core/config/status";
 import { lineStockOf } from "@bms-carvolf/core/features/job-sheets/line-stock";
 import { JobStrip } from "@/features/jobs/job-strip";
+import { JobClaimCard } from "@/features/claims/job-claim-card";
+import { jobClaim } from "@bms-carvolf/core/features/claims/queries";
 import { JobTimeline } from "@/features/jobs/job-timeline";
 import { LineBatch } from "@/features/job-sheets/line-batch";
 import { CreatePoButton, RemoveLineButton } from "@/features/job-sheets/line-controls";
@@ -76,7 +78,7 @@ export default async function JobSheetPage({ params }: PageProps<"/job-sheets/[i
   const data = await getJobSheet(id);
   if (!data) notFound();
   const { wo, job } = data;
-  const options = await jobSheetEditOptions(job.branchId, wo.jobId);
+  const [options, claim] = await Promise.all([jobSheetEditOptions(job.branchId, wo.jobId), jobClaim(ctx, wo.jobId)]);
   const now = new Date();
 
   const canEdit = can(ctx.access, "job_sheets", "edit");
@@ -448,6 +450,7 @@ export default async function JobSheetPage({ params }: PageProps<"/job-sheets/[i
               />
             </CardContent>
           </Card>
+          <JobClaimCard jobId={wo.jobId} data={claim} />
           <Card>
             <CardHeader>
               <CardTitle>Repair Time</CardTitle>

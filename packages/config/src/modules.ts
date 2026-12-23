@@ -43,6 +43,8 @@ export const MODULES = [
 
   { key: "check_in", label: "Check-In", group: "service", href: "/check-in", release: 1 },
   { key: "inspections", label: "Inspections", group: "service", href: "/inspections", release: 1 },
+  // The insurer's side of a body shop job. Only Body Shop brings it.
+  { key: "claims", label: "Insurance Claims", group: "service", href: "/claims", release: 1 },
   { key: "estimates", label: "Estimates", group: "service", href: "/estimates", release: 1 },
   { key: "job_sheets", label: "Job Cards", group: "service", href: "/job-sheets", release: 1 },
   { key: "qc", label: "Quality Control", group: "service", href: "/qc", release: 1 },
@@ -99,7 +101,7 @@ export const SCREEN_MODULES = MODULES.filter((m) => !("feature" in m && m.featur
  * land on Job Cards, accountants on Invoices, without anyone configuring it.
  */
 export const LANDING_ORDER: ModuleKey[] = [
-  "dashboard", "job_sheets", "check_in", "qc", "inspections", "delivery", "invoices", "payments",
+  "dashboard", "job_sheets", "check_in", "qc", "inspections", "delivery", "claims", "invoices", "payments",
   "inventory", "supplier_bills", "customers", "vehicles", "estimates", "completed", "rwr", "staff", "settings",
 ];
 
@@ -123,8 +125,9 @@ const CORE: ModuleKey[] = [
 ];
 export const PLAN_MODULE_DEFAULTS: Record<string, ModuleKey[]> = {
   free: CORE,
-  professional: [...CORE, "inventory", "supplier_bills", "qc", "pick_drop", "appointments", "leads", "workshop", "ai", "notifications", "reports", "documents", "campaigns", "feedback", "membership"],
-  business: [...CORE, "inventory", "supplier_bills", "qc", "pick_drop", "appointments", "leads", "workshop", "ai", "notifications", "reports", "documents", "campaigns", "feedback", "membership", "audit"],
+  // Insurance Claims goes with Estimates and Inventory; garages see it only with Body Shop on.
+  professional: [...CORE, "claims", "inventory", "supplier_bills", "qc", "pick_drop", "appointments", "leads", "workshop", "ai", "notifications", "reports", "documents", "campaigns", "feedback", "membership"],
+  business: [...CORE, "claims", "inventory", "supplier_bills", "qc", "pick_drop", "appointments", "leads", "workshop", "ai", "notifications", "reports", "documents", "campaigns", "feedback", "membership", "audit"],
   // Feature switches start off on every plan; a Super Admin turns them on per garage.
   enterprise: MODULE_KEYS.filter((k) => !FEATURE_KEYS.includes(k)),
 };

@@ -27,7 +27,7 @@ import { allocateNumber } from "@/server/db/sequence";
 import { logPlatformActivity } from "@/server/platform-audit";
 import type { PlatformContext } from "@/server/auth/session";
 import { defaultGarageCode } from "@/lib/numbering";
-import { ROLE_TEMPLATES } from "@bms-carvolf/config/role-templates";
+import { roleTemplatesFor } from "@bms-carvolf/config/role-templates";
 import { hashInviteToken, INVITE_TTL_MS, inviteIdentifier, newInviteToken } from "@/features/staff/invite-token";
 import { limitBreaches, periodEnd, periodPrice, trialEnd } from "@/features/subscription/rules";
 import type { ProvisionValues } from "./garages/schemas";
@@ -272,7 +272,7 @@ export async function provisionGarage(tx: Tx, ctx: PlatformContext, input: Provi
 
   const roles = await tx
     .insert(role)
-    .values(ROLE_TEMPLATES.map((t) => ({ garageId, key: t.key, name: t.name, description: t.description, isSystem: true, permissions: t.permissions })))
+    .values(roleTemplatesFor(products).map((t) => ({ garageId, key: t.key, name: t.name, description: t.description, isSystem: true, permissions: t.permissions })))
     .returning({ id: role.id, key: role.key, name: role.name });
   const roleByKey = new Map(roles.map((r) => [r.key, r]));
 

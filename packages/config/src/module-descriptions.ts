@@ -6,6 +6,7 @@ export const MODULE_DESCRIPTIONS: Record<ModuleKey, string> = {
   notifications: "In-app alerts for staff",
   check_in: "Vehicle check-in at the front desk",
   inspections: "Inspection checklists before the estimate",
+  claims: "Insurance claims on body shop jobs: insurer, survey and status",
   estimates: "Create and send estimates for approval",
   job_sheets: "Job cards for the work in the bay",
   qc: "Quality checks before delivery",

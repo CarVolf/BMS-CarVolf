@@ -6,6 +6,7 @@ import { BrandLogo } from "@/components/brand/brand-logo";
 import { EmptyState } from "@/components/layout/empty-state";
 import { buttonVariants } from "@bms-carvolf/ui/button";
 import { isModuleKey, moduleDef } from "@bms-carvolf/config/modules";
+import { moduleReleased } from "@bms-carvolf/config/products";
 import { SignOutLink } from "@/features/account/change-password-form";
 
 export const metadata: Metadata = { title: "No Access" };
@@ -35,7 +36,7 @@ async function Message({ searchParams }: { searchParams: PageProps<"/no-access">
   const { reason, module } = await searchParams;
   const key = typeof module === "string" && isModuleKey(module) ? module : null;
   const copy = key
-    ? { title: `You don't have access to ${moduleDef(key).label}`, description: "It isn't in your role or your garage's plan. Ask your Garage Admin if you need it." }
+    ? { title: `You don't have access to ${moduleReleased(key) ? moduleDef(key).label : "this page"}`, description: "It isn't in your role or your garage's plan. Ask your Garage Admin if you need it." }
     : (REASONS[typeof reason === "string" ? reason : "none"] ?? REASONS.none!);
 
   return (

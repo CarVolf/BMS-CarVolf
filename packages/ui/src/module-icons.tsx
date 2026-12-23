@@ -59,6 +59,7 @@ export const MODULE_ICONS: Record<ModuleKey, LucideIcon> = {
   invoices: ReceiptText,
   payments: CreditCard,
   supplier_bills: HandCoins,
+  claims: ShieldCheck,
   inventory: Warehouse,
   reports: Gauge,
   documents: Boxes,

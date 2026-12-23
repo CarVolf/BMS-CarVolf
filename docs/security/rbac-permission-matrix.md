@@ -15,7 +15,7 @@ The garage table below is generated from those files, not typed by hand.
 | | Garage context | Platform (VolfConsole) context |
 |---|---|---|
 | Who | Staff of a garage (`staff` row with a `role`) | CarVolf staff (`platform_admin` row) |
-| Roles | Garage Admin, General Manager, Technician, Bodyshop Technician, Inventory Manager, CCO (plus roles a garage adds itself; garages onboarded before 16 Dec 2026 also keep their older system roles) | Super Admin, Admin |
+| Roles | Garage Admin, General Manager, Technician, Bodyshop Technician, Inventory Manager, CCO, and Insurance Coordinator where Body Shop is on (plus roles a garage adds itself; garages onboarded before 16 Dec 2026 also keep their older system roles) | Super Admin, Admin |
 | Unit of permission | module × right | platform area (+ Super-Admin-only operations) |
 | Resource scope | One garage (`garageId` from the membership, never the request) and its branches | Platform-wide, limited to assigned areas |
 | Page guard | `requireModule(module, right)` | `requirePlatform(area)` |
@@ -49,6 +49,7 @@ the same template rights but have no screens yet.
 | Overview (`dashboard`) | VCEDXS | VCEX | — | — | — | V |
 | Check-In (`check_in`) | VCEDXS | VCEX | — | — | — | VCE |
 | Inspections (`inspections`) | VCEDXS | VCEX | VE | VE | — | VCE |
+| Insurance Claims (`claims`, Body Shop only) | VCEDXS | — | — | — | — | — |
 | Estimates (`estimates`) | VCEDXS | VCEX | — | — | — | VCE |
 | Job Cards (`job_sheets`) | VCEDXS | VCEX | VE | VE | V | VC |
 | Quality Control (`qc`) | VCEDXS | VCEX | — | — | — | — |
@@ -68,6 +69,14 @@ the same template rights but have no screens yet.
 | Branches (`branches`) | VCEDXS | V | — | — | — | — |
 | Settings (`settings`) | VCEDXS | V | — | — | — | — |
 | Plan Details (`subscription`) | VCEDXS | V | — | — | — | — |
+
+**Insurance Coordinator** has Insurance Claims VCE, Estimates VE and Invoices V, and nothing else. It
+comes with Body Shop (`LINE_ROLE_TEMPLATES` in `role-templates.ts`): a garage gets the role when CarVolf
+switches that line on, or when it is created with it, so no other garage has it. A role the garage
+already has under that key is left as it is.
+
+Modules that only an unreleased product line brings (today `claims`) aren't listed in the role editor,
+its module counts, plan cards, Plan Access or Garage Features (`moduleReleased` in `products.ts`).
 
 Feature switch `job_services` (Job Card Services) carries no role rights: it is on or off per
 garage, set by a Super Admin.
@@ -97,6 +106,7 @@ garage, set by a Super Admin.
 | Batches (locked until `BATCHES_ENABLED`): keeping them for a part, setting them and entering them on receipts need **Inventory E**; a new part can keep them from the start with **Inventory C**, which adding the part already needs. Choosing a batch on a job card needs Job Cards E; allowing expired stock there also needs **Inventory S** and a reason, kept on the visit's timeline | `features/inventory/batches/actions.ts`, `features/job-sheets/actions.ts → chooseBatch` |
 | Branch transfers: opening them needs **Inventory V** at either branch; every change needs **Inventory E**. Only the sending branch drafts, sends, brings back and writes off; only the receiving branch receives, so a branch that reports goods missing can't write them off. Refused between branches with different GSTINs | `features/inventory/transfers/service.ts` |
 | Supplier Bills: opening them needs **Supplier Bills V**, entering a draft **C**; changing and posting one, recording a payment and using return credit **E**; voiding a bill, cancelling a payment and deleting a draft **D**. Only at the person's own branches. Inventory rights alone show no amounts owed. Migration `0064` gave the rights to Garage Admins and Inventory Managers of existing garages, nobody else | `features/inventory/supplier-bills/actions.ts` |
+| Insurance Claims (hidden until Body Shop is released): opening the list and a claim needs **Insurance Claims V**; New Claim and adding a claim to a body job **C**; editing the details, recording the survey and moving the claim between steps **E**; taking it off its job, with a reason, **D**; the download **X**. Only at the person's own branches, and only changed where the job's branch does Body Shop work. New Claim lets **C** search the garage's vehicles; registering one, or choosing a customer other than the owner, needs the Vehicles rights too, and New Owner needs **Vehicles E**. Migration `0067` gave the rights to Garage Admins of existing garages, nobody else | `features/claims/actions.ts`, `features/check-in/actions.ts → searchCheckInVehicles` |
 | Returns to suppliers: opening them needs **Inventory V**, recording one **Inventory E** (as receiving does), cancelling one **Inventory D**. Only at the person's own branches, and never more than was received less what already went back | `features/inventory/supplier-returns/actions.ts`, `service.ts` |
 | Reorder List: opening it needs **Inventory V**; drafting orders from it needs **Inventory C**, for the active branch only. Placing a draft still needs **E** | `features/inventory/reorder/actions.ts` |
 | A purchase order can only be raised for one of the person's own branches | `features/inventory/purchase-orders/actions.ts` |

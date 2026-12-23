@@ -33,7 +33,7 @@ export async function getSettingsData() {
   return {
     ctx,
     rates,
-    numbering: numberingRows(ctx.garage.code, counters, now, prefixes),
+    numbering: numberingRows(ctx.garage.code, counters, now, prefixes, ctx.garageModules),
     documents,
     alerts,
     workflow,

@@ -36,7 +36,7 @@ export const PRODUCTS = [
     key: "body_shop",
     label: "Body Shop",
     released: false,
-    modules: ["check_in", "inspections", "estimates", "job_sheets", "qc", "delivery", "rwr", "completed"],
+    modules: ["check_in", "inspections", "claims", "estimates", "job_sheets", "qc", "delivery", "rwr", "completed"],
   },
   {
     key: "detailing",
@@ -115,6 +115,15 @@ export function jobLines(lines: readonly ProductKey[]): ProductKey[] {
 /** Whether a business with these lines (from `productLines`) can have this module at all. */
 export function moduleInLines(module: ModuleKey, lines: readonly ProductKey[]): boolean {
   return SHARED_MODULES.includes(module) || ownersOf(module).some((p) => lines.includes(p));
+}
+
+/**
+ * Whether any business can have this module yet: it is shared, or a released line brings it. Screens
+ * that list modules (role editor, plans, Garage Features) leave the others out, so nobody sees a
+ * module of a line that isn't open. Stored rights and plan rows for it stay as they are.
+ */
+export function moduleReleased(module: ModuleKey): boolean {
+  return moduleInLines(module, PRODUCTS.filter((p) => p.released).map((p) => p.key));
 }
 
 /** Lines that bring this module, released or not. Empty for a shared module. */

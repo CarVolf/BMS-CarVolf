@@ -13,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { FormField } from "@/components/forms/form-field";
 import { useUnsavedChanges } from "@/components/forms/use-unsaved-changes";
 import { CURRENT_RELEASE, MODULE_GROUPS, MODULES, SCREEN_MODULES, RIGHTS, type ModuleKey, type Right } from "@bms-carvolf/config/modules";
-import { moduleInLines, type ProductKey } from "@bms-carvolf/config/products";
+import { moduleInLines, moduleReleased, type ProductKey } from "@bms-carvolf/config/products";
 import type { Permissions } from "@bms-carvolf/config/role-templates";
 import { deleteRole, resetRoleToTemplate, saveRole } from "@bms-carvolf/core/features/staff/role-actions";
 import { normalizePermissions } from "@bms-carvolf/core/features/staff/rules";
@@ -49,8 +49,8 @@ export function RoleMatrix({ role, garageModules, products, assignedCount, isAdm
   );
   const unsaved = useUnsavedChanges(dirty && !pending);
 
-  const current = SCREEN_MODULES.filter((m) => m.release <= CURRENT_RELEASE);
-  const later = SCREEN_MODULES.filter((m) => m.release > CURRENT_RELEASE);
+  const current = SCREEN_MODULES.filter((m) => m.release <= CURRENT_RELEASE && moduleReleased(m.key));
+  const later = SCREEN_MODULES.filter((m) => m.release > CURRENT_RELEASE && moduleReleased(m.key));
 
   function has(key: ModuleKey, right: Right) {
     return perms[key]?.includes(right) ?? false;

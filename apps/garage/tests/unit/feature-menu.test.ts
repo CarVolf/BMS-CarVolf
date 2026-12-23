@@ -28,7 +28,7 @@ describe("Garage Features menu", () => {
     const groups = featureMenu();
     const current = groups.filter((g) => g.key !== "later");
     // Attendance only where that module exists (the console copy gets it later).
-    const sidebar = ["Dashboard", "Vehicles & Customers", "Job Cards", "Estimates", "RWR", "Payments & Invoices", "Purchase Orders", "Supplier Bills",
+    const sidebar = ["Dashboard", "Vehicles & Customers", "Job Cards", "Insurance Claims", "Estimates", "RWR", "Payments & Invoices", "Purchase Orders", "Supplier Bills",
       "Inventory", "Reports", "Staff Management", "Attendance", "Branches", "Settings"];
     expect(current.flatMap((g) => g.entries.map((e) => e.label))).toEqual(sidebar.filter((l) => NAV_ENTRIES.some((e) => e.label === l)));
     for (const k of current.flatMap((g) => g.entries.flatMap((e) => e.options))) expect(MODULES.find((m) => m.key === k)!.release).toBe(CURRENT_RELEASE);

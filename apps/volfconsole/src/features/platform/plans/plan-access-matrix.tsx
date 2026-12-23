@@ -9,6 +9,7 @@ import { Button } from "@bms-carvolf/ui/button";
 import { Checkbox } from "@bms-carvolf/ui/checkbox";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@bms-carvolf/ui/dialog";
 import { ALWAYS_ON, CURRENT_RELEASE, MODULE_GROUPS, MODULES, type ModuleKey } from "@bms-carvolf/config/modules";
+import { moduleReleased } from "@bms-carvolf/config/products";
 import { cn } from "@bms-carvolf/ui/utils";
 import { savePlanAccessAction } from "./actions";
 import type { PlanAccessData } from "./queries";
@@ -18,8 +19,11 @@ type Plan = PlanAccessData["plans"][number];
 type Impact = { plan: Plan; removed: { key: ModuleKey; label: string; garages: string[] }[] };
 
 const alwaysOn = new Set<string>(ALWAYS_ON);
-const groups = MODULE_GROUPS.map((g) => ({ ...g, modules: MODULES.filter((m) => m.group === g.key) })).filter((g) => g.modules.length);
-const editable = MODULES.filter((m) => !alwaysOn.has(m.key)).map((m) => m.key);
+/** Modules of a product line that isn't open yet aren't listed, and keep whatever the plan has stored. */
+const listed = MODULES.filter((m) => moduleReleased(m.key));
+const unlisted = MODULES.filter((m) => !moduleReleased(m.key)).map((m) => m.key);
+const groups = MODULE_GROUPS.map((g) => ({ ...g, modules: listed.filter((m) => m.group === g.key) })).filter((g) => g.modules.length);
+const editable = listed.filter((m) => !alwaysOn.has(m.key)).map((m) => m.key);
 const sameSet = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every((k) => b.has(k));
 
 /** Garages on the plan, without an override for the module, lose it when it's removed. */
@@ -55,7 +59,7 @@ export function PlanAccessMatrix({ data, canEdit }: { data: PlanAccessData; canE
 
   /** Ticks or clears every module in the plan. Always On modules stay on. */
   function toggleAll(planId: string, on: boolean) {
-    setDraft((d) => ({ ...d, [planId]: new Set<string>(on ? [...ALWAYS_ON, ...editable] : ALWAYS_ON) }));
+    setDraft((d) => ({ ...d, [planId]: new Set<string>([...ALWAYS_ON, ...(on ? editable : []), ...unlisted.filter((k) => d[planId]!.has(k))]) }));
   }
 
   function save(acknowledge: boolean) {

@@ -10,6 +10,8 @@ import type { DbOrTx } from "../../server/db/types";
 import { requireModule, type GarageContext } from "../../server/auth/session";
 import { sanitizePermissions } from "@bms-carvolf/authorization/access";
 import { offsetOf, type ListParams } from "../../lib/list-params";
+import type { ModuleKey } from "@bms-carvolf/config/modules";
+import { moduleReleased } from "@bms-carvolf/config/products";
 import type { Permissions } from "@bms-carvolf/config/role-templates";
 import type { AdminCandidate } from "./rules";
 import type { LoginState } from "./schemas";
@@ -228,7 +230,7 @@ export async function listRoles(): Promise<RoleRow[]> {
     .leftJoin(counts, eq(counts.roleId, role.id))
     .where(inGarage(role, g))
     .orderBy(desc(role.isSystem), asc(role.name));
-  return rows.sort(byRoleOrder).map(({ permissions, ...r }) => ({ ...r, moduleCount: Object.keys(sanitizePermissions(permissions)).length }));
+  return rows.sort(byRoleOrder).map(({ permissions, ...r }) => ({ ...r, moduleCount: Object.keys(sanitizePermissions(permissions)).filter((k) => moduleReleased(k as ModuleKey)).length }));
 }
 
 export async function getRole(id: string) {

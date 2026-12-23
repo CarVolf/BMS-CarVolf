@@ -1,6 +1,6 @@
 # Stage 3: Body Shop plan
 
-- **Status:** approved, 23 Dec 2026. Step 3.0 is built (branch `Sufiyan/body-shop`): nothing creates an insurer invoice yet, and CarVolf-API doesn't have it. Step 3.1: the insurers list and the claim rules are built; the `claims` module and its screens are next. An accountant's answers (section 12) are still needed.
+- **Status:** approved, 23 Dec 2026. Step 3.0 is built (branch `Sufiyan/body-shop`): nothing creates an insurer invoice yet, and CarVolf-API doesn't have it. Step 3.1 is built: the insurers list, the claim rules and the Insurance Claims screens. Step 3.2 is next. An accountant's answers (section 12) are still needed.
 - **Part of:** [product-lines-plan.md](product-lines-plan.md), section 7. Checked against `Sufiyan/stock-counts` at `a272b993`.
 - **Covers:** the "Body Shop plan" in the product lines handoff: billing two payers, insurers, claims, insurer approval, split invoices, insurer dues and settlements, damage photos, bay board.
 
@@ -125,7 +125,15 @@ claim   id, garage_id, job_id (unique), number (CLM-0001), insurer_id, tpa_id,
 - A claim can be taken off a job with a reason until the insurer decides or the job is billed. Once it is billed, the insurer, claim type and excess are fixed.
 - An insurer made inactive stays on claims that have it and isn't offered to new ones.
 
-**Next:** the `claims` module with its rights migration and Insurance Coordinator role, the Claims list, New Claim, and the claim's own page.
+**Built, second half:** the `claims` module, the Insurance Claims list with its download, New Claim, adding a claim to a body job, and the claim's own page.
+
+- Migration `0067` adds the module to plans with both Estimates and Inventory, and the rights to Garage Admins. Garage Features settings aren't copied, so a business with Inventory forced on outside its plan needs Insurance Claims forced on too.
+- **The Insurance Coordinator role comes with the line, not with a migration.** A business gets it when CarVolf switches Body Shop on, so nobody else sees it. There is nothing to add at release.
+- A module that only an unreleased line brings is left out of the role editor, plan cards, Plan Access and Garage Features (`moduleReleased`).
+- New Claim fills in the policy number, and the insurer when the name typed on the vehicle points at exactly one.
+- The survey is saved apart from the policy details, so two people can't undo each other's changes.
+
+**To settle with the pilot:** with the planned rights a coordinator can't make an estimate (Estimates C), register a car (Vehicles C) or choose a customer other than the owner (Vehicles V). Someone else makes the estimate before the claim can be marked Estimate Sent.
 
 **Done when:** a claim goes from New Claim to Estimate Sent with Check-In, Inspections and QC all off, and another business's claim can't be opened.
 

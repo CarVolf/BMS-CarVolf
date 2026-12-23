@@ -20,6 +20,7 @@ Garage staff are the main audience, so the garage app uses root-level routes. Th
 | | Notifications | `/notifications` | R2 (bell in header in R1) |
 | Service Operations | Check-In | `/check-in` | ✓ |
 | | Inspections | `/inspections` | ✓ |
+| | Insurance Claims (with Body Shop, not released yet) | `/claims` | Built, hidden |
 | | Estimates | `/estimates` | ✓ |
 | | Job Cards | `/job-sheets` | ✓ |
 | | Quality Control | `/qc` | ✓ |
@@ -239,6 +240,16 @@ One sidebar entry, **Job Cards**, with tabs in flow order: Check-In* · Inspecti
 - **Detail:** document view + Customer Decision (Approve / Reject with reason) + Send (WhatsApp/email link in R2; R1 prints/PDF) + Edit (creates revision).
 - **Rules:** valid 15 days (setting); editing sent/approved → new version, status back to Draft; approve creates or updates the job card; reject → RWR (stage estimate).
 - **Data:** `estimate`, `estimate_line`, `work_order*`, `rwr_case`.
+
+### 5.3a Insurance Claims
+
+Body Shop only, and hidden until that line is released (`docs/architecture/body-shop-plan.md` at the repository root).
+
+- **List** `/claims`: search (claim, policy, insurer's claim number, Job ID, registration, customer, mobile), filters for status, insurer and type, sort by opened or accident date, download. Every branch the person works at.
+- **New Claim** `/claims/new`: the vehicle and customer steps of Create Job Card (`visit-vehicle.tsx`, `visit-party.tsx`), the visit (complaint, odometer, source, advisor) and the insurance. The policy number, and the insurer when the vehicle's typed name points at one, come from the vehicle and never replace what someone typed. Opens a Body Shop visit at the estimate stage, with no job card. `?vehicle=` preselects a vehicle.
+- **Add to a job** `/claims/new?job=`: only the insurance part, for a body job without a claim or an invoice. Offered on the job card, on the estimate, and by New Claim when the vehicle already has such a job open.
+- **Claim** `/claims/[id]`: status with buttons to the other steps (Estimate Sent waits for an estimate), insurance details, survey, timeline, and links to the vehicle, estimate and job card for those who may open them. Edit, and Remove Claim with a reason. A closed job locks the claim; an invoice fixes the insurer, type and excess.
+- Not here yet: what the insurer approves, and split invoices (plan, step 3.2).
 
 ### 5.4 Job Cards (job cards)
 *`/job-sheets`, `/job-sheets/[id]` · `job_sheets` · advisors, engineers, manager*

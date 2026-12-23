@@ -1,6 +1,7 @@
 import "server-only";
 import { and, eq, isNull } from "drizzle-orm";
-import { garage, garageProduct } from "@bms-carvolf/database/schema";
+import { garage, garageProduct, role } from "@bms-carvolf/database/schema";
+import { LINE_ROLE_TEMPLATES } from "@bms-carvolf/config/role-templates";
 import { DEFAULT_PRODUCTS, PRODUCT_LINES_REMOVABLE, productDef, productLines } from "@bms-carvolf/config/products";
 import type { Tx } from "@/server/db/types";
 import { logPlatformActivity } from "@/server/platform-audit";
@@ -37,8 +38,17 @@ export async function setProductLine(tx: Tx, ctx: PlatformContext, v: SetProduct
   if (stored.length === 0) {
     await tx.insert(garageProduct).values(DEFAULT_PRODUCTS.map((productKey) => ({ garageId: g.id, productKey, updatedBy: ctx.user.id })));
   }
-  if (v.enabled) await tx.insert(garageProduct).values({ garageId: g.id, productKey: v.productKey, updatedBy: ctx.user.id });
-  else await tx.delete(garageProduct).where(and(eq(garageProduct.garageId, g.id), eq(garageProduct.productKey, v.productKey)));
+  if (v.enabled) {
+    await tx.insert(garageProduct).values({ garageId: g.id, productKey: v.productKey, updatedBy: ctx.user.id });
+    // Roles that come with the line. One the garage already has keeps its rights.
+    const roles = LINE_ROLE_TEMPLATES.filter((t) => t.line === v.productKey);
+    if (roles.length) {
+      await tx
+        .insert(role)
+        .values(roles.map((t) => ({ garageId: g.id, key: t.key, name: t.name, description: t.description, isSystem: true, permissions: t.permissions })))
+        .onConflictDoNothing({ target: [role.garageId, role.key] });
+    }
+  } else await tx.delete(garageProduct).where(and(eq(garageProduct.garageId, g.id), eq(garageProduct.productKey, v.productKey)));
 
   const after = before.includes(v.productKey) ? before.filter((k) => k !== v.productKey) : [...before, v.productKey];
   await logPlatformActivity(tx, ctx, g.id, {

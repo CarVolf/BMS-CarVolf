@@ -97,4 +97,11 @@ describe("numbering rows", () => {
     const rows = numberingRows("CVG001", [{ kind: "invoice", period: "2025-26", nextValue: 900 }], now);
     expect(rows.find((r) => r.kind === "invoice")!.next).toBe(1);
   });
+  it("lists the insurance claim series only for a garage with Insurance Claims", () => {
+    const kinds = (modules?: Parameters<typeof numberingRows>[4]) => numberingRows("CVG001", [], now, undefined, modules).map((r) => r.kind);
+    expect(kinds()).not.toContain("claim");
+    expect(kinds(["estimates", "inventory"])).not.toContain("claim");
+    expect(kinds(["claims"])).toHaveLength(kinds().length + 1);
+    expect(numberingRows("CVG001", [], now, undefined, ["claims"]).find((r) => r.kind === "claim")).toMatchObject({ label: "Insurance Claim", nextNumber: "CLM-0001" });
+  });
 });

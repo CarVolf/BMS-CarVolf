@@ -7,6 +7,8 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@bms-carvolf/ui/card";
 import { RWR_REASONS } from "@bms-carvolf/core/config/checklists";
 import { CLOSED_STAGES } from "@bms-carvolf/core/features/jobs/service";
+import { JobClaimCard } from "@/features/claims/job-claim-card";
+import { jobClaim } from "@bms-carvolf/core/features/claims/queries";
 import { JobStrip } from "@/features/jobs/job-strip";
 import { EstimateDecisionButtons, EstimateHeaderActions } from "@/features/estimates/estimate-actions";
 import { EstimateLines } from "@/features/estimates/estimate-lines";
@@ -31,7 +33,7 @@ export default async function EstimatePage({ params }: Props) {
   const data = await getEstimate(id);
   if (!data) notFound();
   const { estimate: e, job, lines, versions, workOrder } = data;
-  const [gstin, settings] = await Promise.all([issuerGstin(job.branchId), getDocumentSettings(ctx.garage.id)]);
+  const [gstin, settings, claim] = await Promise.all([issuerGstin(job.branchId), getDocumentSettings(ctx.garage.id), jobClaim(ctx, job.id)]);
   const now = new Date();
   const status = displayStatus(e, now);
   const label = estimateLabel(e.number, e.version);
@@ -159,6 +161,8 @@ export default async function EstimatePage({ params }: Props) {
               )}
             </CardContent>
           </Card>
+
+          <JobClaimCard jobId={job.id} data={claim} />
 
           <Card>
             <CardHeader>

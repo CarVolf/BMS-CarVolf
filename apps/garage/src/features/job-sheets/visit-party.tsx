@@ -40,12 +40,15 @@ export function CustomerStep({
   value,
   onChange,
   canCreateCustomer,
+  ownerOnly = false,
   error,
 }: {
   vehicle: CheckInVehicleOption;
   value: OwnerOption | null;
   onChange: (c: OwnerOption | null) => void;
   canCreateCustomer: boolean;
+  /** For someone who can't look customers up (no Vehicles right): the owner is the customer. */
+  ownerOnly?: boolean;
   error?: string;
 }) {
   const [adding, setAdding] = useState(false);
@@ -62,9 +65,11 @@ export function CustomerStep({
             <span className="tabular-nums">{formatMobile(value.phone)}</span>
           </span>
         )}
-        <Button type="button" size="sm" variant="ghost" onClick={() => onChange(null)}>
-          {isOwner ? "Different Customer" : "Change"}
-        </Button>
+        {!ownerOnly && (
+          <Button type="button" size="sm" variant="ghost" onClick={() => onChange(null)}>
+            {isOwner ? "Different Customer" : "Change"}
+          </Button>
+        )}
       </div>
     );
   }
@@ -234,6 +239,7 @@ export function OwnershipStep({
   confirmed,
   onConfirmed,
   canChangeOwner,
+  roomy = false,
   errors,
 }: {
   vehicle: CheckInVehicleOption;
@@ -245,6 +251,8 @@ export function OwnershipStep({
   confirmed: boolean;
   onConfirmed: (v: boolean) => void;
   canChangeOwner: boolean;
+  /** Let the choices wrap onto a second line. Without it a phone hides the second one (Create Job Card still does). */
+  roomy?: boolean;
   errors: { party?: string; name?: string; phone?: string; relation?: string; confirm?: string };
 }) {
   const same = customer.id === vehicle.customerId;
@@ -263,7 +271,7 @@ export function OwnershipStep({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
-        <div role="radiogroup" aria-label="Who brought the vehicle" className={cn(segmentedTrack, "w-fit max-w-full flex-wrap")}>
+        <div role="radiogroup" aria-label="Who brought the vehicle" className={cn(segmentedTrack, "w-fit max-w-full flex-wrap", roomy && "h-auto")}>
           {choices.map((c) => (
             <button
               key={c.value}
@@ -273,7 +281,7 @@ export function OwnershipStep({
               disabled={c.disabled}
               title={c.disabled ? "Changing a vehicle's owner needs the Vehicles edit right." : undefined}
               onClick={() => onParty(c.value)}
-              className={cn(segmentedItem, party === c.value && segmentedItemActive, c.disabled && "cursor-not-allowed opacity-50")}
+              className={cn(segmentedItem, party === c.value && segmentedItemActive, roomy && "h-8", c.disabled && "cursor-not-allowed opacity-50")}
             >
               {c.label}
             </button>
@@ -333,5 +341,114 @@ export function OwnershipStep({
         </div>
       )}
     </div>
+  );
+}
+
+// ---------- Both steps together, for the forms that open a visit ----------
+
+const NO_BROUGHT_BY: BroughtByDraft = { name: "", phone: "", relation: "", authorized: false };
+
+type PartyFields = {
+  party?: Party;
+  partyCustomerId?: string;
+  broughtByName?: string;
+  broughtByPhone?: string;
+  broughtByRelation?: BroughtByRelation | "";
+  broughtByAuthorized?: boolean;
+};
+
+export type VisitPartyState = ReturnType<typeof useVisitParty>;
+
+/** The customer and ownership steps of Create Job Card and New Claim. They live outside the form's own fields. */
+export function useVisitParty(prefill: CheckInVehicleOption | null) {
+  // The vehicle's owner is the starting customer; the advisor changes it if needed.
+  const [customer, setCustomer] = useState<OwnerOption | null>(prefill ? ownerOf(prefill) : null);
+  const [party, setParty] = useState<Party | "">(prefill ? "same_owner" : "");
+  const [broughtBy, setBroughtBy] = useState<BroughtByDraft>(NO_BROUGHT_BY);
+  const [confirmed, setConfirmed] = useState(false);
+  const [errors, setErrors] = useState<{ customer?: string; party?: string; confirm?: string }>({});
+
+  function chooseCustomer(c: OwnerOption | null, v: CheckInVehicleOption | null) {
+    setCustomer(c);
+    setBroughtBy(NO_BROUGHT_BY);
+    setConfirmed(false);
+    setErrors({});
+    // The owner defaults to Same Owner; anyone else has to be chosen as New Owner or Brought By.
+    setParty(c && v && c.id === v.customerId ? "same_owner" : "");
+  }
+
+  function chooseParty(p: Party) {
+    setParty(p);
+    setConfirmed(false);
+    setErrors({});
+  }
+
+  /** Checks the steps and folds them into the form's values; null when something is missing (and shown). */
+  function withParty<T extends PartyFields>(values: T, vehicle: CheckInVehicleOption | null): T | null {
+    if (!vehicle) return values; // the vehicle field reports this one
+    const errs: typeof errors = {};
+    if (!customer) errs.customer = "Choose the customer for this visit.";
+    else if (!party) errs.party = `Choose how ${customer.name} is related to ${vehicle.registrationNo}.`;
+    else if (party === "new_owner" && !confirmed) errs.confirm = "Tick to confirm the new owner.";
+    setErrors(errs);
+    if (Object.keys(errs).length || !customer || !party) return null;
+    const linked = party === "new_owner" || (party === "brought_by" && customer.id !== vehicle.customerId);
+    const typed = party === "brought_by" && !linked;
+    return {
+      ...values,
+      party,
+      partyCustomerId: linked ? customer.id : "",
+      broughtByName: typed ? broughtBy.name : "",
+      broughtByPhone: typed ? broughtBy.phone : "",
+      broughtByRelation: party === "brought_by" ? broughtBy.relation : "",
+      broughtByAuthorized: party === "brought_by" ? broughtBy.authorized : false,
+    };
+  }
+
+  return { customer, party, broughtBy, confirmed, errors, chooseCustomer, chooseParty, setBroughtBy, setConfirmed, withParty };
+}
+
+export function VisitParty({
+  vehicle,
+  state,
+  can,
+  ownerOnly,
+  roomy,
+  fieldErrors,
+}: {
+  vehicle: CheckInVehicleOption;
+  state: VisitPartyState;
+  can: { createCustomer: boolean; changeOwner: boolean };
+  ownerOnly?: boolean;
+  roomy?: boolean;
+  /** What the server or the form's schema says about these fields. */
+  fieldErrors: { party?: string; name?: string; phone?: string; relation?: string };
+}) {
+  return (
+    <>
+      <CustomerStep
+        vehicle={vehicle}
+        value={state.customer}
+        onChange={(c) => state.chooseCustomer(c, vehicle)}
+        canCreateCustomer={can.createCustomer}
+        ownerOnly={ownerOnly}
+        error={state.errors.customer}
+      />
+      {state.customer && (
+        <OwnershipStep
+          vehicle={vehicle}
+          customer={state.customer}
+          party={state.party}
+          onParty={state.chooseParty}
+          broughtBy={state.broughtBy}
+          onBroughtBy={state.setBroughtBy}
+          confirmed={state.confirmed}
+          onConfirmed={state.setConfirmed}
+          canChangeOwner={can.changeOwner}
+          roomy={roomy}
+          errors={{ ...fieldErrors, party: state.errors.party ?? fieldErrors.party, confirm: state.errors.confirm }}
+        />
+      )}
+    </>
   );
 }

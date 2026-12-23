@@ -56,6 +56,7 @@ export const NAV_ENTRIES = [
     tabs: ["check_in", "inspections", "job_sheets", "qc", { module: "payments", href: "/job-sheets/payments", label: "Payments", needs: "job_sheets" }, "delivery", "completed"],
     icon: "job_sheets",
   },
+  { key: "claims", label: "Insurance Claims", group: "service", modules: ["claims"] },
   { key: "estimates", label: "Estimates", group: "service", modules: ["estimates"] },
   { key: "rwr", label: "RWR", group: "service", modules: ["rwr"] },
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ALWAYS_ON, MODULE_KEYS } from "@bms-carvolf/config/modules";
-import { DEFAULT_PRODUCTS, isProductKey, moduleInLines, ownersOf, productDef, productLines, PRODUCTS, SHARED_MODULES } from "@bms-carvolf/config/products";
+import { DEFAULT_PRODUCTS, isProductKey, moduleInLines, moduleReleased, ownersOf, productDef, productLines, PRODUCTS, SHARED_MODULES } from "@bms-carvolf/config/products";
 
 const owned = [...new Set(PRODUCTS.flatMap((p) => [...p.modules]))];
 
@@ -24,9 +24,11 @@ describe("product line registry", () => {
     expect(PRODUCTS.map((p) => p.key)).toEqual(["garage", "inventory", "body_shop", "detailing", "used_cars"]);
   });
 
-  it("covers every module with the default lines, so today's businesses lose nothing", () => {
+  it("covers every released module with the default lines, so today's businesses lose nothing", () => {
     const defaults = DEFAULT_PRODUCTS.flatMap((k) => [...productDef(k).modules]);
-    expect([...new Set([...SHARED_MODULES, ...defaults])].sort()).toEqual([...MODULE_KEYS].sort());
+    expect([...new Set([...SHARED_MODULES, ...defaults])].sort()).toEqual(MODULE_KEYS.filter(moduleReleased).sort());
+    // Only Body Shop brings this one, and nobody can have Body Shop yet.
+    expect(MODULE_KEYS.filter((k) => !moduleReleased(k))).toEqual(["claims"]);
   });
 });
 
