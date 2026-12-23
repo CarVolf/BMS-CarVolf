@@ -131,6 +131,9 @@ async function resolveCatalogue(tx: Tx, garageId: string, lines: PricedLineDraft
         .select({ id: part.id, hsnCode: part.hsnCode, unit: part.unit, name: part.name })
         .from(part)
         .where(and(eq(part.garageId, garageId), isNull(part.deletedAt), inArray(part.id, partIds)))
+        // Held until the lines pointing at them are saved, in id order (see lockParts).
+        .orderBy(asc(part.id))
+        .for("key share")
     : [];
   const svcs = svcIds.length
     ? await tx
@@ -182,7 +185,7 @@ async function holdForLine(tx: Tx, ctx: Actor, branchId: string, partId: string,
 }
 
 async function insertLines(tx: Tx, ctx: Actor, wo: { id: string; branchId: string }, lines: Awaited<ReturnType<typeof resolveCatalogue>>, startOrder: number) {
-  await lockStocks(tx, { garageId: ctx.garage.id, branchId: wo.branchId }, lines.map((l) => l.partId));
+  await lockStocks(tx, { garageId: ctx.garage.id, branchId: wo.branchId }, [...lines.map((l) => l.partId), ...(await pendingParts(tx, [wo.id]))]);
   let order = startOrder;
   for (const l of lines) {
     const amounts = priceLine(l);
@@ -356,7 +359,7 @@ export async function removeWorkOrderLine(tx: Tx, ctx: Actor, woId: string, line
   if (line.partId && toMilli(line.reservedQuantity) > 0) {
     const j = await jobBranch(tx, g, wo.jobId);
     // Other cards waiting on this part get what this line gave back (locked before the stock row).
-    freed = { branchId: j.branchId, waiting: await lockSheetsWaitingFor(tx, g, j.branchId, [line.partId], [woId]) };
+    freed = { branchId: j.branchId, waiting: await lockSheetsWaitingFor(tx, g, j.branchId, [line.partId], [woId], await pendingParts(tx, [woId])) };
     await releaseStock(tx, { garageId: g, branchId: j.branchId, partId: line.partId, userId: ctx.user.id }, line.reservedQuantity);
   }
   await tx.delete(workOrderLine).where(eq(workOrderLine.id, lineId));

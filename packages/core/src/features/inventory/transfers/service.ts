@@ -109,7 +109,7 @@ export async function saveTransfer(tx: Tx, ctx: TransferActor, id: string | null
   }
   const { from, to } = await checkRoute(tx, ctx, v.fromBranchId, v.toBranchId);
   const ids = v.lines.map((l) => l.partId);
-  const found = await tx.select({ id: part.id }).from(part).where(and(eq(part.garageId, g), inArray(part.id, ids), isNull(part.deletedAt)));
+  const found = await tx.select({ id: part.id }).from(part).where(and(eq(part.garageId, g), inArray(part.id, ids), isNull(part.deletedAt))).orderBy(asc(part.id)).for("key share");
   if (new Set(ids).size !== ids.length) throw new TransferError("A part is on this transfer twice.");
   if (found.length !== ids.length) throw new TransferError("A part on this transfer isn't in the catalogue.");
   let row = existing && { id: existing.id, number: existing.number };

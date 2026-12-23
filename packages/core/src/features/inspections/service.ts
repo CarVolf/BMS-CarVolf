@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { inspection, inspectionItem, part, staff } from "@bms-carvolf/database/schema";
 
 import { allocateNumber } from "../../server/db/sequence";
@@ -106,7 +106,10 @@ async function partsFor(tx: Tx, garageId: string, ids: string[]): Promise<Map<st
   const rows = await tx
     .select({ id: part.id, name: part.name, partNumber: part.partNumber, unit: part.unit, sellingPrice: part.sellingPrice, taxRate: part.taxRate })
     .from(part)
-    .where(and(eq(part.garageId, garageId), isNull(part.deletedAt), inArray(part.id, unique)));
+    .where(and(eq(part.garageId, garageId), isNull(part.deletedAt), inArray(part.id, unique)))
+    // Held until the rows pointing at them are saved, in id order (see lockParts).
+    .orderBy(asc(part.id))
+    .for("key share");
   if (rows.length !== unique.length) throw new InspectionError("A part on the checklist is no longer in the catalogue. Pick it again.");
   return new Map(rows.map((r) => [r.id, r]));
 }

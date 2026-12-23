@@ -255,21 +255,20 @@ const stockedSql = sql<boolean>`exists (select 1 from "stock_level" l where l."p
  * Sort live parts into archive (they have history), delete (they never moved) and kept: a part
  * still to be issued on an open job card (reserved, or waiting for stock) stays, since that job
  * card needs it. With `lock`, the stock levels and part rows are locked first, so a reservation or
- * a new ledger row can't land between the check and the change. Order: the parts, lightly (a
- * movement can still write its ledger row, which points at the part), then their stock by branch and
- * part id as every movement does, and only then the parts in full.
+ * a new ledger row can't land between the check and the change. Order: the parts in id order, then
+ * their stock by branch and part id. Everything that uses parts takes them in that order too, lightly
+ * (`lockParts`), so a delete waits for work under way, or that work for the delete.
  */
 async function planRemoval(tx: Tx, garageId: string, ids: string[], lock: boolean): Promise<RemovalPlan> {
   const mine = and(inArray(part.id, ids), eq(part.garageId, garageId), isNull(part.deletedAt));
   if (lock) {
-    await tx.select({ id: part.id }).from(part).where(mine).orderBy(asc(part.id)).for("no key update");
+    await tx.select({ id: part.id }).from(part).where(mine).orderBy(asc(part.id)).for("update");
     await tx
       .select({ partId: stockLevel.partId })
       .from(stockLevel)
       .where(and(inArray(stockLevel.partId, ids), eq(stockLevel.garageId, garageId)))
       .orderBy(asc(stockLevel.branchId), asc(stockLevel.partId))
       .for("update");
-    await tx.select({ id: part.id }).from(part).where(mine).orderBy(asc(part.id)).for("update");
   }
   const reserved = await tx
     .select({ partId: stockLevel.partId })
@@ -500,6 +499,7 @@ export async function restoreParts(input: { ids: string[] }): Promise<ActionResu
         .select({ id: part.id, name: part.name, partNumber: part.partNumber, inventoryMasterId: part.inventoryMasterId })
         .from(part)
         .where(and(eq(part.garageId, g), inArray(part.id, [...new Set(parsed.data.ids)]), isNotNull(part.deletedAt)))
+        .orderBy(asc(part.id))
         .for("update");
       if (rows.length === 0) return { restored: [] as PartRef[], blocked: [] as PartRef[] };
       const live = await tx

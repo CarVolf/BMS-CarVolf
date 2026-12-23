@@ -104,6 +104,9 @@ async function resolveLines(tx: Tx, garageId: string, branchId: string, lines: E
         .select({ id: part.id, name: part.name, hsnCode: part.hsnCode, unit: part.unit })
         .from(part)
         .where(and(eq(part.garageId, garageId), isNull(part.deletedAt), inArray(part.id, partIds)))
+        // Held until the lines pointing at them are saved, in id order (see lockParts).
+        .orderBy(asc(part.id))
+        .for("key share")
     : [];
   const svcs = svcIds.length
     ? await tx

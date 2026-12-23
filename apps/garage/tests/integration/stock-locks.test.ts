@@ -6,6 +6,7 @@ import * as schema from "@bms-carvolf/database/schema";
 import type { Db } from "@bms-carvolf/core/server/db";
 import { adjustStock, lockStocks, setBatchTracking } from "@bms-carvolf/core/server/inventory/stock";
 import { issueDraftInvoice, saveInvoiceDraft, voidAndRestock } from "@bms-carvolf/core/features/invoices/drafts";
+import { createPurchaseOrder } from "@bms-carvolf/core/features/inventory/purchase-orders/service";
 import { checkInVehicle } from "@bms-carvolf/core/features/jobs/service";
 import { createWorkOrder, releaseWorkOrderReservations } from "@bms-carvolf/core/features/job-sheets/service";
 import { applyStockTracking } from "@bms-carvolf/core/features/settings/stock-tracking";
@@ -117,9 +118,10 @@ describe.skipIf(!url)("stock lock order (integration)", () => {
   it("deleting parts while they are being sold", async () => {
     const { deleteParts } = await import("@bms-carvolf/core/features/inventory/parts/actions");
     auth.ctx = { ...ctx, branch: { id: branchId, name: "Main", code: "MAIN" } };
-    // Names run against the ids, as they can in a real catalogue.
     const made = await db.insert(schema.part).values([4, 3, 2, 1].map((n) => ({ garageId, partNumber: `SL-D${n}`, name: `Old part ${n}`, unit: "nos", sellingPrice: 100_00, taxRate: 1800, isUniversal: true }))).returning({ id: schema.part.id });
     const old = made.map((m) => m.id).sort();
+    // Names run against the ids, as they can in a real catalogue. Set here: ids made in one millisecond sort at random.
+    for (const [i, id] of old.entries()) await db.update(schema.part).set({ name: `Old part ${old.length - i}` }).where(eq(schema.part.id, id));
     for (const partId of old) await db.transaction((tx) => adjustStock(tx, { garageId, branchId, partId, userId }, { quantity: "5", reason: "purchase_receipt" }));
     // A sale halfway through its parts when the delete arrives.
     let removal: ReturnType<typeof deleteParts> | undefined;
@@ -133,6 +135,55 @@ describe.skipIf(!url)("stock lock order (integration)", () => {
     });
     expect(await removal).toMatchObject({ ok: true, data: { archived: 4, deleted: 4, kept: 0 } });
     for (const partId of old) expect((await level(partId)).onHand).toBe(4);
+  }, 60_000);
+
+  /** Refusals are fine here; being cancelled by Postgres is not. */
+  const noDeadlock = async (jobs: Promise<unknown>[]) => {
+    for (const r of await Promise.allSettled(jobs)) if (r.status === "rejected") expect(`${(r.reason as Error).message} ${String((r.reason as Error).cause ?? "")}`).not.toMatch(/deadlock/);
+  };
+  const somePart = async (name: string) => (await db.insert(schema.part).values({ garageId, partNumber: `SL-X${++seq}`, name, unit: "nos", sellingPrice: 100_00, taxRate: 1800, isUniversal: true }).returning({ id: schema.part.id }))[0]!.id;
+
+  it("deleting parts while one of them is received for the first time", async () => {
+    const { deleteParts } = await import("@bms-carvolf/core/features/inventory/parts/actions");
+    auth.ctx = { ...ctx, branch: { id: branchId, name: "Main", code: "MAIN" } };
+    const at = (partId: string) => ({ garageId, branchId, partId, userId });
+    const [fresh, stocked] = [await somePart("Fresh"), await somePart("Stocked")];
+    await db.transaction((tx) => adjustStock(tx, at(stocked), { quantity: "5", reason: "purchase_receipt" }));
+    const wait = () => new Promise((r) => setTimeout(r, 200));
+    let others: Promise<unknown>[] = [];
+    await db.transaction(async (tx) => {
+      await adjustStock(tx, at(stocked), { quantity: "-1", reason: "counter_sale" });
+      const removal = deleteParts({ ids: [fresh, stocked] });
+      await wait();
+      const receipt = db.transaction(async (t) => {
+        await lockStocks(t, { garageId, branchId }, [fresh, stocked]);
+        for (const partId of [fresh, stocked]) await adjustStock(t, at(partId), { quantity: "1", reason: "purchase_receipt" });
+      });
+      others = [removal, receipt];
+      void Promise.allSettled(others);
+      await wait();
+    });
+    await noDeadlock(others);
+    expect(await others[0]).toMatchObject({ ok: true });
+  }, 60_000);
+
+  it("deleting parts while drafts and orders for them are being saved", async () => {
+    const { deleteParts } = await import("@bms-carvolf/core/features/inventory/parts/actions");
+    auth.ctx = { ...ctx, branch: { id: branchId, name: "Main", code: "MAIN" } };
+    const [sup] = await db.insert(schema.supplier).values({ garageId, name: "City Spares" }).returning({ id: schema.supplier.id });
+    for (let i = 0; i < 8; i++) {
+      const ids: string[] = [];
+      for (let n = 0; n < 25; n++) ids.push(await somePart(`Draft part ${n}`));
+      const back = [...ids].sort().reverse();
+      const order = () => db.transaction((tx) => createPurchaseOrder(tx, ctx, { supplierId: sup!.id, branchId, lines: back.map((partId) => ({ partId, quantity: "1", unitCost: 1_00 })) }, "draft"));
+      const removed: { ok: boolean; message?: string }[] = [];
+      const removal = async () => {
+        await new Promise((r) => setTimeout(r, i)); // land at a different point of the save each time
+        removed.push(await deleteParts({ ids }));
+      };
+      await noDeadlock([sale(back), order(), removal(), sale(ids)]);
+      expect(removed).toMatchObject([{ ok: true }]); // it waits its turn, and never loses the race
+    }
   }, 60_000);
 
   it("Track Inventory switched off while job cards are being finished", async () => {

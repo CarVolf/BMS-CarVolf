@@ -8,6 +8,7 @@ import type { GarageContext } from "../../../server/auth/session";
 import { logActivity } from "../../../server/audit";
 import { allocateNumber } from "../../../server/db/sequence";
 import { fromMilli, toMilli } from "../../../lib/quantity";
+import { lockParts } from "../../../server/inventory/stock";
 import { todayIST } from "../../invoices/billing";
 import { PAYMENT_METHODS, type PaymentMethod } from "../../payments/service";
 import { referenceError } from "../../payments/schemas";
@@ -103,6 +104,7 @@ async function checkLines(tx: Tx, garageId: string, input: SaveBillInput): Promi
         .from(stockMovement)
         .where(and(eq(stockMovement.garageId, garageId), eq(stockMovement.branchId, input.branchId), eq(stockMovement.reason, "purchase_receipt"), eq(stockMovement.refType, "supplier"), eq(stockMovement.refId, input.supplierId), inArray(stockMovement.id, moveIds)))
     : [];
+  await lockParts(tx, garageId, [...partIds, ...poLines.map((l) => l.partId), ...moves.map((m) => m.partId)]);
   const known = new Set(parts.map((p) => p.id));
   const source = new Map([...poLines, ...moves].map((s) => [s.id, s.partId]));
   const used = new Set<string>();

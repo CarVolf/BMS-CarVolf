@@ -92,7 +92,10 @@ async function prepareLines(tx: Tx, garageId: string, lines: PoLineDraft[]) {
   const parts = await tx
     .select({ id: part.id, name: part.name, taxRate: part.taxRate, purchasePrice: part.purchasePrice })
     .from(part)
-    .where(and(eq(part.garageId, garageId), isNull(part.deletedAt), inArray(part.id, ids)));
+    .where(and(eq(part.garageId, garageId), isNull(part.deletedAt), inArray(part.id, ids)))
+    // Held until the lines pointing at them are saved, in id order (see lockParts).
+    .orderBy(asc(part.id))
+    .for("key share");
   const byId = new Map(parts.map((p) => [p.id, p]));
   const merged = new Map<string, { partId: string; quantityMilli: number; unitCost: number | null; taxRate: number }>();
   for (const l of lines) {

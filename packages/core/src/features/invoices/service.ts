@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { branch, customer, garage, invoice, invoiceLine, job, state, workOrder, workOrderLine } from "@bms-carvolf/database/schema";
+import { lockParts } from "../../server/inventory/stock";
 import type { Tx } from "../../server/db/types";
 import { logActivity } from "../../server/audit";
 import type { GarageContext } from "../../server/auth/session";
@@ -135,6 +136,7 @@ export async function createDraftInvoiceFromWorkOrder(tx: Tx, ctx: Actor, workOr
     invoiceId = row!.id;
   }
   if (lines.length) {
+    await lockParts(tx, g, lines.map((l) => l.partId));
     await tx.insert(invoiceLine).values(
       lines.map((l, i) => {
         const a = lineAmounts(asInput(l), isInterState);

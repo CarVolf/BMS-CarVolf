@@ -80,7 +80,9 @@ async function lockLevel(tx: Tx, s: Scope): Promise<Locked> {
       live: sql<boolean>`(${part.deletedAt} is null and ${part.isActive})`,
     })
     .from(part)
-    .where(and(eq(part.id, s.partId), eq(part.garageId, s.garageId)));
+    .where(and(eq(part.id, s.partId), eq(part.garageId, s.garageId)))
+    // The part before its stock, as a delete does. Its ledger row takes this lock anyway.
+    .for("key share");
   if (!owned) throw new StockError("Part not found in this garage.");
   await tx.insert(stockLevel).values({ garageId: s.garageId, partId: s.partId, branchId: s.branchId }).onConflictDoNothing();
   const [row] = await tx
@@ -262,7 +264,7 @@ export async function adjustStock(
   if (!(await isStockTracked(tx, s.garageId))) {
     await assertOwned(tx, s);
     // Goods in (receipt, return, Part In) put the part back in stock; goods out change nothing.
-    if (qty > 0) await tx.update(part).set({ isAvailable: true, updatedAt: sql`now()` }).where(and(eq(part.id, s.partId), eq(part.garageId, s.garageId)));
+    if (qty > 0) await tx.update(part).set({ isAvailable: true, updatedAt: sql`now()` }).where(and(eq(part.id, s.partId), eq(part.garageId, s.garageId), eq(part.isAvailable, false)));
     return UNTRACKED;
   }
   const level = await lockLevel(tx, s);
@@ -351,21 +353,32 @@ export async function issueShortStock(
 }
 
 /**
+ * Hold parts against deletion until the transaction ends, in id order. Saving a line that points at a
+ * part takes this same light lock, one line at a time and in the document's order, so an action that
+ * saves several such lines calls this first: a delete then waits for it, or it for the delete.
+ */
+export async function lockParts(tx: Tx, garageId: string, partIds: (string | null | undefined)[]): Promise<string[]> {
+  const wanted = [...new Set(partIds.filter((id): id is string => !!id))];
+  if (wanted.length === 0) return [];
+  const own = await tx.select({ id: part.id }).from(part).where(and(eq(part.garageId, garageId), inArray(part.id, wanted))).orderBy(asc(part.id)).for("key share");
+  return own.map((p) => p.id);
+}
+
+/**
  * Lock the stock of every part an action is about to touch at a branch, in part id order. Actions on
  * several parts call this first, whatever order they then work in: two of them sharing two parts would
- * otherwise each hold one and wait for the other. Job cards are locked before this, never after.
+ * otherwise each hold one and wait for the other. The parts themselves come first (`lockParts`), as in a
+ * delete. Job cards are locked before this, never after.
  */
 export async function lockStocks(tx: Tx, s: { garageId: string; branchId: string }, partIds: (string | null | undefined)[]): Promise<void> {
-  const wanted = [...new Set(partIds.filter((id): id is string => !!id))];
+  const own = await lockParts(tx, s.garageId, partIds);
   // One row can't be taken in the wrong order; the move locks it.
-  if (wanted.length < 2 || !(await isStockTracked(tx, s.garageId))) return;
-  const own = await tx.select({ id: part.id }).from(part).where(and(eq(part.garageId, s.garageId), inArray(part.id, wanted))).orderBy(asc(part.id));
-  if (own.length === 0) return;
-  await tx.insert(stockLevel).values(own.map((p) => ({ garageId: s.garageId, branchId: s.branchId, partId: p.id }))).onConflictDoNothing();
+  if (own.length < 2 || !(await isStockTracked(tx, s.garageId))) return;
+  await tx.insert(stockLevel).values(own.map((partId) => ({ garageId: s.garageId, branchId: s.branchId, partId }))).onConflictDoNothing();
   await tx
     .select({ partId: stockLevel.partId })
     .from(stockLevel)
-    .where(and(eq(stockLevel.garageId, s.garageId), eq(stockLevel.branchId, s.branchId), inArray(stockLevel.partId, own.map((p) => p.id))))
+    .where(and(eq(stockLevel.garageId, s.garageId), eq(stockLevel.branchId, s.branchId), inArray(stockLevel.partId, own)))
     .orderBy(asc(stockLevel.partId))
     .for("update");
 }

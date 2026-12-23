@@ -3,7 +3,7 @@ import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { branch, customer, garage, garageService, invoice, invoiceLine, part, state, vehicle } from "@bms-carvolf/database/schema";
 import type { Tx } from "../../server/db/types";
 import { logActivity } from "../../server/audit";
-import { adjustStock, ExpiredStockError, lockStocks, StockError } from "../../server/inventory/stock";
+import { adjustStock, ExpiredStockError, lockParts, lockStocks, StockError } from "../../server/inventory/stock";
 import { fillWaitingSheets, lockSheetsWaitingFor } from "../job-sheets/service";
 import type { GarageContext } from "../../server/auth/session";
 import { addJobEvent } from "../jobs/events";
@@ -70,6 +70,9 @@ async function resolveLines(tx: Tx, garageId: string, branchId: string, lines: I
         .select({ id: part.id, name: part.name, hsnCode: part.hsnCode, unit: part.unit, deletedAt: part.deletedAt })
         .from(part)
         .where(and(eq(part.garageId, garageId), inArray(part.id, partIds)))
+        // Held until the lines pointing at them are saved, in id order (see lockParts).
+        .orderBy(asc(part.id))
+        .for("key share")
     : [];
   const svcs = svcIds.length
     ? await tx
@@ -322,6 +325,7 @@ export async function reissueInvoice(tx: Tx, ctx: Actor, voidedId: string): Prom
   const id = row!.id;
   const lines = await tx.select().from(invoiceLine).where(eq(invoiceLine.invoiceId, old.id)).orderBy(asc(invoiceLine.sortOrder));
   if (lines.length) {
+    await lockParts(tx, g, lines.map((l) => l.partId));
     await tx.insert(invoiceLine).values(
       lines.map((l) => ({
         invoiceId: id,

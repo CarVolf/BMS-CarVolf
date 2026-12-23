@@ -6,7 +6,7 @@ import type { DbOrTx, Tx } from "../../../server/db/types";
 import type { GarageContext } from "../../../server/auth/session";
 import { logActivity } from "../../../server/audit";
 import { allocateNumber } from "../../../server/db/sequence";
-import { adjustStock, isStockTracked, StockError } from "../../../server/inventory/stock";
+import { adjustStock, isStockTracked, lockStocks, StockError } from "../../../server/inventory/stock";
 import { fromMilli, toMilli } from "../../../lib/quantity";
 import { fillWaitingSheets, lockSheetsWaitingFor } from "../../job-sheets/service";
 import { poTotals } from "../purchase-orders/schemas";
@@ -98,6 +98,7 @@ export async function createSupplierReturn(tx: Tx, ctx: ReturnActor, input: Supp
   }
   if (lines.length === 0) throw new SupplierReturnError("Enter a quantity for at least one part.");
 
+  await lockStocks(tx, { garageId: g, branchId: src.branchId }, lines.map((l) => l.partId));
   const totals = poTotals(lines.map((l) => ({ quantity: l.quantity, unitCost: l.unitCost, taxRate: l.taxRate })));
   const stockMoved = await isStockTracked(tx, g);
   const number = await allocateNumber(tx, { garageId: g, garageCode: ctx.garage.code, kind: "supplier_return" });

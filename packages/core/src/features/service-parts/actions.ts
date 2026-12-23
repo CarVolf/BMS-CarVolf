@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "../../server/db";
 import { garageService, garageServicePart, part, serviceMasterPart } from "@bms-carvolf/database/schema";
 import { assertCan, ForbiddenError } from "../../server/auth/session";
@@ -33,7 +33,7 @@ export async function saveServiceParts(garageServiceId: string, input: ServicePa
     if (!svc) return "This service no longer exists.";
     const partIds = rows.map((r) => r.partId);
     const found = partIds.length
-      ? await tx.select({ id: part.id, name: part.name }).from(part).where(and(eq(part.garageId, g), isNull(part.deletedAt), inArray(part.id, partIds)))
+      ? await tx.select({ id: part.id, name: part.name }).from(part).where(and(eq(part.garageId, g), isNull(part.deletedAt), inArray(part.id, partIds))).orderBy(asc(part.id)).for("key share")
       : [];
     if (found.length !== partIds.length) return "A part is no longer in your inventory. Choose again.";
     const typeIds = rows.map((r) => r.masterPartId).filter((m): m is string => Boolean(m));
