@@ -135,6 +135,8 @@ claim   id, garage_id, job_id (unique), number (CLM-0001), insurer_id, tpa_id,
 
 **To settle with the pilot:** with the planned rights a coordinator can't make an estimate (Estimates C), register a car (Vehicles C) or choose a customer other than the owner (Vehicles V). Someone else makes the estimate before the claim can be marked Estimate Sent.
 
+**Until step 3.2:** approving the estimate still opens the job card, even on a cashless claim the insurer hasn't decided. That gate comes with 3.2, one more reason the line stays unreleased.
+
 **Done when:** a claim goes from New Claim to Estimate Sent with Check-In, Inspections and QC all off, and another business's claim can't be opened.
 
 ## 7. Step 3.2: Insurer approval and split invoices

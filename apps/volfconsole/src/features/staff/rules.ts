@@ -1,4 +1,5 @@
 import { MODULE_KEYS, RIGHTS, type ModuleKey, type Right } from "@bms-carvolf/config/modules";
+import { moduleReleased } from "@bms-carvolf/config/products";
 import { LINE_ROLE_TEMPLATES, ROLE_TEMPLATES, type Permissions } from "@bms-carvolf/config/role-templates";
 
 /**
@@ -45,6 +46,15 @@ export function normalizePermissions(raw: Partial<Record<string, readonly string
     out[key] = RIGHTS.filter((r) => set.has(r));
   }
   return out;
+}
+
+/**
+ * What a copy of a role takes along: the rights the role editor shows. Garage Admin already holds rights
+ * on modules of product lines that aren't open yet; a copy must neither carry them unseen nor be
+ * refused because of them.
+ */
+export function copiedRights(source: Permissions): Permissions {
+  return Object.fromEntries(Object.entries(source).filter(([key]) => moduleReleased(key as ModuleKey)));
 }
 
 /** Rights present in `current` but missing from `next`. */

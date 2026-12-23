@@ -60,7 +60,7 @@ export function NewClaimForm({
   const [addTo, setAddTo] = useState<ClaimStart["addTo"]>(start?.addTo ?? null);
   const [registerDirty, setRegisterDirty] = useState(false);
   const who = useVisitParty(prefill);
-  // What was filled in from the vehicle, so another vehicle replaces it but never what someone typed.
+  // What was filled in from the vehicle: a lookup that comes back late never replaces what someone typed.
   const filled = useRef<ClaimStart>(start ?? NOTHING);
   const latest = useRef(prefill?.id ?? "");
   const form = useForm<NewClaimFormInput>({
@@ -106,7 +106,10 @@ export function NewClaimForm({
     // Start from the last saved km; the advisor corrects it to what the meter shows now.
     setValue("odometerIn", v?.lastOdometerKm != null ? String(v.lastOdometerKm) : "", { shouldDirty: true, shouldValidate: formState.isSubmitted });
     latest.current = v?.id ?? "";
-    fillPolicy(NOTHING);
+    // Another car, another policy: nothing entered for the last one may end up on this one's claim.
+    for (const name of ["policyNo", "insurerId", "insurerClaimNo"] as const) setValue(name, "", { shouldValidate: formState.isSubmitted });
+    filled.current = NOTHING;
+    setAddTo(null);
     if (!v) return;
     startLookup(async () => {
       const r = await claimStartAction(v.id);

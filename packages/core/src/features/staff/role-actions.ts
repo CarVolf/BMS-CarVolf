@@ -10,7 +10,7 @@ import { sanitizePermissions } from "@bms-carvolf/authorization/access";
 import { fieldErrorsFrom, type ActionResult } from "../../lib/action";
 import { moduleDef } from "@bms-carvolf/config/modules";
 import { roleTemplate } from "@bms-carvolf/config/role-templates";
-import { ADMIN_ROLE_KEY, normalizePermissions, removedRights, roleEditRefusal, roleKeyFrom } from "./rules";
+import { ADMIN_ROLE_KEY, copiedRights, normalizePermissions, removedRights, roleEditRefusal, roleKeyFrom } from "./rules";
 import { roleCreateSchema, rolePermissionsSchema, type RoleCreateInput, type RolePermissionsInput } from "./schemas";
 import { isUuid, GONE_RESULT } from "../../lib/validation";
 
@@ -41,14 +41,15 @@ export async function createRole(input: RoleCreateInput): Promise<ActionResult<{
   const g = ctx.garage.id;
   const source = v.fromRoleId ? await loadRole(g, v.fromRoleId) : null;
   if (v.fromRoleId && !source) return { ok: false, message: "Check the highlighted fields.", fieldErrors: { fromRoleId: ["That role no longer exists."] } };
-  const copyRefusal = source ? roleEditRefusal({ roleKey: ctx.staff?.roleKey, permissions: ctx.access.permissions }, "", source.permissions) : null;
+  const rights = source ? copiedRights(source.permissions) : {};
+  const copyRefusal = source ? roleEditRefusal({ roleKey: ctx.staff?.roleKey, permissions: ctx.access.permissions }, "", rights) : null;
   if (copyRefusal) return { ok: false, message: copyRefusal };
 
   const key = roleKeyFrom(v.name, await takenKeys(g));
   const id = await db.transaction(async (tx) => {
     const [row] = await tx
       .insert(role)
-      .values({ garageId: g, key, name: v.name, description: v.description ?? null, isSystem: false, permissions: source?.permissions ?? {} })
+      .values({ garageId: g, key, name: v.name, description: v.description ?? null, isSystem: false, permissions: rights })
       .returning({ id: role.id });
     await logActivity(tx, ctx, {
       action: "create",
@@ -72,14 +73,15 @@ export async function duplicateRole(id: string): Promise<ActionResult<{ id: stri
   const g = ctx.garage.id;
   const source = await loadRole(g, id);
   if (!source) return { ok: false, message: "This role no longer exists." };
-  const copyRefusal = roleEditRefusal({ roleKey: ctx.staff?.roleKey, permissions: ctx.access.permissions }, "", source.permissions);
+  const rights = copiedRights(source.permissions);
+  const copyRefusal = roleEditRefusal({ roleKey: ctx.staff?.roleKey, permissions: ctx.access.permissions }, "", rights);
   if (copyRefusal) return { ok: false, message: copyRefusal };
   const name = `${source.name} (Copy)`.slice(0, 60);
   const key = roleKeyFrom(name, await takenKeys(g));
   const newId = await db.transaction(async (tx) => {
     const [row] = await tx
       .insert(role)
-      .values({ garageId: g, key, name, description: source.description, isSystem: false, permissions: source.permissions })
+      .values({ garageId: g, key, name, description: source.description, isSystem: false, permissions: rights })
       .returning({ id: role.id });
     await logActivity(tx, ctx, { action: "create", entityType: "role", entityId: row!.id, summary: `Duplicated role ${source.name} as ${name}` });
     return row!.id;

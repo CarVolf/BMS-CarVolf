@@ -15,6 +15,7 @@ import {
   removedRights,
   roleKeyFrom,
   type AdminCandidate,
+  copiedRights,
 } from "@bms-carvolf/core/features/staff/rules";
 import { staffSchema } from "@bms-carvolf/core/features/staff/schemas";
 
@@ -165,5 +166,17 @@ describe("Garage Admin role protection", () => {
     expect(roleEditRefusal(actor, "technician", { invoices: ["view", "edit"] })).toMatch(/rights you don't have/);
     expect(roleEditRefusal(actor, "technician", { invoices: ["view"] })).toBeNull();
     expect(roleEditRefusal({ roleKey: "garage_admin", permissions: {} }, "garage_admin", { invoices: ["view", "delete"] })).toBeNull();
+  });
+});
+
+describe("copying a role", () => {
+  it("leaves out rights on modules that aren't open yet, so a full role can still copy Garage Admin", () => {
+    const admin = roleTemplate("garage_admin")!.permissions;
+    const { claims, ...before } = admin; // what every role could hold before Insurance Claims
+    expect(claims).toBeDefined();
+    const actor = { roleKey: "custom", permissions: before };
+    expect(roleEditRefusal(actor, "", admin)).not.toBeNull();
+    expect(roleEditRefusal(actor, "", copiedRights(admin))).toBeNull();
+    expect(copiedRights(admin)).toEqual(before);
   });
 });
