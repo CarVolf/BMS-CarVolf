@@ -579,6 +579,11 @@ describe.skipIf(!url)("platform garages (integration)", () => {
     const [sup] = await db.insert(schema.supplier).values({ garageId: id, name: "City Spares" }).returning();
     const [ret] = await db.insert(schema.supplierReturn).values({ garageId: id, branchId, supplierId: sup!.id, number: "SR-0001", reason: "damaged", stockMoved: false }).returning();
     await db.insert(schema.supplierReturnLine).values({ garageId: id, returnId: ret!.id, partId: spare!.id, quantity: "1", taxRate: 1800 });
+    const [bill] = await db.insert(schema.supplierBill).values({ garageId: id, branchId, supplierId: sup!.id, supplierBillNo: "77", billDate: "2026-11-01", financialYear: "2026-27", dueDate: "2026-11-01", status: "posted", total: 200_00, amountPaid: 100_00, amountCredited: 50_00 }).returning();
+    await db.insert(schema.supplierBillLine).values({ garageId: id, billId: bill!.id, partId: spare!.id, description: "Returned part", quantity: "1", unitCost: 200_00, taxRate: 0 });
+    const [paid] = await db.insert(schema.supplierPayment).values({ garageId: id, branchId, supplierId: sup!.id, number: "SP-0001", method: "cash", amount: 100_00, paidOn: "2026-11-02" }).returning();
+    await db.insert(schema.supplierPaymentAllocation).values({ garageId: id, paymentId: paid!.id, billId: bill!.id, amount: 100_00 });
+    await db.insert(schema.supplierCreditAllocation).values({ garageId: id, returnId: ret!.id, billId: bill!.id, amount: 50_00 });
     const [second] = await db.insert(schema.branch).values({ garageId: id, code: "TWO", name: "Second" }).returning();
     const [move] = await db.insert(schema.stockTransfer).values({ garageId: id, number: "ST-0001", fromBranchId: branchId, toBranchId: second!.id, status: "sent" }).returning();
     await db.insert(schema.stockTransferLine).values({ garageId: id, transferId: move!.id, partId: spare!.id, quantity: "1" });
@@ -586,7 +591,7 @@ describe.skipIf(!url)("platform garages (integration)", () => {
     const erased = await db.transaction((tx) => service.eraseGarage(tx, ctx, id, code));
     expect(erased.logins).toBe(1); // the owner; Ravi works elsewhere too
 
-    for (const t of [schema.garage, schema.branch, schema.customer, schema.vehicle, schema.job, schema.invoice, schema.payment, schema.part, schema.stockMovement, schema.supplier, schema.supplierReturn, schema.stockTransfer, schema.staff, schema.garageProduct, schema.branchProduct] as const) {
+    for (const t of [schema.garage, schema.branch, schema.customer, schema.vehicle, schema.job, schema.invoice, schema.payment, schema.part, schema.stockMovement, schema.supplier, schema.supplierReturn, schema.supplierBill, schema.supplierPayment, schema.stockTransfer, schema.staff, schema.garageProduct, schema.branchProduct] as const) {
       const rows = await db.select().from(t as typeof schema.customer).where(eq((t as typeof schema.customer).garageId ?? (t as typeof schema.garage).id, id));
       expect(rows).toHaveLength(0);
     }

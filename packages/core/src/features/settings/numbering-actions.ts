@@ -39,6 +39,8 @@ const STORE: Record<SequenceKind, { table: string; column: string; where?: strin
   purchase_order: { table: "purchase_order", column: "number" },
   stock_count: { table: "stock_count", column: "number" },
   supplier_return: { table: "supplier_return", column: "number" },
+  supplier_bill: { table: "supplier_bill", column: "number" },
+  supplier_payment: { table: "supplier_payment", column: "number" },
   stock_transfer: { table: "stock_transfer", column: "number" },
   customer: { table: "customer", column: "code" },
   employee: { table: "staff", column: "employee_code" },

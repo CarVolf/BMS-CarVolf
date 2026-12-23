@@ -15,6 +15,9 @@ import {
   payment,
   platformAdmin,
   purchaseOrder,
+  supplierBill,
+  supplierCreditAllocation,
+  supplierPayment,
   supplierReturn,
   stockTransfer,
   role,
@@ -281,6 +284,9 @@ export async function eraseGarage(tx: Tx, ctx: PlatformContext, id: string, conf
   // tenant-scope: every delete below is scoped to this one garage id.
   await tx.delete(payment).where(eq(payment.garageId, id));
   await tx.delete(invoice).where(eq(invoice.garageId, id));
+  await tx.delete(supplierPayment).where(eq(supplierPayment.garageId, id));
+  await tx.delete(supplierCreditAllocation).where(eq(supplierCreditAllocation.garageId, id));
+  await tx.delete(supplierBill).where(eq(supplierBill.garageId, id));
   await tx.delete(supplierReturn).where(eq(supplierReturn.garageId, id));
   await tx.delete(stockTransfer).where(eq(stockTransfer.garageId, id));
   await tx.delete(stockMovement).where(eq(stockMovement.garageId, id));

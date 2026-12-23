@@ -1,6 +1,6 @@
 import "server-only";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
-import { part, purchaseOrder, purchaseOrderLine, stockMovement, supplier, supplierReturn, supplierReturnLine } from "@bms-carvolf/database/schema";
+import { part, purchaseOrder, purchaseOrderLine, stockMovement, supplier, supplierBill, supplierCreditAllocation, supplierReturn, supplierReturnLine } from "@bms-carvolf/database/schema";
 import { branchAllows } from "@bms-carvolf/authorization/access";
 import type { DbOrTx, Tx } from "../../../server/db/types";
 import type { GarageContext } from "../../../server/auth/session";
@@ -155,6 +155,14 @@ export async function cancelSupplierReturn(tx: Tx, ctx: ReturnActor, id: string)
   if (!r) throw new SupplierReturnError("This return no longer exists.");
   if (r.cancelledAt) throw new SupplierReturnError(`${r.number} is already cancelled.`);
   if (!ctx.branches.some((b) => b.id === r.branchId && branchAllows(b, "inventory"))) throw new SupplierReturnError("This return is from a branch you don't work at.");
+  // Its credit may already have settled a bill. Using credit locks the return too, so none can slip in now.
+  const [used] = await tx
+    .select({ number: supplierBill.number })
+    .from(supplierCreditAllocation)
+    .innerJoin(supplierBill, eq(supplierBill.id, supplierCreditAllocation.billId))
+    .where(and(eq(supplierCreditAllocation.returnId, r.id), eq(supplierCreditAllocation.garageId, g)))
+    .limit(1);
+  if (used) throw new SupplierReturnError(`${r.number}'s credit is used on ${used.number}. Take it off that bill first.`);
   if (r.stockMoved && (await isStockTracked(tx, g))) {
     const lines = await tx.select({ partId: supplierReturnLine.partId, quantity: supplierReturnLine.quantity }).from(supplierReturnLine).where(and(eq(supplierReturnLine.returnId, r.id), eq(supplierReturnLine.garageId, g)));
     // Job cards are locked before stock rows, and stock rows in part order.

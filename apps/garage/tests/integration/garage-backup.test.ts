@@ -6,6 +6,8 @@ import { Pool } from "pg";
 import { createSupplierReturn, type ReturnActor } from "@bms-carvolf/core/features/inventory/supplier-returns/service";
 import * as schema from "@bms-carvolf/database/schema";
 
+import { applyReturnCredit, postSupplierBill, recordSupplierPayment, saveSupplierBill } from "@bms-carvolf/core/features/inventory/supplier-bills/service";
+
 const url = process.env.TEST_DATABASE_URL;
 process.env.BACKUP_ENCRYPTION_KEY ??= randomBytes(32).toString("base64");
 
@@ -44,7 +46,12 @@ describe.skipIf(!url)("garage backup and restore (integration)", () => {
     await db.transaction((tx) => adjustStock(tx, { garageId, branchId: br!.id, partId: p!.id }, { quantity: "1", reason: "purchase_receipt", unitCost: 400_00, refType: "supplier", refId: sup!.id }));
     const [receipt] = await db.select().from(schema.stockMovement).where(and(eq(schema.stockMovement.garageId, garageId), eq(schema.stockMovement.refType, "supplier")));
     const who = { user: { id: userId, name: "Owner", email: `${userId}@example.test` }, garage: { id: garageId, name: g!.name, code, status: "active" }, staff: null, branches: [{ id: br!.id, name: "Main Branch", code: "B1", isPrimary: true, products: ["inventory"] }] } as unknown as ReturnActor;
-    await db.transaction((tx) => createSupplierReturn(tx, who, { source: { kind: "part_in", id: receipt!.id }, reason: "damaged", note: undefined, lines: [{ lineId: receipt!.id, quantity: "1" }] }));
+    const ret = await db.transaction((tx) => createSupplierReturn(tx, who, { source: { kind: "part_in", id: receipt!.id }, reason: "damaged", note: undefined, lines: [{ lineId: receipt!.id, quantity: "1" }] }));
+    // Billed for it, part paid and part settled by that return.
+    const bill = await db.transaction((tx) => saveSupplierBill(tx, who, null, { supplierId: sup!.id, branchId: br!.id, supplierBillNo: "CS/77", billDate: "2026-11-01", interState: false, lines: [{ stockMovementId: receipt!.id, description: "Engine Oil 5W-30", quantity: "1", unitCost: 400_00, taxRate: 0 }] }));
+    await db.transaction((tx) => postSupplierBill(tx, who, bill.id));
+    await db.transaction((tx) => recordSupplierPayment(tx, who, { supplierId: sup!.id, method: "cash", amount: 150_00, paidOn: "2026-11-02", allocations: [{ billId: bill.id, amount: 150_00 }] }));
+    await db.transaction((tx) => applyReturnCredit(tx, who, { returnId: ret.id, billId: bill.id, amount: 100_00 }));
     // On the road to a second branch when the backup is made.
     const [far] = await db.insert(schema.branch).values({ garageId, code: "B2", name: "Second Branch" }).returning();
     const [move] = await db.insert(schema.stockTransfer).values({ garageId, number: "ST-0001", fromBranchId: br!.id, toBranchId: far!.id, status: "sent" }).returning();
@@ -88,7 +95,7 @@ describe.skipIf(!url)("garage backup and restore (integration)", () => {
 
   afterAll(async () => {
     for (const garageId of garages) {
-      for (const t of ["payment", "invoice", "supplier_return", "stock_transfer", "stock_movement", "vehicle", "customer"]) await db.execute(sql.raw(`delete from "${t}" where garage_id = '${garageId}'`));
+      for (const t of ["payment", "invoice", "supplier_payment", "supplier_credit_allocation", "supplier_bill", "supplier_return", "stock_transfer", "stock_movement", "vehicle", "customer"]) await db.execute(sql.raw(`delete from "${t}" where garage_id = '${garageId}'`));
       await db.delete(schema.garage).where(eq(schema.garage.id, garageId));
     }
     await db.delete(schema.user).where(eq(schema.user.id, userId));
@@ -102,6 +109,7 @@ describe.skipIf(!url)("garage backup and restore (integration)", () => {
     const backup = await createBackup({ garageId: a.garageId, kind: "manual", userId });
     expect(backup.rowCounts.invoice).toBe(1);
     expect(backup.rowCounts.supplier_return_line).toBe(1);
+    for (const t of ["supplier_bill", "supplier_bill_line", "supplier_payment", "supplier_payment_allocation", "supplier_credit_allocation"]) expect(backup.rowCounts[t]).toBe(1);
     expect(backup.rowCounts.stock_transfer_line).toBe(1);
     expect(backup.rowCounts.garage_subscription).toBeUndefined();
 

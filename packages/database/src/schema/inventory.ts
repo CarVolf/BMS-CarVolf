@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { boolean, check, date, index, integer, jsonb, pgTable, primaryKey, smallint, text, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { partType, purchaseOrderStatus, stockCountKind, stockCountStatus, stockReason, stockTransferStatus } from "./enums";
+import { partType, paymentMethod, purchaseOrderStatus, stockCountKind, stockCountStatus, stockReason, stockTransferStatus, supplierBillStatus } from "./enums";
 import { idempotencyKey, money, pk, qty, rateBp, rowVersion, softDelete, timestamps, tstz } from "./_columns";
 import { user } from "./auth";
 import { inventoryMaster, partBrandMaster, partCategoryMaster, serviceMasterPart, vehicleModel } from "./platform";
@@ -509,5 +509,167 @@ export const garageServicePart = pgTable(
     uniqueIndex("garage_service_part_uq").on(t.garageServiceId, t.partId),
     index("garage_service_part_garage_idx").on(t.garageId),
     check("garage_service_part_qty_positive", sql`${t.quantity} > 0`),
+  ],
+);
+
+/**
+ * What a supplier charged (features/inventory/supplier-bills). A bill never moves stock: its lines may
+ * point at what was received, so the two can be compared. What is still owed is
+ * total − amount_paid − amount_credited; both amounts are caches of the allocation tables below,
+ * updated in the same transaction.
+ */
+export const supplierBill = pgTable(
+  "supplier_bill",
+  {
+    id: pk(),
+    garageId: garageId(),
+    branchId: uuid()
+      .notNull()
+      .references(() => branch.id, { onDelete: "restrict" }),
+    supplierId: uuid()
+      .notNull()
+      .references(() => supplier.id, { onDelete: "restrict" }),
+    /** SB-0001, given when it is posted. */
+    number: text(),
+    /** The number printed on the supplier's own bill. */
+    supplierBillNo: text().notNull(),
+    billDate: date().notNull(),
+    /** Of the bill date, e.g. 2026-27: a supplier may start its numbers again each year. */
+    financialYear: text().notNull(),
+    dueDate: date().notNull(),
+    status: supplierBillStatus().notNull().default("draft"),
+    isInterState: boolean().notNull().default(false),
+    taxableAmount: money().notNull().default(0),
+    cgst: money().notNull().default(0),
+    sgst: money().notNull().default(0),
+    igst: money().notNull().default(0),
+    /** The printed total less what the lines come to. */
+    roundOff: money().notNull().default(0),
+    total: money().notNull().default(0),
+    amountPaid: money().notNull().default(0),
+    amountCredited: money().notNull().default(0),
+    note: text(),
+    createdBy: text().references(() => user.id, { onDelete: "set null" }),
+    postedBy: text().references(() => user.id, { onDelete: "set null" }),
+    postedAt: tstz(),
+    voidedBy: text().references(() => user.id, { onDelete: "set null" }),
+    voidedAt: tstz(),
+    voidReason: text(),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("supplier_bill_garage_number_uq").on(t.garageId, t.number),
+    // The same paper bill can't be entered twice; a voided one can be entered again.
+    uniqueIndex("supplier_bill_no_uq")
+      .on(t.garageId, t.supplierId, t.financialYear, sql`lower(${t.supplierBillNo})`)
+      .where(sql`${t.status} <> 'void'`),
+    index("supplier_bill_garage_status_due_idx").on(t.garageId, t.status, t.dueDate),
+    index("supplier_bill_supplier_idx").on(t.supplierId),
+    check("supplier_bill_settled_le_total", sql`${t.amountPaid} >= 0 and ${t.amountCredited} >= 0 and ${t.amountPaid} + ${t.amountCredited} <= ${t.total}`),
+  ],
+);
+
+export const supplierBillLine = pgTable(
+  "supplier_bill_line",
+  {
+    id: pk(),
+    garageId: garageId(),
+    billId: uuid()
+      .notNull()
+      .references(() => supplierBill.id, { onDelete: "cascade" }),
+    /** Empty for a charge that isn't a part, such as freight. */
+    partId: uuid().references(() => part.id, { onDelete: "restrict" }),
+    /** What it is for: an order's line, or the ledger row of a Part In. Both empty when neither is known. */
+    purchaseOrderLineId: uuid().references(() => purchaseOrderLine.id, { onDelete: "set null" }),
+    stockMovementId: uuid().references(() => stockMovement.id, { onDelete: "set null" }),
+    description: text().notNull(),
+    quantity: qty().notNull(),
+    unitCost: money().notNull(),
+    taxRate: rateBp().notNull(),
+    sortOrder: integer().notNull().default(0),
+  },
+  (t) => [
+    index("supplier_bill_line_bill_idx").on(t.billId),
+    index("supplier_bill_line_part_idx").on(t.partId),
+    index("supplier_bill_line_po_line_idx").on(t.purchaseOrderLineId),
+    index("supplier_bill_line_movement_idx").on(t.stockMovementId),
+    check("supplier_bill_line_qty_positive", sql`${t.quantity} > 0`),
+    check("supplier_bill_line_one_source", sql`${t.purchaseOrderLineId} is null or ${t.stockMovementId} is null`),
+  ],
+);
+
+/** Money paid to a supplier, against one or more of its bills. A cancelled one keeps its allocations as the record. */
+export const supplierPayment = pgTable(
+  "supplier_payment",
+  {
+    id: pk(),
+    garageId: garageId(),
+    branchId: uuid()
+      .notNull()
+      .references(() => branch.id, { onDelete: "restrict" }),
+    supplierId: uuid()
+      .notNull()
+      .references(() => supplier.id, { onDelete: "restrict" }),
+    number: text().notNull(), // SP-0001
+    method: paymentMethod().notNull(),
+    amount: money().notNull(),
+    /** UTR, cheque no. or card digits. */
+    reference: text(),
+    paidOn: date().notNull(),
+    note: text(),
+    createdBy: text().references(() => user.id, { onDelete: "set null" }),
+    cancelledBy: text().references(() => user.id, { onDelete: "set null" }),
+    cancelledAt: tstz(),
+    cancelReason: text(),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("supplier_payment_garage_number_uq").on(t.garageId, t.number),
+    index("supplier_payment_garage_paid_idx").on(t.garageId, t.paidOn),
+    index("supplier_payment_supplier_idx").on(t.supplierId),
+    check("supplier_payment_amount_positive", sql`${t.amount} > 0`),
+  ],
+);
+
+export const supplierPaymentAllocation = pgTable(
+  "supplier_payment_allocation",
+  {
+    id: pk(),
+    garageId: garageId(),
+    paymentId: uuid()
+      .notNull()
+      .references(() => supplierPayment.id, { onDelete: "cascade" }),
+    billId: uuid()
+      .notNull()
+      .references(() => supplierBill.id, { onDelete: "restrict" }),
+    amount: money().notNull(),
+  },
+  (t) => [
+    uniqueIndex("supplier_payment_allocation_uq").on(t.paymentId, t.billId),
+    index("supplier_payment_allocation_bill_idx").on(t.billId),
+    check("supplier_payment_allocation_positive", sql`${t.amount} > 0`),
+  ],
+);
+
+/** Credit from a supplier return used against a bill. What a return has left is its total less these. */
+export const supplierCreditAllocation = pgTable(
+  "supplier_credit_allocation",
+  {
+    id: pk(),
+    garageId: garageId(),
+    returnId: uuid()
+      .notNull()
+      .references(() => supplierReturn.id, { onDelete: "restrict" }),
+    billId: uuid()
+      .notNull()
+      .references(() => supplierBill.id, { onDelete: "restrict" }),
+    amount: money().notNull(),
+    createdBy: text().references(() => user.id, { onDelete: "set null" }),
+    createdAt: tstz().notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("supplier_credit_allocation_uq").on(t.returnId, t.billId),
+    index("supplier_credit_allocation_bill_idx").on(t.billId),
+    check("supplier_credit_allocation_positive", sql`${t.amount} > 0`),
   ],
 );

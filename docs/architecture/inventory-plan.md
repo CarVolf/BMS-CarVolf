@@ -1,6 +1,6 @@
 # Stage 2: Inventory Management plan
 
-- **Status:** approved, 22 Dec 2026. Step 2.1 is built (branch `Sufiyan/stock-counts`): counts, screens and the opening count. Step 2.2 is built: the reorder list and supplier returns. Step 2.3: stock cost is built and locked (`STOCK_COST_ENABLED`) until CarVolf-API moves stock with the same rules; the slow-moving parts report is built and live. Step 2.4 is built: branch transfers. Step 2.5 is built and locked (`BATCHES_ENABLED`): rules and screens. Next is porting cost and batches to CarVolf-API, then opening both locks; step 2.6 doesn't wait for that. The owner chose average cost on 23 Dec 2026; an accountant hasn't confirmed it, or that GST stays out, yet.
+- **Status:** approved, 22 Dec 2026. Step 2.1 is built (branch `Sufiyan/stock-counts`): counts, screens and the opening count. Step 2.2 is built: the reorder list and supplier returns. Step 2.3: stock cost is built and locked (`STOCK_COST_ENABLED`) until CarVolf-API moves stock with the same rules; the slow-moving parts report is built and live. Step 2.4 is built: branch transfers. Step 2.5 is built and locked (`BATCHES_ENABLED`): rules and screens. Cost and batches are ported to CarVolf-API; opening both locks waits for go-live. Step 2.6: the tables and rules are built, the module and its screens are next. The owner chose average cost on 23 Dec 2026; an accountant hasn't confirmed it, or that GST stays out, yet.
 - **Part of:** [product-lines-plan.md](product-lines-plan.md), section 7. Checked against `Sufiyan/product-lines` at `5cb14ab`.
 - **Covers:** the "Inventory Management plan" in the product lines handoff: stock counts, reorder list, supplier returns, branch transfers, stock value, batches and expiry, supplier bills.
 
@@ -206,6 +206,15 @@ supplier_payment, supplier_payment_allocation, supplier_credit
 - Outstanding by supplier and by age, with CSV.
 - **Entered by hand.** Reading a supplier's GST e-invoice is later work.
 - Follows the new-module checklist in the main plan (section 6): existing Garage Admins and Inventory Managers get rights by migration, and every plan with `inventory` gets the module.
+
+**Built (rules):** `features/inventory/supplier-bills`: `service.ts` (save, post, void, pay, cancel a payment, use and take back a return's credit), `statement.ts` (owed by supplier and age, what isn't billed yet, how a bill differs from what came in) and `money.ts`.
+
+- No `supplier_credit` table: a return is the credit, and `supplier_credit_allocation` says where it was used. A return whose credit is used can't be cancelled until it is taken off the bill.
+- The printed total may differ from the lines by up to ₹10 (rounding). More than that is refused.
+- A payment can be cancelled with a reason. A bill with money paid on it can't be voided until its payments are.
+- Not covered: paying a supplier in advance, and a supplier refunding a credit in cash.
+
+**Next (screens):** the `supplier_bills` module with its rights migration, actions, pages, the overdue alert and CSV. Nothing calls the rules until then.
 
 **Done when:** paid plus outstanding equals billed less credits for every supplier, two people paying one bill at once can't overpay it, and someone without the module sees no supplier amounts.
 

@@ -2,7 +2,7 @@
 
 import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { db } from "../../../server/db";
-import { purchaseOrder, stockMovement, supplier, supplierReturn } from "@bms-carvolf/database/schema";
+import { purchaseOrder, stockMovement, supplier, supplierBill, supplierReturn } from "@bms-carvolf/database/schema";
 import { logActivity } from "../../../server/audit";
 import { assertCan, ForbiddenError } from "../../../server/auth/session";
 import { can } from "@bms-carvolf/authorization/access";
@@ -184,6 +184,17 @@ export async function deleteSupplier(id: string): Promise<ActionResult> {
       .where(and(eq(purchaseOrder.garageId, g), eq(purchaseOrder.supplierId, id), inArray(purchaseOrder.status, [...OPEN_PO_STATUSES])))
       .limit(1);
     if (open) return { ok: false as const, message: "This supplier has open purchase orders. Receive or cancel them first." };
+    const [unpaid] = await tx
+      .select({ id: supplierBill.id })
+      .from(supplierBill)
+      .where(and(eq(supplierBill.garageId, g), eq(supplierBill.supplierId, id), eq(supplierBill.status, "posted"), sql`${supplierBill.amountPaid} + ${supplierBill.amountCredited} < ${supplierBill.total}`))
+      .limit(1);
+    if (unpaid) return { ok: false as const, message: "This supplier has unpaid bills. Pay or void them first." };
+    const [anyBill] = await tx
+      .select({ id: supplierBill.id })
+      .from(supplierBill)
+      .where(and(eq(supplierBill.garageId, g), eq(supplierBill.supplierId, id)))
+      .limit(1);
     const [anyPo] = await tx
       .select({ id: purchaseOrder.id })
       .from(purchaseOrder)
@@ -200,7 +211,7 @@ export async function deleteSupplier(id: string): Promise<ActionResult> {
       .from(supplierReturn)
       .where(and(eq(supplierReturn.garageId, g), eq(supplierReturn.supplierId, id)))
       .limit(1);
-    if (anyPo || anyReceipt || anyReturn) {
+    if (anyPo || anyReceipt || anyReturn || anyBill) {
       await tx.update(supplier).set({ deletedAt: new Date(), isDefault: false }).where(and(eq(supplier.id, id), eq(supplier.garageId, g)));
     } else {
       await tx.delete(supplier).where(and(eq(supplier.id, id), eq(supplier.garageId, g)));

@@ -138,6 +138,11 @@ export const stockCountStatus = pgEnum("stock_count_status", ["counting", "submi
 /** sent: some goods are still on the road. completed: every one was received, brought back or written off. */
 export const stockTransferStatus = pgEnum("stock_transfer_status", ["draft", "sent", "completed", "cancelled"]);
 
+// ---------- Supplier bills ----------
+
+/** posted: owed to the supplier, and no longer edited. Paid or not is worked out from the amounts. */
+export const supplierBillStatus = pgEnum("supplier_bill_status", ["draft", "posted", "void"]);
+
 // ---------- Payments to CarVolf ----------
 export const platformPaymentPurpose = pgEnum("platform_payment_purpose", ["plan", "service_history", "other"]);
 export const platformPaymentPayer = pgEnum("platform_payment_payer", ["garage", "customer", "other"]);
