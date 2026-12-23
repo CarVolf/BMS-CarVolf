@@ -240,7 +240,7 @@ export function NewClaimForm({
         </Card>
 
         <div className="flex flex-wrap items-center justify-end gap-3">
-          <p className="mr-auto text-xs text-muted-foreground">Next: make the estimate. The job card opens when the estimate is approved.</p>
+          <p className="mr-auto text-xs text-muted-foreground">Next: make the estimate. The job card opens when the customer approves it; on a cashless claim, the insurer decides first.</p>
           <Button variant="ghost" asChild>
             <Link href="/claims">Cancel</Link>
           </Button>

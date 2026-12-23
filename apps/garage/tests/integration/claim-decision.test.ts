@@ -9,8 +9,10 @@ import { decisionTotals, standingApproval } from "@bms-carvolf/core/features/cla
 import type { EstimateLineDraft } from "@bms-carvolf/core/features/estimates/schemas";
 import { approveEstimate, createEstimate, rejectEstimate, sendEstimate, updateEstimate } from "@bms-carvolf/core/features/estimates/service";
 import { completeInspection, startInspection } from "@bms-carvolf/core/features/inspections/service";
-import { addWorkOrderLines, createWorkOrder, syncWorkOrderLines } from "@bms-carvolf/core/features/job-sheets/service";
+import { addWorkOrderLines, createWorkOrder, issueReservedParts, syncWorkOrderLines } from "@bms-carvolf/core/features/job-sheets/service";
 import { completeWork, startWorkOrder } from "@bms-carvolf/core/features/job-sheets/workflow";
+import { toMilli } from "@bms-carvolf/core/lib/quantity";
+import { adjustStock, readLevel } from "@bms-carvolf/core/server/inventory/stock";
 import { checkInVehicle, type ServiceActor } from "@bms-carvolf/core/features/jobs/service";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -84,7 +86,7 @@ describe.skipIf(!url)("insurer's decision (integration)", () => {
   });
   afterAll(async () => {
     for (const g of garages) {
-      for (const t of [schema.invoice, schema.job, schema.vehicle, schema.customer] as const) await db.delete(t).where(eq(t.garageId, g));
+      for (const t of [schema.purchaseOrder, schema.invoice, schema.job, schema.vehicle, schema.customer] as const) await db.delete(t).where(eq(t.garageId, g));
       await db.delete(schema.garage).where(eq(schema.garage.id, g));
     }
     for (const id of [insurerId, otherInsurer]) await db.delete(schema.insurer).where(eq(schema.insurer.id, id));
@@ -184,6 +186,71 @@ describe.skipIf(!url)("insurer's decision (integration)", () => {
     await db.transaction((tx) => completeWork(tx, ctx, wo.id, { qc: false }));
     const billed = await db.select({ description: schema.invoiceLine.description }).from(schema.invoiceLine).innerJoin(schema.invoice, eq(schema.invoice.id, schema.invoiceLine.invoiceId)).where(eq(schema.invoice.jobId, jobId)).orderBy(asc(schema.invoiceLine.sortOrder));
     expect(billed.map((l) => l.description)).toEqual(["Bumper clip (Front Bumper)", "Paint (Bonnet)", "Paint (Roof)"]);
+  });
+
+  const clip = (panel: EstimateLineDraft["panel"], quantity = "1", unitPrice = 100_00) => labour("Bumper clip", unitPrice, panel, { kind: "part", partId, quantity });
+  /** A body job with no claim, its estimate approved. */
+  const approvedJob = async (lines: EstimateLineDraft[]) => {
+    const jobId = await bodyJob();
+    const e = await db.transaction((tx) => createEstimate(tx, ctx, jobId, draft(lines), true));
+    return { jobId, estimateId: e.id, woId: (await approve(e.id)).workOrder.id };
+  };
+  const free = { kind: "part" as const, get partId() { return partId; }, description: "Bumper clip", quantity: "1", unitPrice: 0, taxRate: 1800, underWarranty: true };
+
+  it("keeps a part added under warranty while its work is on the estimate, and never makes it the charged line", async () => {
+    const a = await approvedJob([clip("front_bumper")]);
+    await db.transaction((tx) => addWorkOrderLines(tx, ctx, a.woId, { lines: [free] }));
+    const v2 = await revise(a.estimateId, [clip("front_bumper", "1", 120_00)]);
+    await approve(v2.id);
+    expect((await card(a.woId)).map((l) => [l.underWarranty, l.unitPrice])).toEqual([[false, 120_00], [true, 0]]);
+
+    // The card came first, with the warranty line on top.
+    const jobId = await bodyJob();
+    const wo = await db.transaction((tx) => createWorkOrder(tx, ctx, { jobId, source: "manual", tasks: [], lines: [free, { ...free, underWarranty: false, unitPrice: 100_00 }] }));
+    const e = await db.transaction((tx) => createEstimate(tx, ctx, jobId, draft([clip("rear_bumper", "1", 130_00)]), true));
+    await approve(e.id);
+    expect((await card(wo.id)).map((l) => [l.underWarranty, l.unitPrice, l.panel])).toEqual([[true, 0, null], [false, 130_00, "rear_bumper"]]);
+  });
+
+  it("doesn't bill a fitted part twice when it leaves the estimate and comes back", async () => {
+    const a = await approvedJob([clip("front_bumper"), labour("Paint", 500_00, "roof")]);
+    await db.update(schema.workOrderLine).set({ availability: "issued" }).where(and(eq(schema.workOrderLine.workOrderId, a.woId), eq(schema.workOrderLine.partId, partId)));
+    const v2 = await revise(a.estimateId, [labour("Paint", 500_00, "roof")]);
+    await approve(v2.id);
+    const v3 = await revise(v2.id, [clip("front_bumper"), labour("Paint", 500_00, "roof")]);
+    await approve(v3.id);
+    const lines = await card(a.woId);
+    expect(lines.filter((l) => l.partId)).toHaveLength(1);
+    expect(lines.find((l) => l.partId)!.lineRef).toBe((await linesOf(v3.id))[0]!.lineRef);
+  });
+
+  it("reserves, orders and fits the same stocked part for two panels", async () => {
+    const g = ctx.garage.id;
+    const branchId = ctx.branches[0]!.id;
+    await db.insert(schema.garageSetting).values({ garageId: g, key: "inventory", value: { trackQuantity: true } });
+    await db.insert(schema.supplier).values({ garageId: g, name: "Spares", phone: "+919876543210", isDefault: true });
+    const [lamp] = await db.insert(schema.part).values({ garageId: g, partNumber: "LMP-1", name: "Clip kit", sellingPrice: 100_00, taxRate: 1800 }).returning({ id: schema.part.id });
+    const scope = { garageId: g, branchId, partId: lamp!.id, userId };
+    const stock = async () => { const l = await db.transaction((tx) => readLevel(tx, scope)); return [toMilli(l.onHand) / 1000, toMilli(l.reserved) / 1000]; };
+    const kit = (panel: EstimateLineDraft["panel"], quantity: string) => labour("Clip kit", 100_00, panel, { kind: "part", partId: lamp!.id, quantity });
+    await db.transaction((tx) => adjustStock(tx, scope, { quantity: "3", reason: "correction" }));
+    const a = await approvedJob([kit("front_bumper", "2"), kit("rear_bumper", "2")]);
+    const state = async () => (await card(a.woId)).map((l) => [l.panel, toMilli(l.quantity) / 1000, toMilli(l.reservedQuantity) / 1000, l.availability]);
+    expect(await state()).toEqual([["front_bumper", 2, 2, "reserved"], ["rear_bumper", 2, 1, "pending"]]);
+    expect(await stock()).toEqual([3, 3]);
+    const ordered = async () => (await db.select({ q: schema.purchaseOrderLine.quantityOrdered }).from(schema.purchaseOrderLine).innerJoin(schema.purchaseOrder, eq(schema.purchaseOrder.id, schema.purchaseOrderLine.purchaseOrderId)).where(eq(schema.purchaseOrder.workOrderId, a.woId))).reduce((n, r) => n + toMilli(r.q) / 1000, 0);
+    const first = await ordered();
+    // One panel needs less: what it gives back goes to the other, on the same card.
+    const v2 = await revise(a.estimateId, [kit("front_bumper", "1"), kit("rear_bumper", "2")]);
+    await approve(v2.id);
+    expect((await state()).map((l) => [l[0], l[1], l[2]])).toEqual([["front_bumper", 1, 1], ["rear_bumper", 2, 2]]);
+    expect(await stock()).toEqual([3, 3]);
+    expect([first, await ordered()]).toEqual([4, 3]);
+    // The other way round: the first panel wants more, and gets what the second gives back.
+    await approve((await revise(v2.id, [kit("front_bumper", "2"), kit("rear_bumper", "1")])).id);
+    expect((await state()).map((l) => [l[2], l[3]])).toEqual([[2, "reserved"], [1, "reserved"]]);
+    expect(await db.transaction((tx) => issueReservedParts(tx, ctx, a.woId))).toBe(2);
+    expect(await stock()).toEqual([0, 0]);
   });
 
   it("lets work start without the insurer when the customer pays: reimbursement, rejected, or no claim", async () => {

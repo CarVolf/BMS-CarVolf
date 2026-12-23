@@ -165,7 +165,7 @@ Each stage gets its own detailed plan when it starts. This is the scope, what mu
 
 ### Stage 3: Body Shop
 
-The detailed plan is in [body-shop-plan.md](body-shop-plan.md); steps 3.0 and 3.1 are built. It moves settlements ahead of photos; where the two differ, follow the detailed plan.
+The detailed plan is in [body-shop-plan.md](body-shop-plan.md); steps 3.0, 3.1 and 3.2a are built. It moves settlements ahead of photos; where the two differ, follow the detailed plan.
 
 | Step | Delivers |
 | --- | --- |
@@ -260,7 +260,7 @@ The handoff asks whether `job.product_key` should go in before the pilot. It doe
 
 1. **CarVolf-API**, in its own project: copy the packages, apply the rule, deploy, then open both gates here.
 2. **Stage 2**, Inventory Management: [inventory-plan.md](inventory-plan.md), built and waiting to go live.
-3. **Stage 3**, Body Shop: [body-shop-plan.md](body-shop-plan.md), steps 3.0 and 3.1 built.
+3. **Stage 3**, Body Shop: [body-shop-plan.md](body-shop-plan.md), steps 3.0, 3.1 and 3.2a built.
 
 Decided while building stage 1:
 

@@ -169,7 +169,7 @@ export default async function ClaimPage({ params }: PageProps<"/claims/[id]">) {
                         <span key="j" className="font-mono">{jobCard.number}</span>
                       )
                     ) : (
-                      "Opens when the estimate is approved"
+                      c.kind === "cashless" && isOpenClaim(c.status) ? "Opens after the insurer decides and the customer approves" : "Opens when the customer approves the estimate"
                     ),
                   ],
                   ["Complaint", job.complaint && wrap(job.complaint)],

@@ -5,6 +5,7 @@ import { customer, estimate, estimateLine, invoice, invoiceLine, job, payment, p
 import { letterhead } from "../documents/letterhead";
 import { getAlertSettings } from "../../features/settings/settings-store";
 import type { AlertEvent } from "../../features/settings/settings-schemas";
+import { withPanel } from "../../config/body-panels";
 import { PAYMENT_METHODS } from "../../features/payments/service";
 import { formatQty } from "../../lib/quantity";
 import { formatMobile } from "../../lib/validation";
@@ -68,7 +69,7 @@ export function emailEstimate(garageId: string, estimateId: string) {
       vehicle: vehicleLabel(row),
       date: e.sentAt ?? e.createdAt,
       until: e.validUntil,
-      lines: lines.map((l) => ({ description: l.description, quantity: formatQty(l.quantity, l.unit), amountPaise: l.total })),
+      lines: lines.map((l) => ({ description: withPanel(l.description, l.panel), quantity: formatQty(l.quantity, l.unit), amountPaise: l.total })),
       totals: [
         { label: "Subtotal", paise: e.subtotal },
         ...(e.discount ? [{ label: "Discount", paise: -e.discount }] : []),
