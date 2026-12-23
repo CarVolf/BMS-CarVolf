@@ -4,11 +4,13 @@ import { and, eq, inArray } from "drizzle-orm";
 import { Pool } from "pg";
 import * as schema from "@bms-carvolf/database/schema";
 import type { Db } from "@bms-carvolf/core/server/db";
+import type { Tx } from "@bms-carvolf/core/server/db/types";
 import { adjustStock, lockStocks, setBatchTracking } from "@bms-carvolf/core/server/inventory/stock";
 import { issueDraftInvoice, saveInvoiceDraft, voidAndRestock } from "@bms-carvolf/core/features/invoices/drafts";
 import { createPurchaseOrder } from "@bms-carvolf/core/features/inventory/purchase-orders/service";
 import { checkInVehicle } from "@bms-carvolf/core/features/jobs/service";
-import { createWorkOrder, releaseWorkOrderReservations } from "@bms-carvolf/core/features/job-sheets/service";
+import { draftReorders } from "@bms-carvolf/core/features/inventory/reorder/service";
+import { addWorkOrderLines, createWorkOrder, lockSheetsWaitingFor, releaseWorkOrderReservations, removeWorkOrderLine, syncWorkOrderLines } from "@bms-carvolf/core/features/job-sheets/service";
 import { applyStockTracking } from "@bms-carvolf/core/features/settings/stock-tracking";
 import { completeWork, startWorkOrder } from "@bms-carvolf/core/features/job-sheets/workflow";
 
@@ -185,6 +187,128 @@ describe.skipIf(!url)("stock lock order (integration)", () => {
       expect(removed).toMatchObject([{ ok: true }]); // it waits its turn, and never loses the race
     }
   }, 60_000);
+
+  /**
+   * Runs `work` and, just before its first query that matches, starts `rival` and lets it get as far
+   * as it can: the worst moment, every time. Both must come through without Postgres cancelling one.
+   */
+  async function crossed(at: (sql: string) => boolean, work: (tx: Tx) => Promise<unknown>, rival: () => Promise<unknown>) {
+    const client = await pool.connect();
+    const real = client.query.bind(client) as (...a: unknown[]) => unknown;
+    let other: Promise<unknown> | undefined;
+    (client as { query: unknown }).query = async (q: string | { text?: string }, ...rest: unknown[]) => {
+      if (!other && at(typeof q === "string" ? q : (q.text ?? ""))) {
+        other = rival();
+        void other.catch(() => undefined);
+        await new Promise((done) => setTimeout(done, 150));
+      }
+      return real(q, ...rest);
+    };
+    try {
+      await (drizzle(client, { schema, casing: "snake_case" }) as unknown as Db).transaction(work);
+      expect(other, "the moment to cross never came").toBeDefined();
+      const r = (await other) as { message?: string } | undefined;
+      expect(r?.message ?? "").not.toMatch(/just used/); // what a delete says when it lost to a deadlock
+    } finally {
+      (client as { query: unknown }).query = real;
+      client.release();
+    }
+  }
+  const deleting = async (ids: string[]) => {
+    const { deleteParts } = await import("@bms-carvolf/core/features/inventory/parts/actions");
+    auth.ctx = { ...ctx, branch: { id: branchId, name: "Main", code: "MAIN" } };
+    return () => deleteParts({ ids });
+  };
+  /** Two parts in id order, each with stock or without. */
+  const twoParts = async (stocked: [boolean, boolean], over: { isAvailable?: boolean } = {}) => {
+    const rows = await db.insert(schema.part).values([1, 2].map(() => ({ garageId, partNumber: `SL-Y${++seq}`, name: `Part ${seq}`, unit: "nos", sellingPrice: 100_00, taxRate: 1800, isUniversal: true, ...over }))).returning({ id: schema.part.id });
+    const ids = rows.map((x) => x.id).sort() as [string, string];
+    for (const [i, partId] of ids.entries()) if (stocked[i]) await db.transaction((tx) => adjustStock(tx, { garageId, branchId, partId, userId }, { quantity: "10", reason: "purchase_receipt" }));
+    return ids;
+  };
+  const savesLine = (q: string) => q.startsWith('insert into "work_order_line"');
+
+  describe("a delete that arrives halfway through a job card change", () => {
+    const fitted = (woId: string, partId: string) => db.update(schema.workOrderLine).set({ availability: "issued", reservedQuantity: "0" }).where(and(eq(schema.workOrderLine.workOrderId, woId), eq(schema.workOrderLine.partId, partId)));
+    beforeAll(async () => {
+      await db.insert(schema.supplier).values({ garageId, name: "Default Spares", isDefault: true });
+    });
+
+    it("adding a part to a card that already holds another", async () => {
+      const [a, b] = await twoParts([true, true]);
+      const wo = await card(await visit(), [a]);
+      await crossed(savesLine, (tx) => addWorkOrderLines(tx, ctx, wo.id, { lines: lines([b]) }), await deleting([a, b]));
+    });
+
+    it("adding a part to a card waiting for another", async () => {
+      const [a, b] = await twoParts([false, true]);
+      const wo = await card(await visit(), [a]);
+      await crossed((q) => q.includes("coalesce(max("), (tx) => addWorkOrderLines(tx, ctx, wo.id, { lines: lines([b]) }), await deleting([a, b]));
+    });
+
+    it("removing one of two parts", async () => {
+      const [a, b] = await twoParts([true, true]);
+      const wo = await card(await visit(), [a, b]);
+      const [line] = await db.select().from(schema.workOrderLine).where(and(eq(schema.workOrderLine.workOrderId, wo.id), eq(schema.workOrderLine.partId, b)));
+      await crossed((q) => q.startsWith('delete from "work_order_line"'), (tx) => removeWorkOrderLine(tx, ctx, wo.id, line!.id), await deleting([a, b]));
+    });
+
+    it("bringing a card in line with an estimate that leaves out a fitted part", async () => {
+      const [a, b] = await twoParts([true, true]);
+      const wo = await card(await visit(), [a]);
+      await fitted(wo.id, a);
+      await crossed(savesLine, (tx) => syncWorkOrderLines(tx, ctx, wo.id, lines([b])), await deleting([a, b]));
+    });
+
+    it("finishing a reopened card without QC, one part fitted before", async () => {
+      const [a, b] = await twoParts([true, true]);
+      const wo = await card(await visit(), [a, b]);
+      await db.transaction((tx) => startWorkOrder(tx, ctx, wo.id));
+      await fitted(wo.id, a);
+      await crossed((q) => q.startsWith('insert into "stock_movement"'), (tx) => completeWork(tx, ctx, wo.id, { qc: false }), await deleting([a, b]));
+    });
+  });
+
+  it("deleting parts while the Reorder List drafts them for two suppliers", async () => {
+    const [a, b] = await twoParts([false, false]);
+    const sups = await db.insert(schema.supplier).values([1, 2].map((n) => ({ garageId, name: `Reorder ${n}` }))).returning({ id: schema.supplier.id });
+    const want = [b, a].map((partId, i) => ({ partId, supplierId: sups[i]!.id, quantity: "1", onOrder: "0" }));
+    await crossed((q) => q.startsWith('insert into "purchase_order_line"'), (tx) => draftReorders(tx, ctx, branchId, want as never), await deleting([a, b]));
+  });
+
+  it("deleting parts while Track Inventory is switched, with job cards at two branches", async () => {
+    const [far] = await db.insert(schema.branch).values({ garageId, code: "FAR", name: "Far" }).returning({ id: schema.branch.id });
+    const [a, b] = await twoParts([true, true]);
+    // The branch taken first holds the later part.
+    const [first, second] = [branchId, far!.id].sort();
+    for (const [at, partId] of [[first, b], [second, a]] as const) {
+      const jobId = await visit();
+      await db.update(schema.job).set({ branchId: at }).where(eq(schema.job.id, jobId));
+      await card(jobId, [partId]);
+    }
+    let taken = 0;
+    const off = (on: boolean) => (tx: Tx) => applyStockTracking(tx, { garageId, userId }, on);
+    await crossed((q) => q.includes("for key share") && ++taken === 2, off(false), await deleting([a, b]));
+    await db.transaction(off(true));
+  });
+
+  it("two receipts of the same parts in opposite orders, where stock isn't counted", async () => {
+    await db.transaction((tx) => applyStockTracking(tx, { garageId, userId }, false));
+    try {
+      const [a, b] = await twoParts([false, false], { isAvailable: false });
+      const receive = (order: string[]) => async (tx: Tx) => {
+        const waiting = await lockSheetsWaitingFor(tx, garageId, branchId, order);
+        for (const partId of order) await adjustStock(tx, { garageId, branchId, partId, userId }, { quantity: "1", reason: "purchase_receipt" });
+        expect(waiting).toEqual([]);
+      };
+      let marked = 0;
+      await crossed((q) => q.startsWith('update "part"') && ++marked === 2, receive([a, b]), () => db.transaction(receive([b, a])));
+      const now = await db.select({ on: schema.part.isAvailable }).from(schema.part).where(inArray(schema.part.id, [a, b]));
+      expect(now).toEqual([{ on: true }, { on: true }]);
+    } finally {
+      await db.transaction((tx) => applyStockTracking(tx, { garageId, userId }, true));
+    }
+  });
 
   it("Track Inventory switched off while job cards are being finished", async () => {
     const flip = (on: boolean) => db.transaction((tx) => applyStockTracking(tx, { garageId, userId }, on));

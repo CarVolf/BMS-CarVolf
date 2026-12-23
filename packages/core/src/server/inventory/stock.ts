@@ -356,11 +356,15 @@ export async function issueShortStock(
  * Hold parts against deletion until the transaction ends, in id order. Saving a line that points at a
  * part takes this same light lock, one line at a time and in the document's order, so an action that
  * saves several such lines calls this first: a delete then waits for it, or it for the delete.
+ *
+ * Once per transaction, for every part it will touch: taking some now and more later can cross a
+ * delete that has the later ones and waits for the first. "no key update" is for changing the parts
+ * themselves, and lets one such action through at a time.
  */
-export async function lockParts(tx: Tx, garageId: string, partIds: (string | null | undefined)[]): Promise<string[]> {
+export async function lockParts(tx: Tx, garageId: string, partIds: (string | null | undefined)[], strength: "key share" | "no key update" = "key share"): Promise<string[]> {
   const wanted = [...new Set(partIds.filter((id): id is string => !!id))];
   if (wanted.length === 0) return [];
-  const own = await tx.select({ id: part.id }).from(part).where(and(eq(part.garageId, garageId), inArray(part.id, wanted))).orderBy(asc(part.id)).for("key share");
+  const own = await tx.select({ id: part.id }).from(part).where(and(eq(part.garageId, garageId), inArray(part.id, wanted))).orderBy(asc(part.id)).for(strength);
   return own.map((p) => p.id);
 }
 
@@ -369,11 +373,15 @@ export async function lockParts(tx: Tx, garageId: string, partIds: (string | nul
  * several parts call this first, whatever order they then work in: two of them sharing two parts would
  * otherwise each hold one and wait for the other. The parts themselves come first (`lockParts`), as in a
  * delete. Job cards are locked before this, never after.
+ *
+ * `incoming`: goods may come in. A garage that doesn't count stock then marks the parts In Stock, so
+ * the parts are taken for changing.
  */
-export async function lockStocks(tx: Tx, s: { garageId: string; branchId: string }, partIds: (string | null | undefined)[]): Promise<void> {
-  const own = await lockParts(tx, s.garageId, partIds);
+export async function lockStocks(tx: Tx, s: { garageId: string; branchId: string }, partIds: (string | null | undefined)[], incoming = false): Promise<void> {
+  const tracked = await isStockTracked(tx, s.garageId);
+  const own = await lockParts(tx, s.garageId, partIds, incoming && !tracked ? "no key update" : "key share");
   // One row can't be taken in the wrong order; the move locks it.
-  if (own.length < 2 || !(await isStockTracked(tx, s.garageId))) return;
+  if (own.length < 2 || !tracked) return;
   await tx.insert(stockLevel).values(own.map((partId) => ({ garageId: s.garageId, branchId: s.branchId, partId }))).onConflictDoNothing();
   await tx
     .select({ partId: stockLevel.partId })

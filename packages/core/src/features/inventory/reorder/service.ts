@@ -4,6 +4,7 @@ import { branch, job, part, purchaseOrder, purchaseOrderLine, stockLevel, stockM
 import { unionAll } from "drizzle-orm/pg-core";
 import { liveInGarage } from "@bms-carvolf/database/scope";
 import type { DbOrTx, Tx } from "../../../server/db/types";
+import { lockParts } from "../../../server/inventory/stock";
 import { fromMilli, toMilli } from "../../../lib/quantity";
 import { OPEN_WO_STATUSES } from "../../job-sheets/service";
 import { getInventorySettings } from "../../settings/settings-store";
@@ -169,6 +170,8 @@ export async function draftReorders(tx: Tx, ctx: PoActor, branchId: string, line
   const bySupplier = new Map<string, typeof lines>();
   for (const l of lines) bySupplier.set(l.supplierId, [...(bySupplier.get(l.supplierId) ?? []), l]);
   const made: { id: string; number: string }[] = [];
+  // One order per supplier, but every part at once.
+  await lockParts(tx, s.garageId, ids);
   for (const [supplierId, own] of bySupplier) {
     made.push(
       await createPurchaseOrder(tx, ctx, {

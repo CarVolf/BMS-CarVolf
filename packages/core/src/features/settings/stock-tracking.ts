@@ -1,7 +1,10 @@
 import "server-only";
+import { eq } from "drizzle-orm";
+import { part } from "@bms-carvolf/database/schema";
 import type { Tx } from "../../server/db/types";
 import { applyOpeningCounts, lockForOpening, type AppliedOpening } from "../inventory/stock-counts/opening";
 import { resyncOpenJobCards } from "../job-sheets/stock-mode";
+import { lockParts } from "../../server/inventory/stock";
 import { getInventorySettings, SETTING_KEYS, writeSetting } from "./settings-store";
 
 /**
@@ -19,6 +22,9 @@ export async function applyStockTracking(
 ): Promise<{ changed: boolean; cards: number; opening: AppliedOpening[]; before: { trackQuantity: boolean } }> {
   const before = await getInventorySettings(actor.garageId, tx);
   if (before.trackQuantity === trackQuantity) return { changed: false, cards: 0, opening: [], before };
+  // Every part at once: counts and job cards take them branch by branch below.
+  const parts = await tx.select({ id: part.id }).from(part).where(eq(part.garageId, actor.garageId));
+  await lockParts(tx, actor.garageId, parts.map((p) => p.id));
   if (trackQuantity) await lockForOpening(tx, actor.garageId);
   const off = !trackQuantity ? await resyncOpenJobCards(tx, actor, false) : 0;
   await writeSetting(tx, actor.garageId, SETTING_KEYS.inventory, { trackQuantity }, actor.userId);

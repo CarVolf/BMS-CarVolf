@@ -8,7 +8,7 @@ import { garagePartBrand, garagePartCategory, part, workOrder, workOrderLine, pa
 import type { Tx } from "../../../server/db/types";
 import { logActivity } from "../../../server/audit";
 import { assertCan, ForbiddenError, type GarageContext } from "../../../server/auth/session";
-import { StockError, adjustStock, isStockTracked, setBinLocation, setBatchTracking } from "../../../server/inventory/stock";
+import { StockError, adjustStock, isStockTracked, lockParts, setBinLocation, setBatchTracking } from "../../../server/inventory/stock";
 import { getInventorySettings } from "../../settings/settings-store";
 import { fillWaitingSheets, lockSheetsWaitingFor } from "../../job-sheets/service";
 import { fieldErrorsFrom, type ActionResult } from "../../../lib/action";
@@ -685,6 +685,7 @@ export async function setPartAvailability(input: { ids: string[]; available: boo
   const label = available ? "In Stock" : "Out of Stock";
   const changed = await db.transaction(async (tx) => {
     if (await isStockTracked(tx, ctx.garage.id)) return null;
+    await lockParts(tx, ctx.garage.id, ids, "no key update");
     const rows = await tx
       .update(part)
       .set({ isAvailable: available, updatedAt: sql`now()` })

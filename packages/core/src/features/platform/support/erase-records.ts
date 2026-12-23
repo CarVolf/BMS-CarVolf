@@ -71,7 +71,7 @@ export async function eraseInvoice(tx: Tx, garageId: string, id: string, userId:
       .select({ partId: invoiceLine.partId, quantity: invoiceLine.quantity })
       .from(invoiceLine)
       .where(and(eq(invoiceLine.invoiceId, inv.id), eq(invoiceLine.kind, "part")));
-    await lockStocks(tx, { garageId, branchId: inv.branchId }, parts.map((p) => p.partId));
+    await lockStocks(tx, { garageId, branchId: inv.branchId }, parts.map((p) => p.partId), true);
     for (const p of parts) {
       if (!p.partId || toMilli(p.quantity) <= 0) continue;
       await adjustStock(

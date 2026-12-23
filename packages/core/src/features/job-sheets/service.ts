@@ -10,7 +10,7 @@ import { addJobEvent } from "../jobs/events";
 import { syncJobCardPo } from "./job-card-po";
 import { BATCHES_ENABLED } from "@bms-carvolf/config/inventory";
 import { readBatches } from "../../server/inventory/batches";
-import { ExpiredStockError, lockStocks, issueReservedStock, issueShortStock, releaseStock, reserveStock } from "../../server/inventory/stock";
+import { ExpiredStockError, lockParts, lockStocks, issueReservedStock, issueShortStock, releaseStock, reserveStock } from "../../server/inventory/stock";
 import { documentTotals, lineAmounts } from "../../lib/money";
 import { fromMilli, toMilli } from "../../lib/quantity";
 import type { GarageContext } from "../../server/auth/session";
@@ -122,7 +122,7 @@ async function jobBranch(tx: Tx, garageId: string, jobId: string) {
   return row;
 }
 
-/** Check parts and services belong to the garage; fill HSN/SAC and unit from the catalogue. */
+/** Check parts and services belong to the garage; fill HSN/SAC and unit from the catalogue. The caller has locked the parts. */
 async function resolveCatalogue(tx: Tx, garageId: string, lines: PricedLineDraft[]) {
   const partIds = [...new Set(lines.map((l) => l.partId).filter((x): x is string => !!x))];
   const svcIds = [...new Set(lines.map((l) => l.garageServiceId).filter((x): x is string => !!x))];
@@ -131,9 +131,6 @@ async function resolveCatalogue(tx: Tx, garageId: string, lines: PricedLineDraft
         .select({ id: part.id, hsnCode: part.hsnCode, unit: part.unit, name: part.name })
         .from(part)
         .where(and(eq(part.garageId, garageId), isNull(part.deletedAt), inArray(part.id, partIds)))
-        // Held until the lines pointing at them are saved, in id order (see lockParts).
-        .orderBy(asc(part.id))
-        .for("key share")
     : [];
   const svcs = svcIds.length
     ? await tx
@@ -172,6 +169,15 @@ async function resolveCatalogue(tx: Tx, garageId: string, lines: PricedLineDraft
   });
 }
 
+/** A typed quantity in thousandths, or 0 when it isn't one (resolveCatalogue says so). */
+function quantityOf(l: Pick<PricedLineDraft, "quantity">): number {
+  try {
+    return toMilli(l.quantity);
+  } catch {
+    return 0;
+  }
+}
+
 /** Reserve stock for a part line; returns the reserved quantity and availability. */
 async function holdForLine(tx: Tx, ctx: Actor, branchId: string, partId: string, quantity: string, alreadyReserved = "0") {
   const want = toMilli(quantity) - toMilli(alreadyReserved);
@@ -184,8 +190,9 @@ async function holdForLine(tx: Tx, ctx: Actor, branchId: string, partId: string,
   };
 }
 
+/** Save lines and reserve their parts. The caller has taken every part on the card (lockParts). */
 async function insertLines(tx: Tx, ctx: Actor, wo: { id: string; branchId: string }, lines: Awaited<ReturnType<typeof resolveCatalogue>>, startOrder: number) {
-  await lockStocks(tx, { garageId: ctx.garage.id, branchId: wo.branchId }, [...lines.map((l) => l.partId), ...(await pendingParts(tx, [wo.id]))]);
+  await lockStocks(tx, { garageId: ctx.garage.id, branchId: wo.branchId }, lines.map((l) => l.partId));
   let order = startOrder;
   for (const l of lines) {
     const amounts = priceLine(l);
@@ -254,6 +261,7 @@ export async function createWorkOrder(tx: Tx, ctx: Actor, input: CreateWorkOrder
   const j = await jobBranch(tx, g, input.jobId);
   const existing = await findWorkOrderForJob(tx, g, input.jobId);
   if (existing) throw new WorkOrderError(`${j.jobNumber} already has job card ${existing.number}.`);
+  await lockParts(tx, g, input.lines.map((l) => l.partId));
   const lines = await resolveCatalogue(tx, g, input.lines);
   const number = await allocateNumber(tx, { garageId: g, garageCode: ctx.garage.code, kind: "work_order" });
   // No bay chosen: the branch's first active bay (Bay 1); it can be changed under Assign To.
@@ -327,6 +335,8 @@ export async function addWorkOrderLines(tx: Tx, ctx: Actor, woId: string, input:
   const wo = await lockWorkOrder(tx, ctx, woId);
   assertEditable(wo);
   const j = await jobBranch(tx, g, wo.jobId);
+  // All of the card's parts with the new ones: its draft order lists them all again.
+  await lockParts(tx, g, [...input.lines.map((l) => l.partId), ...(await partsOn(tx, woId))]);
   const lines = await resolveCatalogue(tx, g, input.lines);
   const [{ max } = { max: -1 }] = await tx
     .select({ max: sql<number>`coalesce(max(${workOrderLine.sortOrder}), -1)` })
@@ -359,7 +369,7 @@ export async function removeWorkOrderLine(tx: Tx, ctx: Actor, woId: string, line
   if (line.partId && toMilli(line.reservedQuantity) > 0) {
     const j = await jobBranch(tx, g, wo.jobId);
     // Other cards waiting on this part get what this line gave back (locked before the stock row).
-    freed = { branchId: j.branchId, waiting: await lockSheetsWaitingFor(tx, g, j.branchId, [line.partId], [woId], await pendingParts(tx, [woId])) };
+    freed = { branchId: j.branchId, waiting: await lockSheetsWaitingFor(tx, g, j.branchId, [line.partId], [woId], await partsOn(tx, woId)) };
     await releaseStock(tx, { garageId: g, branchId: j.branchId, partId: line.partId, userId: ctx.user.id }, line.reservedQuantity);
   }
   await tx.delete(workOrderLine).where(eq(workOrderLine.id, lineId));
@@ -381,21 +391,21 @@ export async function syncWorkOrderLines(tx: Tx, ctx: Actor, woId: string, desir
   const wo = await lockWorkOrder(tx, ctx, woId);
   assertEditable(wo);
   const j = await jobBranch(tx, g, wo.jobId);
-  const want = await resolveCatalogue(tx, g, desired);
   const current = await tx.select().from(workOrderLine).where(eq(workOrderLine.workOrderId, woId)).orderBy(asc(workOrderLine.sortOrder));
   // The same part can be on the card twice, once under warranty: the estimate prices the charged line.
   const byKey = new Map([...current].sort((a, b) => Number(b.underWarranty) - Number(a.underWarranty)).map((l) => [lineKey(l), l]));
   const seen = new Set<string>();
-  const added: typeof want = [];
   const scope = (partId: string) => ({ garageId: g, branchId: j.branchId, partId, userId: ctx.user.id });
   // Parts whose reservation shrinks or goes: lock the other cards waiting on them first.
-  const wantQ = new Map(want.map((l) => [lineKey(l), toMilli(l.quantity)]));
+  const wantQ = new Map(desired.map((l) => [lineKey(l), quantityOf(l)]));
   const freeing = current.filter((l) => {
     if (!l.partId || l.availability === "issued" || toMilli(l.reservedQuantity) <= 0) return false;
     const q = wantQ.get(lineKey(l));
     return q === undefined || q < toMilli(l.reservedQuantity);
   });
-  const waiting = await lockSheetsWaitingFor(tx, g, j.branchId, freeing.map((l) => l.partId), [woId], [...want.map((l) => l.partId ?? null), ...current.filter((l) => l.availability !== "issued").map((l) => l.partId)]);
+  const waiting = await lockSheetsWaitingFor(tx, g, j.branchId, freeing.map((l) => l.partId), [woId], [...desired.map((l) => l.partId ?? null), ...current.map((l) => l.partId)]);
+  const want = await resolveCatalogue(tx, g, desired);
+  const added: typeof want = [];
 
   for (const l of want) {
     const key = lineKey(l);
@@ -512,6 +522,8 @@ export async function issueReservedParts(tx: Tx, ctx: Actor, woId: string): Prom
   const wo = await lockWorkOrder(tx, ctx, woId);
   const j = await jobBranch(tx, g, wo.jobId);
   // Pending parts too: a force close fits those right after, in the same transaction.
+  // Every part on the card first: without QC, the draft invoice made next lists fitted ones too.
+  await lockParts(tx, g, await partsOn(tx, woId));
   const toFit = await tx.select().from(workOrderLine).where(and(eq(workOrderLine.workOrderId, woId), inArray(workOrderLine.availability, ["reserved", "pending"])));
   await lockStocks(tx, { garageId: g, branchId: j.branchId }, toFit.map((l) => l.partId));
   const lines = toFit.filter((l) => l.availability === "reserved");
@@ -632,7 +644,7 @@ export async function lockSheetsWaitingFor(
       ),
     );
   if (waiting.length === 0) {
-    await lockStocks(tx, place, [...ids, ...also]);
+    await lockStocks(tx, place, [...ids, ...also], true);
     return [];
   }
   // Lock in id order (deadlock-safe), hand back in age order (oldest sheet gets stock first).
@@ -642,10 +654,16 @@ export async function lockSheetsWaitingFor(
     .where(and(eq(workOrder.garageId, garageId), inArray(workOrder.id, waiting.map((w) => w.id))))
     .orderBy(asc(workOrder.id))
     .for("update");
-  await lockStocks(tx, place, [...ids, ...also, ...(await pendingParts(tx, locked.map((l) => l.id)))]);
+  await lockStocks(tx, place, [...ids, ...also, ...(await pendingParts(tx, locked.map((l) => l.id)))], true);
   return locked
     .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime() || a.id.localeCompare(b.id))
     .map(({ id, number, jobId }) => ({ id, number, jobId }));
+}
+
+/** Every part on a job card, fitted or not. */
+async function partsOn(tx: Tx, woId: string): Promise<(string | null)[]> {
+  const rows = await tx.selectDistinct({ partId: workOrderLine.partId }).from(workOrderLine).where(eq(workOrderLine.workOrderId, woId));
+  return rows.map((r) => r.partId);
 }
 
 /** Parts still pending on these job cards. */
