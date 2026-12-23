@@ -7,6 +7,7 @@ import { adjustStock, readLevel } from "@bms-carvolf/core/server/inventory/stock
 import { toMilli } from "@bms-carvolf/core/lib/quantity";
 import { checkInVehicle, type ServiceActor } from "@bms-carvolf/core/features/jobs/service";
 import { approveEstimate, createEstimate, EstimateError, rejectEstimate, sendEstimate, updateEstimate, type EstimateDraftInput } from "@bms-carvolf/core/features/estimates/service";
+import { addWorkOrderLines } from "@bms-carvolf/core/features/job-sheets/service";
 import type { EstimateLineDraft } from "@bms-carvolf/core/features/estimates/schemas";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -229,5 +230,41 @@ describe.skipIf(!url)("estimates (integration)", () => {
     expect(a.workOrder.pending).toBe(1);
     const wo = await sheetFor(j.id);
     expect(wo!.status).toBe("awaiting_parts");
+  });
+
+  it("gives a revision to the estimate's own line, not to one of the same name added by hand", async () => {
+    const paint = (unitPrice: number): EstimateLineDraft => ({ kind: "labour", garageServiceId: null, partId: null, description: "Paint", quantity: "1", unitPrice, taxRate: 1800, minutes: null });
+    const wiper = (quantity: string, unitPrice: number): EstimateLineDraft => ({ kind: "part", garageServiceId: null, partId: blade, description: "Wiper blade", quantity, unitPrice, taxRate: 1800, minutes: null });
+    const [b] = await db.insert(schema.part).values({ garageId, partNumber: `WB-${stamp}`, name: "Wiper blade", sellingPrice: 300_00, taxRate: 1800 }).returning();
+    const blade = b!.id;
+    await db.transaction((tx) => adjustStock(tx, { garageId, branchId, partId: blade, userId }, { quantity: "10", reason: "correction" }));
+    const j = await newJob();
+    const revise = async (id: string, l: EstimateLineDraft[]) => {
+      const v = await db.transaction((tx) => updateEstimate(tx, ctx, id, draft(l), true));
+      await db.transaction((tx) => approveEstimate(tx, ctx, v.id));
+      return v.id;
+    };
+    const v1 = await db.transaction((tx) => createEstimate(tx, ctx, j.id, draft([wiper("1", 300_00), paint(1000_00)]), true));
+    const { workOrder } = await db.transaction((tx) => approveEstimate(tx, ctx, v1.id));
+    // By hand: more of the same, at other prices, and one free under warranty.
+    const byHand = [
+      { ...paint(3000_00), garageServiceId: null },
+      { ...wiper("2", 250_00) },
+      { ...wiper("1", 0), underWarranty: true },
+    ];
+    for (const l of byHand) await db.transaction((tx) => addWorkOrderLines(tx, ctx, workOrder.id, { lines: [l] }));
+    const now = async () => (await sheetLines(workOrder.id)).map((l) => [l.description, Number(l.quantity), l.unitPrice, Number(l.reservedQuantity)]);
+
+    const v2 = await revise(v1.id, [wiper("3", 320_00), paint(1500_00)]);
+    const after = [["Wiper blade", 3, 320_00, 3], ["Paint", 1, 1500_00, 0], ["Paint", 1, 3000_00, 0], ["Wiper blade", 2, 250_00, 2], ["Wiper blade", 1, 0, 1]];
+    expect(await now()).toEqual(after);
+    expect((await level(blade)).reserved).toBe(6);
+    // Approving the same prices again changes nothing.
+    const v3 = await revise(v2, [wiper("3", 320_00), paint(1500_00)]);
+    expect(await now()).toEqual(after);
+    // Work the estimate drops still leaves the card, however it got there.
+    await revise(v3, [wiper("1", 320_00)]);
+    expect((await now()).map((l) => l.slice(0, 3))).toEqual([["Wiper blade", 1, 320_00], ["Wiper blade", 2, 250_00], ["Wiper blade", 1, 0]]);
+    expect((await level(blade)).reserved).toBe(4);
   });
 });

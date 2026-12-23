@@ -433,8 +433,10 @@ export async function syncWorkOrderLines(tx: Tx, ctx: Actor, woId: string, desir
   const j = await jobBranch(tx, g, wo.jobId);
   const current = await tx.select().from(workOrderLine).where(eq(workOrderLine.workOrderId, woId)).orderBy(asc(workOrderLine.sortOrder));
   const { wanted, held, kept } = matchLines(current, desired);
-  // The same part can be on the card twice, once under warranty: the estimate prices the charged line.
-  const byKey = new Map([...current].sort((a, b) => Number(b.underWarranty) - Number(a.underWarranty)).map((l) => [held(l), l]));
+  // The same work can be on the card more than once. The estimate prices the first charged line, its own:
+  // lines added by hand come after it and keep what was typed, and one under warranty stays free.
+  const byKey = new Map<string, (typeof current)[number]>();
+  for (const l of [...current].sort((a, b) => Number(a.underWarranty) - Number(b.underWarranty))) if (!byKey.has(held(l))) byKey.set(held(l), l);
   const seen = new Set<string>();
   const scope = (partId: string) => ({ garageId: g, branchId: j.branchId, partId, userId: ctx.user.id });
   // Parts whose reservation shrinks or goes: lock the other cards waiting on them first.

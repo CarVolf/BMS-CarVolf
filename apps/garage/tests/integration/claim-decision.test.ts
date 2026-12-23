@@ -9,7 +9,7 @@ import { decisionTotals, standingApproval } from "@bms-carvolf/core/features/cla
 import type { EstimateLineDraft } from "@bms-carvolf/core/features/estimates/schemas";
 import { approveEstimate, createEstimate, rejectEstimate, sendEstimate, updateEstimate } from "@bms-carvolf/core/features/estimates/service";
 import { completeInspection, startInspection } from "@bms-carvolf/core/features/inspections/service";
-import { addWorkOrderLines, createWorkOrder, issueReservedParts, syncWorkOrderLines } from "@bms-carvolf/core/features/job-sheets/service";
+import { addWorkOrderLines, createWorkOrder, issueReservedParts } from "@bms-carvolf/core/features/job-sheets/service";
 import { completeWork, startWorkOrder } from "@bms-carvolf/core/features/job-sheets/workflow";
 import { toMilli } from "@bms-carvolf/core/lib/quantity";
 import { adjustStock, readLevel } from "@bms-carvolf/core/server/inventory/stock";
@@ -297,15 +297,11 @@ describe.skipIf(!url)("insurer's decision (integration)", () => {
     }
   });
 
-  it("leaves Garage jobs as they were: no references, no panels, lines matched by the work", async () => {
+  it("leaves Garage jobs as they were: no references, no panels", async () => {
     const jobId = await bodyJob("garage");
     const e = await db.transaction((tx) => createEstimate(tx, ctx, jobId, draft([labour("Paint", 1000_00, "bonnet")]), true));
     expect(await linesOf(e.id)).toMatchObject([{ lineRef: null, panel: null, bodyAction: null }]);
     const { workOrder } = await approve(e.id);
-    // Known fault, kept until it is decided on: a second line of the same name added by hand takes the
-    // revised price, and the estimate's own line keeps the old one.
-    await db.transaction((tx) => addWorkOrderLines(tx, ctx, workOrder.id, { lines: [{ kind: "labour", description: "Paint", quantity: "1", unitPrice: 3000_00, taxRate: 1800 }] }));
-    await db.transaction((tx) => syncWorkOrderLines(tx, ctx, workOrder.id, [{ kind: "labour", description: "Paint", quantity: "1", unitPrice: 1500_00, taxRate: 1800 }]));
-    expect((await card(workOrder.id)).map((l) => [l.unitPrice, l.lineRef])).toEqual([[1000_00, null], [1500_00, null]]);
+    expect(await card(workOrder.id)).toMatchObject([{ description: "Paint", lineRef: null, panel: null }]);
   });
 });
