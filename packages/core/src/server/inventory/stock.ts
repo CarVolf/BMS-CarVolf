@@ -122,6 +122,8 @@ type Move = Ref & {
   reason: StockReason;
   /** Goods in: the price paid per unit. Goods out leave at the average, whatever is given. */
   unitCost?: number | null;
+  /** Goods in: what all of them cost together, when that is known exactly (a branch transfer). */
+  totalCost?: number | null;
   /** Job card reservations after the move, in thousandths. */
   reserved: number;
   alert?: boolean;
@@ -133,7 +135,7 @@ async function moveStock(tx: Tx, s: Scope, level: Locked, m: Move): Promise<Leve
   let moved = { value: null as number | null, unit: m.unitCost ?? null };
   if (STOCK_COST_ENABLED) {
     const from = startCost(level.cost, level.onHand, level.part.purchasePrice);
-    const r = m.quantity > 0 ? costIn(from, level.onHand, m.quantity, m.unitCost != null ? { unit: m.unitCost } : await costItLeftAt(tx, s, m)) : costOut(from, level.onHand, -m.quantity);
+    const r = m.quantity > 0 ? costIn(from, level.onHand, m.quantity, m.totalCost != null ? { total: m.totalCost } : m.unitCost != null ? { unit: m.unitCost } : await costItLeftAt(tx, s, m)) : costOut(from, level.onHand, -m.quantity);
     cost = r.after;
     moved = r.moved;
   }
@@ -181,7 +183,7 @@ const OUT_REASONS: StockReason[] = ["damaged", "transfer_out", "correction", "us
 export async function adjustStock(
   tx: Tx,
   s: Scope,
-  change: { quantity: string; reason: StockReason; unitCost?: number | null } & Ref,
+  change: { quantity: string; reason: StockReason; unitCost?: number | null; totalCost?: number | null } & Ref,
 ): Promise<Level> {
   const qty = toMilli(change.quantity);
   if (qty === 0) throw new StockError("Quantity can't be zero.");

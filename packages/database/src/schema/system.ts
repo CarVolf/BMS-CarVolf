@@ -22,7 +22,7 @@ export const documentSequence = pgTable(
     garageId: uuid()
       .notNull()
       .references(() => garage.id, { onDelete: "cascade" }),
-    kind: text().notNull(), // job, inspection, estimate, work_order, invoice, payment_memo, receipt, gate_pass, purchase_order, stock_count, supplier_return, customer, employee
+    kind: text().notNull(), // job, inspection, estimate, work_order, invoice, payment_memo, receipt, gate_pass, purchase_order, stock_count, supplier_return, stock_transfer, customer, employee
     period: text().notNull().default(""),
     nextValue: bigint({ mode: "number" }).notNull().default(1),
   },

@@ -102,6 +102,13 @@ export const stockCountStatus = {
   cancelled: { label: "Cancelled", color: "neutral" },
 } as const satisfies Record<string, { label: string; color: TagColor }>;
 
+export const stockTransferStatus = {
+  draft: { label: "Draft", color: "neutral" },
+  sent: { label: "On the Way", color: "info" },
+  completed: { label: "Completed", color: "success" },
+  cancelled: { label: "Cancelled", color: "neutral" },
+} as const satisfies Record<string, { label: string; color: TagColor }>;
+
 export const purchaseOrderStatus = {
   draft: { label: "Draft", color: "neutral" },
   pending: { label: "Pending", color: "info" },

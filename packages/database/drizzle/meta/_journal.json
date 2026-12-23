@@ -421,6 +421,13 @@
       "when": 1797999288414,
       "tag": "0059_stock_cost",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1798000044714,
+      "tag": "0060_stock_transfers",
+      "breakpoints": true
     }
   ]
 }

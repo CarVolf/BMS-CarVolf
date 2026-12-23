@@ -133,6 +133,11 @@ export const purchaseOrderStatus = pgEnum("purchase_order_status", [
 export const stockCountKind = pgEnum("stock_count_kind", ["opening", "full", "partial"]);
 export const stockCountStatus = pgEnum("stock_count_status", ["counting", "submitted", "approved", "cancelled"]);
 
+// ---------- Branch transfers ----------
+
+/** sent: some goods are still on the road. completed: every one was received, brought back or written off. */
+export const stockTransferStatus = pgEnum("stock_transfer_status", ["draft", "sent", "completed", "cancelled"]);
+
 // ---------- Payments to CarVolf ----------
 export const platformPaymentPurpose = pgEnum("platform_payment_purpose", ["plan", "service_history", "other"]);
 export const platformPaymentPayer = pgEnum("platform_payment_payer", ["garage", "customer", "other"]);

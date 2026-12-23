@@ -10,7 +10,7 @@ import { StartCountButton } from "@/features/inventory/stock-counts/start-count"
 import { Card } from "@bms-carvolf/ui/card";
 import { can } from "@bms-carvolf/authorization/access";
 import { stockCountStatus } from "@bms-carvolf/core/config/status";
-import { INVENTORY_TABS } from "@bms-carvolf/core/features/inventory/inventory-tabs";
+import { inventoryTabsFor } from "@bms-carvolf/core/features/inventory/tabs";
 import { countCategories, listStockCounts } from "@bms-carvolf/core/features/inventory/stock-counts/queries";
 import { COUNT_STATUSES } from "@bms-carvolf/core/features/inventory/stock-counts/schemas";
 import { getInventorySettings } from "@bms-carvolf/core/features/settings/settings-store";
@@ -34,7 +34,7 @@ export default async function StockCountsPage({ searchParams }: PageProps<"/inve
   return (
     <>
       {header}
-      <PageTabs tabs={INVENTORY_TABS} label="Inventory sections" actions={start} />
+      <PageTabs tabs={await inventoryTabsFor(ctx)} label="Inventory sections" actions={start} />
       {!trackQuantity && (
         <p className="mb-4 max-w-3xl text-sm text-muted-foreground">
           This garage marks parts In Stock or Out of Stock. To start counting quantities, count every part once in an opening count. CarVolf sets your stock from it when it turns on Track Inventory.

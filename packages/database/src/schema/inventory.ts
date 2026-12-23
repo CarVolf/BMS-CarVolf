@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { boolean, check, date, index, integer, jsonb, pgTable, primaryKey, smallint, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { partType, purchaseOrderStatus, stockCountKind, stockCountStatus, stockReason } from "./enums";
+import { partType, purchaseOrderStatus, stockCountKind, stockCountStatus, stockReason, stockTransferStatus } from "./enums";
 import { idempotencyKey, money, pk, qty, rateBp, rowVersion, softDelete, timestamps, tstz } from "./_columns";
 import { user } from "./auth";
 import { inventoryMaster, partBrandMaster, partCategoryMaster, serviceMasterPart, vehicleModel } from "./platform";
@@ -379,6 +379,72 @@ export const supplierReturnLine = pgTable(
     index("supplier_return_line_po_line_idx").on(t.purchaseOrderLineId),
     index("supplier_return_line_movement_idx").on(t.stockMovementId),
     check("supplier_return_line_qty_positive", sql`${t.quantity} > 0`),
+  ],
+);
+
+/**
+ * Goods moving between two branches. Stock leaves the source when it is sent and reaches the
+ * destination when it is received; in between it belongs to neither (features/inventory/transfers).
+ */
+export const stockTransfer = pgTable(
+  "stock_transfer",
+  {
+    id: pk(),
+    garageId: garageId(),
+    number: text().notNull(), // ST-0001
+    fromBranchId: uuid()
+      .notNull()
+      .references(() => branch.id, { onDelete: "restrict" }),
+    toBranchId: uuid()
+      .notNull()
+      .references(() => branch.id, { onDelete: "restrict" }),
+    status: stockTransferStatus().notNull().default("draft"),
+    note: text(),
+    /** Why goods that never arrived were written off. */
+    writeOffReason: text(),
+    createdBy: text().references(() => user.id, { onDelete: "set null" }),
+    sentBy: text().references(() => user.id, { onDelete: "set null" }),
+    sentAt: tstz(),
+    /** When the last of it was received, brought back or written off, or the draft was cancelled. */
+    closedAt: tstz(),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("stock_transfer_garage_number_uq").on(t.garageId, t.number),
+    index("stock_transfer_garage_created_idx").on(t.garageId, t.createdAt),
+    index("stock_transfer_to_status_idx").on(t.toBranchId, t.status),
+    index("stock_transfer_from_status_idx").on(t.fromBranchId, t.status),
+    check("stock_transfer_two_branches", sql`${t.fromBranchId} <> ${t.toBranchId}`),
+  ],
+);
+
+export const stockTransferLine = pgTable(
+  "stock_transfer_line",
+  {
+    id: pk(),
+    garageId: garageId(),
+    transferId: uuid()
+      .notNull()
+      .references(() => stockTransfer.id, { onDelete: "cascade" }),
+    partId: uuid()
+      .notNull()
+      .references(() => part.id, { onDelete: "restrict" }),
+    /** To send while a draft, then what was sent. */
+    quantity: qty().notNull(),
+    received: qty().notNull().default("0"),
+    /** Taken back into stock at the source. */
+    returned: qty().notNull().default("0"),
+    writtenOff: qty().notNull().default("0"),
+    /** What the goods sent cost, in paise; they arrive at the same cost. Null when stock isn't costed. */
+    value: money(),
+    sortOrder: integer().notNull().default(0),
+  },
+  (t) => [
+    uniqueIndex("stock_transfer_line_part_uq").on(t.transferId, t.partId),
+    index("stock_transfer_line_part_idx").on(t.partId),
+    check("stock_transfer_line_qty_positive", sql`${t.quantity} > 0`),
+    // Never more than was sent, however it is settled.
+    check("stock_transfer_line_settled", sql`${t.received} >= 0 and ${t.returned} >= 0 and ${t.writtenOff} >= 0 and ${t.received} + ${t.returned} + ${t.writtenOff} <= ${t.quantity}`),
   ],
 );
 

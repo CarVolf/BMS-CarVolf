@@ -25,7 +25,7 @@ export const metadata: Metadata = { title: "Part" };
 const money = (paise: number | null) => (paise == null ? null : formatINR(paise / 100));
 
 /** Where a stock card reference opens, under /inventory. */
-const LEDGER_LINKS = { purchase_order: "purchase-orders", stock_count: "counts", supplier_return: "returns" } as const;
+const LEDGER_LINKS = { purchase_order: "purchase-orders", stock_count: "counts", supplier_return: "returns", stock_transfer: "transfers" } as const;
 
 export default async function PartPage({ params }: PageProps<"/inventory/parts/[id]">) {
   const ctx = await requireModule("inventory");

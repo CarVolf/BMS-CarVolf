@@ -1,6 +1,6 @@
 # Stage 2: Inventory Management plan
 
-- **Status:** approved, 22 Dec 2026. Step 2.1 is built (branch `Sufiyan/stock-counts`): counts, screens and the opening count. Step 2.2 is built: the reorder list and supplier returns. Step 2.3: stock cost is built and locked (`STOCK_COST_ENABLED`) until CarVolf-API moves stock with the same rules; the slow-moving parts report is built and live. Step 2.4 is next. The owner chose average cost on 23 Dec 2026; an accountant hasn't confirmed it, or that GST stays out, yet.
+- **Status:** approved, 22 Dec 2026. Step 2.1 is built (branch `Sufiyan/stock-counts`): counts, screens and the opening count. Step 2.2 is built: the reorder list and supplier returns. Step 2.3: stock cost is built and locked (`STOCK_COST_ENABLED`) until CarVolf-API moves stock with the same rules; the slow-moving parts report is built and live. Step 2.4 is built: branch transfers. Step 2.5 is next. The owner chose average cost on 23 Dec 2026; an accountant hasn't confirmed it, or that GST stays out, yet.
 - **Part of:** [product-lines-plan.md](product-lines-plan.md), section 7. Checked against `Sufiyan/product-lines` at `5cb14ab`.
 - **Covers:** the "Inventory Management plan" in the product lines handoff: stock counts, reorder list, supplier returns, branch transfers, stock value, batches and expiry, supplier bills.
 
@@ -140,6 +140,13 @@ stock_transfer_line  id, garage_id, transfer_id, part_id, sent, received, writte
 - Cost travels with the goods. Arriving stock fills waiting job cards, as a receipt does.
 - Prints a delivery challan.
 - **Different GSTINs:** the transfer is refused with an explanation until an accountant confirms the paperwork. Same GSTIN works from day one.
+
+**Settled while building:**
+
+- The sending branch alone brings back or writes off what didn't arrive.
+- `stock_transfer_line` keeps `quantity`, `received`, `returned`, `written_off` and `value` (what the goods cost), and a check keeps the settled part within what was sent. Part deliveries share the value out to the paisa.
+- Goods on the way count as on order in the destination's reorder list. They are in neither branch's Stock Valuation.
+- The Transfers tab shows only where stock is counted at two or more branches. Goods on the road when counting is turned off can still be settled; no stock moves.
 
 **Done when:** stock across both branches plus In Transit is constant through send, partial receipt, return and write-off.
 

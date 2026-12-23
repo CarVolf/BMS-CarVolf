@@ -45,6 +45,10 @@ describe.skipIf(!url)("garage backup and restore (integration)", () => {
     const [receipt] = await db.select().from(schema.stockMovement).where(and(eq(schema.stockMovement.garageId, garageId), eq(schema.stockMovement.refType, "supplier")));
     const who = { user: { id: userId, name: "Owner", email: `${userId}@example.test` }, garage: { id: garageId, name: g!.name, code, status: "active" }, staff: null, branches: [{ id: br!.id, name: "Main Branch", code: "B1", isPrimary: true, products: ["inventory"] }] } as unknown as ReturnActor;
     await db.transaction((tx) => createSupplierReturn(tx, who, { source: { kind: "part_in", id: receipt!.id }, reason: "damaged", note: undefined, lines: [{ lineId: receipt!.id, quantity: "1" }] }));
+    // On the road to a second branch when the backup is made.
+    const [far] = await db.insert(schema.branch).values({ garageId, code: "B2", name: "Second Branch" }).returning();
+    const [move] = await db.insert(schema.stockTransfer).values({ garageId, number: "ST-0001", fromBranchId: br!.id, toBranchId: far!.id, status: "sent" }).returning();
+    await db.insert(schema.stockTransferLine).values({ garageId, transferId: move!.id, partId: p!.id, quantity: "2", received: "0.5" });
     const [inv] = await db
       .insert(schema.invoice)
       .values({ garageId, branchId: br!.id, customerId: c!.id, customerName: "Ravi Sharma", taxableAmount: 123_456_789_01, subtotal: 123_456_789_01, total: 123_456_789_01 })
@@ -84,7 +88,7 @@ describe.skipIf(!url)("garage backup and restore (integration)", () => {
 
   afterAll(async () => {
     for (const garageId of garages) {
-      for (const t of ["payment", "invoice", "supplier_return", "stock_movement", "vehicle", "customer"]) await db.execute(sql.raw(`delete from "${t}" where garage_id = '${garageId}'`));
+      for (const t of ["payment", "invoice", "supplier_return", "stock_transfer", "stock_movement", "vehicle", "customer"]) await db.execute(sql.raw(`delete from "${t}" where garage_id = '${garageId}'`));
       await db.delete(schema.garage).where(eq(schema.garage.id, garageId));
     }
     await db.delete(schema.user).where(eq(schema.user.id, userId));
@@ -98,6 +102,7 @@ describe.skipIf(!url)("garage backup and restore (integration)", () => {
     const backup = await createBackup({ garageId: a.garageId, kind: "manual", userId });
     expect(backup.rowCounts.invoice).toBe(1);
     expect(backup.rowCounts.supplier_return_line).toBe(1);
+    expect(backup.rowCounts.stock_transfer_line).toBe(1);
     expect(backup.rowCounts.garage_subscription).toBeUndefined();
 
     // Changes after the backup: a renamed customer, more stock, a new customer, a later invoice number, a new schedule.

@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
-import { branch, job, part, purchaseOrder, purchaseOrderLine, stockLevel, stockMovement, supplier, workOrder, workOrderLine } from "@bms-carvolf/database/schema";
+import { branch, job, part, purchaseOrder, purchaseOrderLine, stockLevel, stockMovement, stockTransfer, stockTransferLine, supplier, workOrder, workOrderLine } from "@bms-carvolf/database/schema";
+import { unionAll } from "drizzle-orm/pg-core";
 import { liveInGarage } from "@bms-carvolf/database/scope";
 import type { DbOrTx, Tx } from "../../../server/db/types";
 import { fromMilli, toMilli } from "../../../lib/quantity";
@@ -15,7 +16,7 @@ import { REORDER_LIMIT, type ReorderRow, type ReorderValues } from "./schemas";
  *
  * What it will have = available + on open orders − what job cards still wait for. A part is listed
  * when that is at or below its reorder level, or, without a level, when job cards are left short.
- * Orders include drafts: a job card drafts an order for the parts it uses, and a draft made from
+ * Goods already sent from another branch count as on order. Orders include drafts: a job card drafts an order for the parts it uses, and a draft made from
  * this list takes its parts off it, so nothing is ordered twice.
  *
  * Garages that don't count stock get the parts marked Out of Stock with no open order.
@@ -23,17 +24,24 @@ import { REORDER_LIMIT, type ReorderRow, type ReorderValues } from "./schemas";
 
 type Place = { garageId: string; branchId: string };
 
-/** Per part at the branch: still to come on open orders. */
-const onOrderAt = (conn: DbOrTx, s: Place) =>
-  conn
-    .select({
-      partId: purchaseOrderLine.partId,
-      quantity: sql<string>`sum(greatest(${purchaseOrderLine.quantityOrdered} - ${purchaseOrderLine.quantityReceived}, 0))`.as("on_order"),
-    })
+/** Per part at the branch: still to come, on open orders and on transfers already sent here. */
+function onOrderAt(conn: DbOrTx, s: Place) {
+  const ordered = conn
+    .select({ partId: purchaseOrderLine.partId, quantity: sql<string>`greatest(${purchaseOrderLine.quantityOrdered} - ${purchaseOrderLine.quantityReceived}, 0)`.as("quantity") })
     .from(purchaseOrderLine)
     .innerJoin(purchaseOrder, eq(purchaseOrder.id, purchaseOrderLine.purchaseOrderId))
-    .where(and(eq(purchaseOrder.garageId, s.garageId), eq(purchaseOrder.branchId, s.branchId), inArray(purchaseOrder.status, [...OPEN_STATUSES])))
-    .groupBy(purchaseOrderLine.partId);
+    .where(and(eq(purchaseOrder.garageId, s.garageId), eq(purchaseOrder.branchId, s.branchId), inArray(purchaseOrder.status, [...OPEN_STATUSES])));
+  const arriving = conn
+    .select({ partId: stockTransferLine.partId, quantity: sql<string>`${stockTransferLine.quantity} - ${stockTransferLine.received} - ${stockTransferLine.returned} - ${stockTransferLine.writtenOff}`.as("quantity") })
+    .from(stockTransferLine)
+    .innerJoin(stockTransfer, eq(stockTransfer.id, stockTransferLine.transferId))
+    .where(and(eq(stockTransfer.garageId, s.garageId), eq(stockTransfer.toBranchId, s.branchId), eq(stockTransfer.status, "sent")));
+  const both = unionAll(ordered, arriving).as("coming");
+  return conn
+    .select({ partId: both.partId, quantity: sql<string>`sum(${both.quantity})`.as("on_order") })
+    .from(both)
+    .groupBy(both.partId);
+}
 
 /** Per part at the branch: what open job cards still wait for. */
 const waitingAt = (conn: DbOrTx, s: Place) =>

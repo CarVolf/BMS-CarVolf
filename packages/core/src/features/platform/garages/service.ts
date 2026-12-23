@@ -16,6 +16,7 @@ import {
   platformAdmin,
   purchaseOrder,
   supplierReturn,
+  stockTransfer,
   role,
   serviceCategory,
   session,
@@ -281,6 +282,7 @@ export async function eraseGarage(tx: Tx, ctx: PlatformContext, id: string, conf
   await tx.delete(payment).where(eq(payment.garageId, id));
   await tx.delete(invoice).where(eq(invoice.garageId, id));
   await tx.delete(supplierReturn).where(eq(supplierReturn.garageId, id));
+  await tx.delete(stockTransfer).where(eq(stockTransfer.garageId, id));
   await tx.delete(stockMovement).where(eq(stockMovement.garageId, id));
   await tx.delete(purchaseOrder).where(eq(purchaseOrder.garageId, id));
   await tx.delete(job).where(eq(job.garageId, id));

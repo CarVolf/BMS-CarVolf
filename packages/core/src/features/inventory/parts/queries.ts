@@ -291,7 +291,7 @@ export type LedgerRow = {
   note: string | null;
   unitCost: number | null;
   by: string | null;
-  ref: { kind: "purchase_order" | "stock_count" | "supplier_return"; id: string; label: string } | { kind: "work_order"; label: string } | { kind: "other"; label: string } | null;
+  ref: { kind: "purchase_order" | "stock_count" | "supplier_return" | "stock_transfer"; id: string; label: string } | { kind: "work_order"; label: string } | { kind: "other"; label: string } | null;
   balance: string;
 };
 
@@ -386,6 +386,7 @@ function refOf(m: { refType: string | null; refId: string | null; note: string |
   if (m.refType === "stock_count" && m.refId) return { kind: "stock_count", id: m.refId, label: m.note ?? "Stock count" };
   // The note starts with the return's number (supplier-returns/service.ts).
   if (m.refType === "supplier_return" && m.refId) return { kind: "supplier_return", id: m.refId, label: m.note?.split(" ")[0] ?? "Supplier return" };
+  if (m.refType === "stock_transfer" && m.refId) return { kind: "stock_transfer", id: m.refId, label: m.note?.split(" ")[0] ?? "Transfer" };
   if (m.refType) return { kind: "other", label: m.refType.replace(/_/g, " ") };
   return null;
 }
