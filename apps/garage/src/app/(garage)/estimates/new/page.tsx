@@ -65,6 +65,7 @@ export default async function NewEstimatePage({ searchParams }: Props) {
         canSend={can(ctx.access, "estimates", "edit")}
         validityDays={settings.estimateValidityDays}
         cancelHref="/estimates"
+        body={job.productKey === "body_shop"}
       />
     </>
   );

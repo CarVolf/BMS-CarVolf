@@ -48,6 +48,7 @@ export default async function EditEstimatePage({ params }: Props) {
         canSend={can(ctx.access, "estimates", "edit")}
         validityDays={settings.estimateValidityDays}
         cancelHref={`/estimates/${e.id}`}
+        body={job.productKey === "body_shop"}
       />
     </>
   );

@@ -9,6 +9,7 @@ import { PrintButton } from "@/components/layout/print-button";
 
 import { estimatePrintContext, getEstimate, type EstimateLineRow } from "@bms-carvolf/core/features/estimates/queries";
 import { CHARGE_KIND_LABELS, displayStatus, estimateLabel, isInterState, lineGross, savedTotals } from "@bms-carvolf/core/features/estimates/schemas";
+import { bodyWork } from "@bms-carvolf/core/config/body-panels";
 import { formatRateBp } from "@bms-carvolf/core/features/settings/settings-schemas";
 import { formatDate, formatDuration, formatINR } from "@bms-carvolf/utils/format";
 import { formatQty } from "@bms-carvolf/core/lib/quantity";
@@ -42,6 +43,7 @@ function Section({ title, lines, withGst, detail }: { title: string; lines: Esti
               <td>{i + 1}</td>
               <td>
                 <div>{l.description}</div>
+                {bodyWork(l) && <div className="muted">{bodyWork(l)}</div>}
                 {l.partNumber && <div className="muted font-mono text-[11px]">{l.partNumber}</div>}
               </td>
               <td className="font-mono">{l.hsnSac ?? ""}</td>

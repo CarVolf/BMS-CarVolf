@@ -18,19 +18,21 @@ import { OwnershipError } from "../vehicles/ownership";
 import { claimStart, type ClaimStart } from "./queries";
 import {
   CLAIM_STATUSES,
+  claimDecisionSchema,
   claimDetailsSchema,
   claimReasonSchema,
   claimSurveySchema,
   isOpenClaim,
   newClaimSchema,
+  type ClaimDecisionInput,
   type ClaimDetailsInput,
   type ClaimSurveyInput,
   type NewClaimFormInput,
   type OpenClaimStep,
 } from "./schemas";
-import { addClaim, ClaimError, moveClaim, removeClaim, startClaim, updateClaim } from "./service";
+import { addClaim, ClaimError, moveClaim, recordDecision, reinspectClaim, removeClaim, startClaim, updateClaim } from "./service";
 
-/* Claim rights: create opens one, edit changes it, records the survey and moves it, delete takes it off its job. */
+/* Claim rights: create opens one, edit changes it, records the survey and the insurer's decision and moves it, delete takes it off its job. */
 
 const CHECK_FIELDS = "Check the highlighted fields.";
 
@@ -140,6 +142,17 @@ export async function saveSurveyAction(id: string, input: ClaimSurveyInput): Pro
 export async function moveClaimAction(id: string, to: OpenClaimStep): Promise<ActionResult<{ number: string }>> {
   if (!isOpenClaim(to)) return { ok: false, message: "Choose one of the listed steps." };
   return run("edit", id, (tx, ctx) => moveClaim(tx, ctx, id, to), (r) => `${r.number} is now ${CLAIM_STATUSES[to].label}.`);
+}
+
+/** What the insurer approved, line by line. */
+export async function recordDecisionAction(id: string, input: ClaimDecisionInput): Promise<ActionResult<{ number: string }>> {
+  const parsed = claimDecisionSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: CHECK_FIELDS, fieldErrors: fieldErrorsFrom(parsed.error) };
+  return run("edit", id, (tx, ctx) => recordDecision(tx, ctx, id, parsed.data), (r) => `${r.number} is now ${CLAIM_STATUSES[r.status].label}.`);
+}
+
+export async function reinspectClaimAction(id: string): Promise<ActionResult<{ number: string }>> {
+  return run("edit", id, (tx, ctx) => reinspectClaim(tx, ctx, id), (r) => `${r.number} is now Re-Inspection.`);
 }
 
 export async function removeClaimAction(id: string, reason: string): Promise<ActionResult<{ number: string; jobId: string }>> {

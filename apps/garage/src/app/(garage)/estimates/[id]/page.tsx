@@ -9,6 +9,8 @@ import { RWR_REASONS } from "@bms-carvolf/core/config/checklists";
 import { CLOSED_STAGES } from "@bms-carvolf/core/features/jobs/service";
 import { JobClaimCard } from "@/features/claims/job-claim-card";
 import { jobClaim } from "@bms-carvolf/core/features/claims/queries";
+import { insurerHold } from "@bms-carvolf/core/features/claims/hold";
+import { db } from "@bms-carvolf/core/server/db";
 import { JobStrip } from "@/features/jobs/job-strip";
 import { EstimateDecisionButtons, EstimateHeaderActions } from "@/features/estimates/estimate-actions";
 import { EstimateLines } from "@/features/estimates/estimate-lines";
@@ -34,6 +36,8 @@ export default async function EstimatePage({ params }: Props) {
   if (!data) notFound();
   const { estimate: e, job, lines, versions, workOrder } = data;
   const [gstin, settings, claim] = await Promise.all([issuerGstin(job.branchId), getDocumentSettings(ctx.garage.id), jobClaim(ctx, job.id)]);
+  const hold = !workOrder && job.productKey === "body_shop" ? await insurerHold(db, ctx.garage.id, job.id) : null;
+  const decided = e.isCurrent && claim?.claim?.decidedLines.length ? claim.claim.decidedLines : null;
   const now = new Date();
   const status = displayStatus(e, now);
   const label = estimateLabel(e.number, e.version);
@@ -88,7 +92,7 @@ export default async function EstimatePage({ params }: Props) {
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="flex min-w-0 flex-col gap-4">
           <Card className="gap-0 py-0">
-            <EstimateLines lines={lines} withGst={e.withGst} />
+            <EstimateLines lines={lines} withGst={e.withGst} decided={decided} />
             <div className="flex justify-end border-t border-border p-4">
               <dl className="flex w-full max-w-xs flex-col gap-2 text-sm">
                 {row("Labour", buckets.labour)}
@@ -149,7 +153,7 @@ export default async function EstimatePage({ params }: Props) {
                 </p>
               )}
               {e.isCurrent && jobOpen && canEdit && (status === "sent" || status === "expired") && (
-                <EstimateDecisionButtons estimateId={e.id} label={label} jobNumber={job.jobNumber} workOrderNumber={workOrder?.number ?? null} expired={status === "expired"} />
+                <EstimateDecisionButtons estimateId={e.id} label={label} jobNumber={job.jobNumber} workOrderNumber={workOrder?.number ?? null} expired={status === "expired"} hold={hold} />
               )}
               {workOrder && (
                 <p>
@@ -162,7 +166,7 @@ export default async function EstimatePage({ params }: Props) {
             </CardContent>
           </Card>
 
-          <JobClaimCard jobId={job.id} data={claim} />
+          <JobClaimCard jobId={job.id} data={claim} lines={e.isCurrent ? lines : undefined} />
 
           <Card>
             <CardHeader>

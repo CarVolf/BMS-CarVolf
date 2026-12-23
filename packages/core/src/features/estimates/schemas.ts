@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { BODY_ACTIONS, BODY_PANELS, type BodyAction, type BodyPanel } from "../../config/body-panels";
 import { RWR_REASONS } from "../../config/checklists";
 import { documentTotals, lineAmounts, rupeesToPaise, type DocumentTotals } from "../../lib/money";
 import { fromMilli, toMilli } from "../../lib/quantity";
@@ -77,6 +78,12 @@ const optionalMinutes = z
 
 const description = z.string().trim().max(200, "Keep it under 200 characters.");
 
+/** Body Shop lines: which panel and what is done to it. Left out by other jobs and older clients. */
+const bodyShape = {
+  panel: z.enum(Object.keys(BODY_PANELS) as [BodyPanel, ...BodyPanel[]]).or(z.literal("").transform(() => undefined)).optional(),
+  bodyAction: z.enum(Object.keys(BODY_ACTIONS) as [BodyAction, ...BodyAction[]]).or(z.literal("").transform(() => undefined)).optional(),
+};
+
 export const serviceLineSchema = z
   .object({
     /** true = typed by hand; false = picked from the garage's service catalogue. */
@@ -86,6 +93,7 @@ export const serviceLineSchema = z
     minutes: optionalMinutes,
     unitPrice: rupees("price"),
     taxRate: taxRateBp,
+    ...bodyShape,
   })
   .superRefine((v, ctx) => {
     if (!v.custom && !/^[0-9a-f-]{36}$/i.test(v.garageServiceId)) ctx.addIssue({ code: "custom", path: ["garageServiceId"], message: "Choose a service." });
@@ -100,6 +108,7 @@ export const partLineSchema = z
     quantity: positiveQty,
     unitPrice: rupees("price"),
     taxRate: taxRateBp,
+    ...bodyShape,
   })
   .superRefine((v, ctx) => {
     if (!v.partId && !v.description) ctx.addIssue({ code: "custom", path: ["partId"], message: "Choose a part, or type its name." });
@@ -113,6 +122,7 @@ export const chargeLineSchema = z.object({
   description: description.min(1, "Describe the charge, e.g. Towing or Diagnosis."),
   unitPrice: rupees("amount"),
   taxRate: taxRateBp,
+  ...bodyShape,
 });
 
 export const DISCOUNT_MODES = ["amount", "percent"] as const;
@@ -139,18 +149,20 @@ export function checkLines(v: LinesShapeValues, ctx: z.RefinementCtx, opts: { no
     ctx.addIssue({ code: "custom", path: ["services"], message: "Add at least one service, part or charge." });
   }
   const seen = new Set<string>();
+  // The same work on two panels is two lines.
+  const on = (l: { panel?: string }) => (l.panel ? `@${l.panel}` : "");
   v.services.forEach((s, i) => {
-    const key = s.custom ? `desc:${s.description.toLowerCase()}` : `svc:${s.garageServiceId}`;
+    const key = s.custom ? `desc:${s.description.toLowerCase()}${on(s)}` : `svc:${s.garageServiceId}${on(s)}`;
     if (seen.has(key)) ctx.addIssue({ code: "custom", path: ["services", i, s.custom ? "description" : "garageServiceId"], message: `This service is already on the ${noun}.` });
     seen.add(key);
   });
   v.parts.forEach((p, i) => {
-    const key = p.partId ? `part:${p.partId}` : `partdesc:${p.description.toLowerCase()}`;
+    const key = p.partId ? `part:${p.partId}${on(p)}` : `partdesc:${p.description.toLowerCase()}${on(p)}`;
     if (seen.has(key)) ctx.addIssue({ code: "custom", path: ["parts", i, "partId"], message: `This part is already on the ${noun}. Change that line's quantity instead.` });
     seen.add(key);
   });
   v.charges.forEach((c, i) => {
-    const key = `${c.kind}:${c.description.toLowerCase()}`;
+    const key = `${c.kind}:${c.description.toLowerCase()}${on(c)}`;
     if (seen.has(key)) ctx.addIssue({ code: "custom", path: ["charges", i, "description"], message: `This charge is already on the ${noun}.` });
     seen.add(key);
   });
@@ -203,6 +215,9 @@ export type EstimateLineDraft = {
   /** Basis points, as chosen. Ignored (charged at 0) when the estimate is without GST. */
   taxRate: number;
   minutes: number | null;
+  /** Body Shop lines only; dropped when the job is for another line. */
+  panel?: BodyPanel | null;
+  bodyAction?: BodyAction | null;
 };
 
 export type PricedEstimateLine = EstimateLineDraft & {
@@ -214,6 +229,9 @@ export type PricedEstimateLine = EstimateLineDraft & {
   taxAmount: number;
   total: number;
 };
+
+/** Only when set, so other jobs' lines look as they always have. */
+const bodyOf = (l: { panel?: BodyPanel; bodyAction?: BodyAction }) => ({ ...(l.panel ? { panel: l.panel } : {}), ...(l.bodyAction ? { bodyAction: l.bodyAction } : {}) });
 
 /** Services first, then parts, then labour/other charges: the order on the estimate and the job card. */
 export function formLines(v: Pick<EstimateValues, "services" | "parts" | "charges">): EstimateLineDraft[] {
@@ -227,6 +245,7 @@ export function formLines(v: Pick<EstimateValues, "services" | "parts" | "charge
       unitPrice: s.unitPrice,
       taxRate: s.taxRate,
       minutes: s.minutes,
+      ...bodyOf(s),
     })),
     ...v.parts.map((p) => ({
       kind: "part" as const,
@@ -237,6 +256,7 @@ export function formLines(v: Pick<EstimateValues, "services" | "parts" | "charge
       unitPrice: p.unitPrice,
       taxRate: p.taxRate,
       minutes: null,
+      ...bodyOf(p),
     })),
     ...v.charges.map((c) => ({
       kind: c.kind,
@@ -247,6 +267,7 @@ export function formLines(v: Pick<EstimateValues, "services" | "parts" | "charge
       unitPrice: c.unitPrice,
       taxRate: c.taxRate,
       minutes: null,
+      ...bodyOf(c),
     })),
   ];
 }

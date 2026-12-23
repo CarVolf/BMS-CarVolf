@@ -1,4 +1,5 @@
 import "server-only";
+import { insurerHold } from "../claims/hold";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { inspection, inspectionItem, part, staff } from "@bms-carvolf/database/schema";
 
@@ -170,7 +171,9 @@ export async function completeInspection(tx: Tx, ctx: ServiceActor, id: string, 
 
   const existing = await findWorkOrderForJob(tx, g, job.id);
   let workOrder: { id: string; number: string; status: string; pending: number } | null = null;
-  if (!existing) {
+  // The insurer decides before repairs: the inspection still counts, and the estimate comes next.
+  const hold = existing ? null : await insurerHold(tx, g, job.id);
+  if (!existing && !hold) {
     const plan = planJobSheet(rows, parts);
     workOrder = await createWorkOrder(tx, ctx, {
       jobId: job.id,
@@ -190,7 +193,9 @@ export async function completeInspection(tx: Tx, ctx: ServiceActor, id: string, 
   const counts = { ok: 0, attention: 0, issue: 0 };
   for (const r of rows) counts[r.result!]++;
   const resultText = `${counts.ok} OK, ${counts.attention} attention, ${counts.issue} issue`;
-  if (PRE_SERVICE_STAGES.includes(job.stage)) {
+  if (hold) {
+    await setJobStage(tx, ctx, job, "estimate", `Waiting for the insurer after ${ins.number}`);
+  } else if (PRE_SERVICE_STAGES.includes(job.stage)) {
     await setJobStage(tx, ctx, job, "in_service", workOrder ? `Job card ${workOrder.number} opened from ${ins.number}` : `Moved to service after ${ins.number}`);
   }
   await addJobEvent(tx, ctx, job.id, "inspection_completed", `Inspection ${ins.number} completed: ${resultText}`, {
@@ -204,6 +209,6 @@ export async function completeInspection(tx: Tx, ctx: ServiceActor, id: string, 
     entityId: id,
     summary: `Completed ${ins.number} for ${job.jobNumber} (${resultText})${workOrder ? `; opened ${workOrder.number}` : ""}`,
   });
-  return { number: ins.number, jobId: job.id, workOrder, existingWorkOrder: existing };
+  return { number: ins.number, jobId: job.id, workOrder, existingWorkOrder: existing, waitsForInsurer: Boolean(hold) };
 }
 

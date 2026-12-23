@@ -1,3 +1,4 @@
+import { bodyWork } from "@bms-carvolf/core/config/body-panels";
 import { customerRows, vehicleRows } from "@/components/documents/party-rows";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -272,6 +273,7 @@ function LineSection({
               <td>{i + 1}</td>
               <td>
                 <div>{l.description}</div>
+                {bodyWork(l) && <div className="muted">{bodyWork(l)}</div>}
                 {l.partNumber && (
                   <div className="muted font-mono text-[11px]">
                     {l.partNumber}

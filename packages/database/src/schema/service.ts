@@ -235,6 +235,17 @@ const pricedLine = () => ({
   sortOrder: smallint().notNull().default(0),
 });
 
+/**
+ * Body Shop lines only. `lineRef` stays with a line through saves, revisions and onto the job card, so
+ * what the insurer approved can be found again; empty on other jobs and on lines added by hand to a card.
+ */
+const bodyLine = () => ({
+  lineRef: uuid(),
+  panel: text(),
+  /** repair, replace or paint. */
+  bodyAction: text(),
+});
+
 export const estimateLine = pgTable(
   "estimate_line",
   {
@@ -243,6 +254,7 @@ export const estimateLine = pgTable(
       .notNull()
       .references(() => estimate.id, { onDelete: "cascade" }),
     minutes: integer(),
+    ...bodyLine(),
     ...pricedLine(),
   },
   (t) => [index("estimate_line_estimate_idx").on(t.estimateId, t.sortOrder), index("estimate_line_part_idx").on(t.partId)],
@@ -324,6 +336,7 @@ export const workOrderLine = pgTable(
     batchId: uuid().references(() => stockBatch.id, { onDelete: "set null" }),
     /** Why expired stock may be used for this line; given by someone with the Inventory settings right. */
     expiredReason: text(),
+    ...bodyLine(),
     ...pricedLine(),
   },
   (t) => [

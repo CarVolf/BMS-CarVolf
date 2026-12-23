@@ -1,7 +1,7 @@
 import "server-only";
-import { and, asc, count, desc, eq, exists, ilike, inArray, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, notInArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { branch, customer, estimate, estimateLine, insuranceClaim, insurer, job, user, vehicle, workOrder } from "@bms-carvolf/database/schema";
+import { branch, claimLine, customer, estimate, estimateLine, insuranceClaim, insurer, job, user, vehicle, workOrder } from "@bms-carvolf/database/schema";
 import { liveInGarage } from "@bms-carvolf/database/scope";
 import { can } from "@bms-carvolf/authorization/access";
 import { db } from "../../server/db";
@@ -12,7 +12,7 @@ import { registrationKey } from "../../lib/numbering";
 import { isUuid } from "../../lib/validation";
 import { getJobSummary, getJobTimeline } from "../jobs/queries";
 import { CLOSED_STAGES } from "../jobs/service";
-import { isOpenClaim, type ClaimKind, type ClaimStatus } from "./schemas";
+import { canDecide, decisionTotals, isOpenClaim, type ClaimKind, type ClaimStatus, type DecidedLine } from "./schemas";
 import { billed } from "./service";
 
 /* Insurance claim reads, limited to the branches the person works at. */
@@ -22,6 +22,11 @@ export const CLAIM_SORT = ["opened", "accident"] as const;
 const branchIds = (ctx: GarageContext) => ctx.branches.map((b) => b.id);
 const like = (q: string) => `%${q.replace(/[\\%_]/g, "\\$&")}%`;
 const tpa = alias(insurer, "claim_tpa");
+const decider = alias(user, "claim_decider");
+
+async function claimDecision(garageId: string, claimId: string): Promise<DecidedLine[]> {
+  return db.select().from(claimLine).where(and(eq(claimLine.claimId, claimId), eq(claimLine.garageId, garageId))).orderBy(asc(claimLine.sortOrder));
+}
 
 export type ClaimRow = {
   id: string;
@@ -197,15 +202,15 @@ export async function claimableJob(ctx: GarageContext, jobId: string): Promise<C
 }
 
 /** The claim of a job, for the job card and the estimate. Null when there is nothing to show the person. */
-export async function jobClaim(ctx: GarageContext, jobId: string): Promise<{ claim: { id: string; number: string; status: ClaimStatus; insurerName: string } | null; canAdd: boolean } | null> {
+export async function jobClaim(ctx: GarageContext, jobId: string): Promise<{ claim: { id: string; number: string; status: ClaimStatus; kind: ClaimKind; excess: number; insurerName: string; decidedLines: DecidedLine[] } | null; canAdd: boolean } | null> {
   if (!can(ctx.access, "claims")) return null;
   const [row] = await db
-    .select({ id: insuranceClaim.id, number: insuranceClaim.number, status: insuranceClaim.status, insurerName: insurer.name })
+    .select({ id: insuranceClaim.id, number: insuranceClaim.number, status: insuranceClaim.status, kind: insuranceClaim.kind, excess: insuranceClaim.excess, insurerName: insurer.name })
     .from(insuranceClaim)
     .innerJoin(insurer, eq(insurer.id, insuranceClaim.insurerId))
     .innerJoin(job, eq(job.id, insuranceClaim.jobId))
     .where(and(eq(insuranceClaim.jobId, jobId), eq(insuranceClaim.garageId, ctx.garage.id), inArray(job.branchId, branchIds(ctx))));
-  if (row) return { claim: row, canAdd: false };
+  if (row) return { claim: { ...row, decidedLines: isOpenClaim(row.status) ? [] : await claimDecision(ctx.garage.id, row.id) }, canAdd: false };
   if (!can(ctx.access, "claims", "create")) return null;
   const target = await claimableJob(ctx, jobId);
   return target && !target.problem ? { claim: null, canAdd: true } : null;
@@ -218,17 +223,18 @@ export async function getClaim(id: string) {
   const g = ctx.garage.id;
   if (!isUuid(id)) return null;
   const [row] = await db
-    .select({ claim: insuranceClaim, insurerName: insurer.name, tpaName: tpa.name, branch: { id: branch.id, name: branch.name }, productKey: job.productKey, openedBy: user.name })
+    .select({ claim: insuranceClaim, insurerName: insurer.name, tpaName: tpa.name, branch: { id: branch.id, name: branch.name }, productKey: job.productKey, openedBy: user.name, decidedByName: decider.name })
     .from(insuranceClaim)
     .innerJoin(job, eq(job.id, insuranceClaim.jobId))
     .innerJoin(branch, eq(branch.id, job.branchId))
     .innerJoin(insurer, eq(insurer.id, insuranceClaim.insurerId))
     .leftJoin(tpa, eq(tpa.id, insuranceClaim.tpaId))
     .leftJoin(user, eq(user.id, insuranceClaim.createdBy))
+    .leftJoin(decider, eq(decider.id, insuranceClaim.decidedBy))
     .where(and(eq(insuranceClaim.id, id), eq(insuranceClaim.garageId, g), inArray(job.branchId, branchIds(ctx))));
   if (!row) return null;
   const jobId = row.claim.jobId;
-  const [summary, timeline, isBilled, [currentEstimate], [sheet]] = await Promise.all([
+  const [summary, timeline, isBilled, [currentEstimate], [sheet], decidedLines] = await Promise.all([
     getJobSummary(g, jobId),
     getJobTimeline(g, jobId),
     billed(db, g, jobId),
@@ -237,7 +243,7 @@ export async function getClaim(id: string) {
         id: estimate.id,
         number: estimate.number,
         version: estimate.version,
-        hasLines: exists(db.select({ id: estimateLine.id }).from(estimateLine).where(eq(estimateLine.estimateId, estimate.id))).mapWith(Boolean),
+        status: estimate.status,
       })
       .from(estimate)
       .where(and(eq(estimate.garageId, g), eq(estimate.jobId, jobId), eq(estimate.isCurrent, true)))
@@ -248,8 +254,10 @@ export async function getClaim(id: string) {
       .where(and(eq(workOrder.garageId, g), eq(workOrder.jobId, jobId), notInArray(workOrder.status, ["cancelled"])))
       .orderBy(desc(workOrder.createdAt))
       .limit(1),
+    claimDecision(g, id),
   ]);
   if (!summary) return null;
+  const lines = currentEstimate ? await db.select().from(estimateLine).where(eq(estimateLine.estimateId, currentEstimate.id)).orderBy(asc(estimateLine.sortOrder)) : [];
   const closed = CLOSED_STAGES.includes(summary.stage);
   /** Why nothing on the claim can change now; null when it can. */
   const locked = closed
@@ -257,17 +265,37 @@ export async function getClaim(id: string) {
     : lineOffAt(ctx, row.branch.id, row.productKey)
       ? "This branch doesn't do Body Shop work any more, so its claims can't change."
       : null;
+  // What stops the insurer's decision from being recorded now, in words.
+  const waitsFor = locked
+    ? locked
+    : isBilled
+      ? "The job has an invoice, so the decision can't change."
+      : !canDecide(row.claim.status)
+        ? "Record it once the claim is marked Estimate Sent."
+        : !currentEstimate || currentEstimate.status === "draft"
+          ? "Send the estimate first: a draft can still change."
+          : currentEstimate.status === "rejected"
+            ? "The customer rejected the estimate. Revise it first."
+            : null;
   return {
     claim: row.claim,
+    canDecide: waitsFor === null && lines.length > 0 && lines.every((l) => l.lineRef),
+    waitsFor,
     insurerName: row.insurerName,
     tpaName: row.tpaName,
     branch: row.branch,
     openedBy: row.openedBy,
     job: summary,
     timeline,
-    estimate: currentEstimate ?? null,
+    estimate: currentEstimate ? { ...currentEstimate, hasLines: lines.length > 0 } : null,
+    lines,
+    /** What the insurer approved, as they saw each line. */
+    decidedLines,
+    decidedByName: row.decidedByName,
+    totals: decisionTotals(lines, decidedLines),
     jobCard: sheet ?? null,
     billed: isBilled,
+    /** The insurer has decided at least once. */
     decided: !isOpenClaim(row.claim.status),
     locked,
   };

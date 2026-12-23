@@ -7,7 +7,7 @@ import { Pool } from "pg";
 import * as schema from "@bms-carvolf/database/schema";
 import type { Db } from "@bms-carvolf/core/server/db";
 import type { ClaimDetailsInput, NewClaimFormInput } from "@bms-carvolf/core/features/claims/schemas";
-import { createEstimate } from "@bms-carvolf/core/features/estimates/service";
+import { createEstimate, sendEstimate } from "@bms-carvolf/core/features/estimates/service";
 import { checkInVehicle } from "@bms-carvolf/core/features/jobs/service";
 import { roleTemplate } from "@bms-carvolf/config/role-templates";
 
@@ -202,6 +202,35 @@ describe.skipIf(!url)("claim screens (integration)", () => {
     expect(await actions.addClaimAction(job.id, details())).toMatchObject({ ok: true });
     expect((await queries.claimStart(me(), job.vehicleId)).addTo).toBeNull();
     expect(await queries.claimStart({ ...stranger, access: me().access } as never, v.vehicleId)).toMatchObject({ policyNo: "", addTo: null });
+  });
+
+  it("records the decision for those with the edit right, and shows its amounts only with claim rights", async () => {
+    const id = await open();
+    const jobId = (await queries.getClaim(id))!.job.id;
+    const e = await estimateFor(jobId);
+    expect((await queries.getClaim(id))!).toMatchObject({ canDecide: false, waitsFor: expect.stringMatching(/marked Estimate Sent/) });
+    await actions.moveClaimAction(id, "estimate_sent");
+    expect((await queries.getClaim(id))!).toMatchObject({ canDecide: false, waitsFor: expect.stringMatching(/Send the estimate/) });
+    await db.transaction((tx) => sendEstimate(tx, me(), e.id));
+    const c = (await queries.getClaim(id))!;
+    expect(c).toMatchObject({ canDecide: true, waitsFor: null, decided: false });
+    const input = (approved: string) => ({ estimateId: e.id, lines: [{ lineRef: c.lines[0]!.lineRef!, approved, note: "Depreciation" }] });
+    as(["view", "create", "delete", "export"]);
+    expect(await actions.recordDecisionAction(id, input("0"))).toMatchObject({ ok: false, message: expect.stringMatching(/permission/) });
+    expect(await actions.reinspectClaimAction(id)).toMatchObject({ ok: false, message: expect.stringMatching(/permission/) });
+    as(["view", "edit"]);
+    expect(await actions.recordDecisionAction(id, input(""))).toMatchObject({ ok: false, fieldErrors: { "lines.0.approved": [expect.any(String)] } });
+    expect(await actions.recordDecisionAction(id, input("5,000.01"))).toMatchObject({ ok: false, message: expect.stringMatching(/can't approve more/) });
+    as(FULL, stranger);
+    expect(await actions.recordDecisionAction(id, input("0"))).toMatchObject({ ok: false });
+    as(["view", "edit"], { branches: base.branches.slice(1) });
+    expect(await actions.recordDecisionAction(id, input("0"))).toMatchObject({ ok: false });
+    as(["view", "edit"]);
+    expect(await actions.recordDecisionAction(id, input("2,500"))).toMatchObject({ ok: true, message: expect.stringMatching(/Partly Approved/) });
+    expect((await queries.getClaim(id))!).toMatchObject({ decided: true, decidedByName: "Advisor", totals: { approved: 2500_00, notApproved: 2500_00, waiting: [] }, decidedLines: [{ note: "Depreciation" }] });
+    expect(await queries.jobClaim(me(), jobId)).toMatchObject({ claim: { decidedLines: [{ approved: 2500_00 }] } });
+    as([]);
+    expect(await queries.jobClaim(me(), jobId)).toBeNull();
   });
 
   it("says why a job can't have a claim", async () => {

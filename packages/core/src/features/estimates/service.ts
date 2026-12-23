@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { branch, customer, estimate, estimateLine, garage, garageService, job, part } from "@bms-carvolf/database/schema";
 
@@ -6,10 +7,11 @@ import { allocateNumber } from "../../server/db/sequence";
 import type { Tx } from "../../server/db/types";
 import { logActivity } from "../../server/audit";
 import { actingStaffId } from "../../lib/support";
+import { withPanel } from "../../config/body-panels";
 import { RWR_REASONS } from "../../config/checklists";
 import { formatDate, formatINR } from "@bms-carvolf/utils/format";
 import { addJobEvent, CLOSED_STAGES, lockJob, returnWithoutRepair, setJobStage, type JobRow, type ServiceActor } from "../jobs/service";
-import { createWorkOrder, findWorkOrderForJob, syncWorkOrderLines, type PricedLineDraft } from "../job-sheets/service";
+import { createWorkOrder, findWorkOrderForJob, lineKey, syncWorkOrderLines, type PricedLineDraft } from "../job-sheets/service";
 import { getDocumentSettings } from "../settings/settings-store";
 import { notify } from "../notifications/notify";
 import {
@@ -136,11 +138,33 @@ async function resolveLines(tx: Tx, garageId: string, branchId: string, lines: E
   });
 }
 
-/** Price, then (re)write the estimate's lines and totals. */
-async function writeLines(tx: Tx, garageId: string, j: JobRow, estimateId: string, input: EstimateDraftInput) {
+/**
+ * Lasting references for a Body Shop estimate's lines. The same work on the same panel keeps its
+ * reference, then the same work on another panel (a correction: a fitted part must stay one line), and
+ * the rest are new. Worked out here rather than sent by the form, so no client can point a line at
+ * another line's approval.
+ */
+async function lineRefs(tx: Tx, previousId: string, lines: EstimateLineDraft[]): Promise<string[]> {
+  const before = await tx.select().from(estimateLine).where(eq(estimateLine.estimateId, previousId)).orderBy(asc(estimateLine.sortOrder));
+  const free = before.filter((l) => l.lineRef);
+  const refs: (string | undefined)[] = lines.map(() => undefined);
+  for (const samePanel of [true, false]) {
+    lines.forEach((l, i) => {
+      if (refs[i]) return;
+      const at = free.findIndex((b) => lineKey(b) === lineKey(l) && (!samePanel || (b.panel ?? null) === (l.panel ?? null)));
+      if (at >= 0) refs[i] = free.splice(at, 1)[0]!.lineRef!;
+    });
+  }
+  return refs.map((r) => r ?? randomUUID());
+}
+
+/** Price, then (re)write the estimate's lines and totals. `previousId`: the version these lines follow on from. */
+async function writeLines(tx: Tx, garageId: string, j: JobRow, estimateId: string, input: EstimateDraftInput, previousId = estimateId) {
   const resolved = await resolveLines(tx, garageId, j.branchId, input.lines);
   const discount = resolveDiscount(subtotalOf(resolved), input.discountMode, input.discountValue);
   const priced = priceEstimate(resolved, { discount, withGst: input.withGst, interState: await jobInterState(tx, garageId, j) });
+  const body = j.productKey === "body_shop";
+  const refs = body ? await lineRefs(tx, previousId, priced.lines) : [];
   await tx.delete(estimateLine).where(eq(estimateLine.estimateId, estimateId));
   await tx.insert(estimateLine).values(
     priced.lines.map((l, i) => ({
@@ -160,6 +184,7 @@ async function writeLines(tx: Tx, garageId: string, j: JobRow, estimateId: strin
       taxAmount: l.taxAmount,
       total: l.total,
       minutes: l.minutes,
+      ...(body ? { lineRef: refs[i], panel: l.panel ?? null, bodyAction: l.bodyAction ?? null } : {}),
       sortOrder: i,
     })),
   );
@@ -240,7 +265,7 @@ export async function updateEstimate(tx: Tx, ctx: ServiceActor, estimateId: stri
     .values({ garageId: g, jobId: e.jobId, number: e.number, version, isCurrent: true, status: "draft", withGst: input.withGst, notes: input.notes, preparedBy: actingStaffId(ctx) })
     .returning({ id: estimate.id });
   const id = row!.id;
-  const totals = await writeLines(tx, g, j, id, input);
+  const totals = await writeLines(tx, g, j, id, input, e.id);
   const label = estimateLabel(e.number, version);
   await addJobEvent(tx, ctx, e.jobId, "estimate_revised", `Estimate revised to ${label}`, { estimateId: id, previousId: e.id, total: totals.total });
   await logActivity(tx, ctx, {
@@ -301,6 +326,9 @@ export async function approveEstimate(tx: Tx, ctx: ServiceActor, estimateId: str
     unitPrice: l.unitPrice,
     discount: l.discount,
     taxRate: l.taxRate,
+    lineRef: l.lineRef,
+    panel: l.panel,
+    bodyAction: l.bodyAction,
   }));
 
   await tx.update(estimate).set({ status: "approved", decidedAt: sql`now()`, updatedAt: sql`now()` }).where(eq(estimate.id, e.id));
@@ -315,7 +343,7 @@ export async function approveEstimate(tx: Tx, ctx: ServiceActor, estimateId: str
       jobId: e.jobId,
       source: "estimate",
       sourceEstimateId: e.id,
-      tasks: lines.filter((l) => l.kind === "service").map((l) => ({ title: l.description, estimatedMinutes: l.minutes })),
+      tasks: lines.filter((l) => l.kind === "service").map((l) => ({ title: withPanel(l.description, l.panel), estimatedMinutes: l.minutes })),
       lines: drafts,
     });
     workOrder = { id: r.id, number: r.number, created: true, pending: r.pending };

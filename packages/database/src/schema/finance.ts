@@ -213,6 +213,9 @@ export const insuranceClaim = pgTable(
     surveyNotes: text(),
     /** Compulsory excess: what the policy leaves to the customer whatever is approved. */
     excess: money().notNull().default(0),
+    /** The insurer's latest decision: when it was recorded and by whom. Its amounts are in claim_line. */
+    decidedAt: tstz(),
+    decidedBy: text().references(() => user.id, { onDelete: "set null" }),
     createdBy: text().references(() => user.id, { onDelete: "set null" }),
     ...timestamps,
   },
@@ -222,5 +225,39 @@ export const insuranceClaim = pgTable(
     index("insurance_claim_insurer_idx").on(t.insurerId),
     index("insurance_claim_tpa_idx").on(t.tpaId),
     check("insurance_claim_excess", sql`${t.excess} >= 0`),
+  ],
+);
+
+/**
+ * What the insurer approved for one estimate line, with the line as they saw it. Not tied to the
+ * estimate line's row, which every save rewrites: `lineRef` finds it. The approval counts only while
+ * the line's panel, action, quantity and amounts are still these.
+ */
+export const claimLine = pgTable(
+  "claim_line",
+  {
+    id: pk(),
+    garageId: garageId(),
+    claimId: uuid()
+      .notNull()
+      .references(() => insuranceClaim.id, { onDelete: "cascade" }),
+    lineRef: uuid().notNull(),
+    description: text().notNull(),
+    panel: text(),
+    bodyAction: text(),
+    quantity: qty().notNull(),
+    unitPrice: money().notNull(),
+    /** The line before GST, after its share of the discount: the most that can be approved. */
+    taxableAmount: money().notNull(),
+    /** Before GST. */
+    approved: money().notNull(),
+    note: text(),
+    sortOrder: smallint().notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("claim_line_claim_ref_uq").on(t.claimId, t.lineRef),
+    index("claim_line_garage_idx").on(t.garageId),
+    check("claim_line_approved", sql`${t.approved} >= 0 and ${t.approved} <= ${t.taxableAmount}`),
   ],
 );

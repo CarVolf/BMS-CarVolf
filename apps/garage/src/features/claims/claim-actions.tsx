@@ -16,7 +16,7 @@ import { Input } from "@bms-carvolf/ui/input";
 import { Presence } from "@bms-carvolf/ui/presence";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@bms-carvolf/ui/sheet";
 import { Textarea } from "@bms-carvolf/ui/textarea";
-import { moveClaimAction, removeClaimAction, saveSurveyAction } from "@bms-carvolf/core/features/claims/actions";
+import { moveClaimAction, reinspectClaimAction, removeClaimAction, saveSurveyAction } from "@bms-carvolf/core/features/claims/actions";
 import { CLAIM_STATUSES, claimSurveySchema, OPEN_CLAIM_STEPS, type ClaimSurveyInput, type OpenClaimStep } from "@bms-carvolf/core/features/claims/schemas";
 
 /** Edit and Remove, in the claim's header. */
@@ -81,6 +81,30 @@ export function ClaimStepButtons({ id, status, hasEstimate }: { id: string; stat
         ),
       )}
     </div>
+  );
+}
+
+/** The insurer wants another look while repairs run. Recording their next decision ends it. */
+export function ReinspectButton({ id }: { id: string }) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      className="self-start"
+      disabled={pending}
+      onClick={() =>
+        startTransition(async () => {
+          const r = await reinspectClaimAction(id);
+          if (!r.ok) return void toast.error(r.message);
+          toast.success(r.message);
+          router.refresh();
+        })
+      }
+    >
+      Mark Re-Inspection
+    </Button>
   );
 }
 

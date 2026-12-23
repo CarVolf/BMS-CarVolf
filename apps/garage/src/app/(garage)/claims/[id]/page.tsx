@@ -5,7 +5,8 @@ import { Lock } from "lucide-react";
 import { StatusBadge } from "@/components/carvolf/status-badge";
 import { DetailList } from "@/components/layout/detail-list";
 import { PageHeader } from "@/components/layout/page-header";
-import { ClaimHeaderActions, ClaimStepButtons, SurveyButton } from "@/features/claims/claim-actions";
+import { ClaimHeaderActions, ClaimStepButtons, ReinspectButton, SurveyButton } from "@/features/claims/claim-actions";
+import { DecisionCard } from "@/features/claims/decision-card";
 import { JobStrip } from "@/features/jobs/job-strip";
 import { JobTimeline } from "@/features/jobs/job-timeline";
 import { Button } from "@bms-carvolf/ui/button";
@@ -105,6 +106,7 @@ export default async function ClaimPage({ params }: PageProps<"/claims/[id]">) {
               )}
             </CardContent>
           </Card>
+          <DecisionCard data={data} canEdit={canEdit} />
           <Card>
             <CardHeader>
               <CardTitle>Timeline</CardTitle>
@@ -131,6 +133,7 @@ export default async function ClaimPage({ params }: PageProps<"/claims/[id]">) {
                   {!estimate?.hasLines && c.status !== "estimate_sent" && <p className="text-sm text-muted-foreground">Estimate Sent needs an estimate for {job.jobNumber}.</p>}
                 </>
               )}
+              {canEdit && (c.status === "approved" || c.status === "partly_approved") && <ReinspectButton id={id} />}
             </CardContent>
           </Card>
           <Card>

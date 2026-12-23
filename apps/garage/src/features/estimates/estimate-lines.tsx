@@ -3,7 +3,14 @@ import { formatRateBp } from "@bms-carvolf/core/features/settings/settings-schem
 import { formatDuration, formatINR } from "@bms-carvolf/utils/format";
 import { formatQty } from "@bms-carvolf/core/lib/quantity";
 import { CHARGE_KIND_LABELS, lineGross } from "@bms-carvolf/core/features/estimates/schemas";
+import { bodyWork } from "@bms-carvolf/core/config/body-panels";
+import { standingApproval, type DecidedLine } from "@bms-carvolf/core/features/claims/schemas";
 import type { EstimateLineRow } from "@bms-carvolf/core/features/estimates/queries";
+
+function approvedText(l: EstimateLineRow, decided: DecidedLine[]) {
+  const a = standingApproval(l, decided);
+  return a === null ? "Not decided" : formatINR(a / 100);
+}
 
 const SECTIONS = [
   { key: "services", title: "Services", match: (k: string) => k === "service" },
@@ -11,8 +18,11 @@ const SECTIONS = [
   { key: "charges", title: "Service & Other Charges", match: (k: string) => k === "labour" || k === "other" },
 ] as const;
 
-/** Read-only line tables for the detail page: one block per section, amounts before discount and tax. */
-export function EstimateLines({ lines, withGst }: { lines: EstimateLineRow[]; withGst: boolean }) {
+/**
+ * Read-only line tables for the detail page: one block per section, amounts before discount and tax.
+ * `decided`: what the insurer approved, for someone who may see it; adds a column, before GST.
+ */
+export function EstimateLines({ lines, withGst, decided }: { lines: EstimateLineRow[]; withGst: boolean; decided?: DecidedLine[] | null }) {
   return (
     <>
       {SECTIONS.map((s) => {
@@ -35,6 +45,7 @@ export function EstimateLines({ lines, withGst }: { lines: EstimateLineRow[]; wi
                     <TableHead className="text-right">Price</TableHead>
                     {withGst && <TableHead className="text-right">GST</TableHead>}
                     <TableHead className="text-right">Amount</TableHead>
+                    {decided && <TableHead className="text-right">Insurer Approved</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -42,6 +53,7 @@ export function EstimateLines({ lines, withGst }: { lines: EstimateLineRow[]; wi
                     <TableRow key={l.id}>
                       <TableCell>
                         <div className="text-sm font-medium">{l.description}</div>
+                        {bodyWork(l) && <div className="text-xs text-muted-foreground">{bodyWork(l)}</div>}
                         <div className="text-xs text-muted-foreground">
                           {l.partNumber && <span className="font-mono">{l.partNumber}</span>}
                           {l.partNumber && l.hsnSac ? " · " : ""}
@@ -61,6 +73,7 @@ export function EstimateLines({ lines, withGst }: { lines: EstimateLineRow[]; wi
                       <TableCell className="text-right tabular-nums whitespace-nowrap">{formatINR(l.unitPrice / 100)}</TableCell>
                       {withGst && <TableCell className="text-right tabular-nums">{formatRateBp(l.taxRate)}</TableCell>}
                       <TableCell className="text-right tabular-nums whitespace-nowrap">{formatINR(lineGross(l) / 100)}</TableCell>
+                      {decided && <TableCell className="text-right tabular-nums whitespace-nowrap">{approvedText(l, decided)}</TableCell>}
                     </TableRow>
                   ))}
                 </TableBody>

@@ -249,7 +249,9 @@ Body Shop only, and hidden until that line is released (`docs/architecture/body-
 - **New Claim** `/claims/new`: the vehicle and customer steps of Create Job Card (`visit-vehicle.tsx`, `visit-party.tsx`), the visit (complaint, odometer, source, advisor) and the insurance. The policy number, and the insurer when the vehicle's typed name points at one, come from the vehicle and never replace what someone typed. Opens a Body Shop visit at the estimate stage, with no job card. `?vehicle=` preselects a vehicle.
 - **Add to a job** `/claims/new?job=`: only the insurance part, for a body job without a claim or an invoice. Offered on the job card, on the estimate, and by New Claim when the vehicle already has such a job open.
 - **Claim** `/claims/[id]`: status with buttons to the other steps (Estimate Sent waits for an estimate), insurance details, survey, timeline, and links to the vehicle, estimate and job card for those who may open them. Edit, and Remove Claim with a reason. A closed job locks the claim; an invoice fixes the insurer, type and excess.
-- Not here yet: what the insurer approves, and split invoices (plan, step 3.2).
+- **Insurer's Decision** `/claims/[id]/decision`: the amount approved for each line of the sent estimate, before GST, with a note. Fill a line or all of them in full. The status follows from the amounts. The claim's page shows the result against the current estimate and names lines that need deciding again.
+- **On the job:** lines of a Body Shop estimate have a panel and the work (repair, replace, paint), and the same work can be on several panels. The estimate shows an Insurer Approved column and what is left for the customer. A cashless claim holds Approve, and finishing a job card already open, until the insurer decides.
+- Not here yet: split invoices (plan, step 3.2b).
 
 ### 5.4 Job Cards (job cards)
 *`/job-sheets`, `/job-sheets/[id]` · `job_sheets` · advisors, engineers, manager*

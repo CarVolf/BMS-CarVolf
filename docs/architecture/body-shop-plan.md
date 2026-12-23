@@ -1,6 +1,6 @@
 # Stage 3: Body Shop plan
 
-- **Status:** approved, 23 Dec 2026. Step 3.0 is built (branch `Sufiyan/body-shop`): nothing creates an insurer invoice yet, and CarVolf-API doesn't have it. Step 3.1 is built: the insurers list, the claim rules and the Insurance Claims screens. Step 3.2 is designed (section 7) and not built. An accountant's answers (section 12) are still needed.
+- **Status:** approved, 23 Dec 2026. Step 3.0 is built (branch `Sufiyan/body-shop`): nothing creates an insurer invoice yet, and CarVolf-API doesn't have it. Step 3.1 is built: the insurers list, the claim rules and the Insurance Claims screens. Step 3.2a, the insurer's decision, is built; 3.2b, split invoices, waits for the accountant (section 7). An accountant's answers (section 12) are still needed.
 - **Part of:** [product-lines-plan.md](product-lines-plan.md), section 7. Checked against `Sufiyan/stock-counts` at `a272b993`.
 - **Covers:** the "Body Shop plan" in the product lines handoff: billing two payers, insurers, claims, insurer approval, split invoices, insurer dues and settlements, damage photos, bay board.
 
@@ -167,14 +167,14 @@ A pure function, `splitBill(lines, excess)`, does this and nothing else does. It
 
 ### Design for 3.2, checked against the code at `95f17364`
 
-**Status:** proposed, 23 Dec 2026. Nothing is built yet.
+**Status:** 3.2a is built, 23 Dec 2026. 3.2b isn't.
 
 It is built in two parts. **3.2a** records the insurer's decision and holds repairs until there is one; nothing in it depends on the accountant. **3.2b** splits the bill, and waits for the GST answer (section 12).
 
 | What the code does | Problem for claims | Design |
 | --- | --- | --- |
 | Saving an estimate deletes its lines and writes new ones (`writeLines`), and a revision copies nothing | An approval that points at a line is lost on every save | Each line gets a lasting `line_ref`, kept through saves and revisions and copied to the job card |
-| `syncWorkOrderLines` matches lines by part, service or description | "Paint" on the door and "Paint" on the bumper count as one line: a revision updates one of them twice and leaves the other as it was | Match by `line_ref` first, and as today when a line has none. Garage jobs with two lines of the same name have this fault today |
+| `syncWorkOrderLines` matches lines by part, service or description | "Paint" on the door and "Paint" on the bumper count as one line: a revision updates one of them twice and leaves the other as it was | Match by `line_ref` first, and as today when a line has none. The estimate form refuses two lines of the same work, so Garage jobs meet this only when a second one is added by hand to the job card; that fault is confirmed and left alone (`claim-decision.test.ts`) |
 | Estimate rules lock the estimate, then the job. Claim rules lock the job, then the claim | Recording a decision while a customer approves could deadlock | Estimate → job → claim, in both |
 | Four paths open a job card: approving an estimate, completing an inspection, Create Job Card, and bringing an existing card in line with a revision | A check on the estimate alone can be walked around | The check sits in `createWorkOrder`, which the first three share. A revision needs none: its new lines are the customer's until approved |
 | A claim can be added to a job whose card is already open | Work has started, so that check never runs | Allowed, but a cashless job can't be finished until the insurer decides |
@@ -183,10 +183,10 @@ It is built in two parts. **3.2a** records the insurer's decision and holds repa
 
 ```
 estimate_line     + line_ref, panel, body_action (repair | replace | paint)
-work_order_line   + line_ref
+work_order_line   + line_ref, panel, body_action
 claim_line        garage_id, claim_id, line_ref (one row per claim and line_ref),
                   approved (paise before GST), note,
-                  and the line as decided: description, quantity, unit_price, taxable_amount
+                  and the line as decided: description, panel, body_action, quantity, unit_price, taxable_amount
 insurance_claim   + decided_at, decided_by
 ```
 
@@ -201,6 +201,15 @@ insurance_claim   + decided_at, decided_by
 - **Cashless and undecided:** no job card, and no finishing one that is already open. The customer can choose to pay instead, by making the claim a reimbursement or removing it.
 - **Rejected or reimbursement:** the customer pays for everything, and work can start once they agree.
 - Recording a decision needs Insurance Claims E. Approved amounts show only to people with Insurance Claims V.
+
+**Settled while building 3.2a**
+
+- `line_ref` is worked out on the server when an estimate is saved, by the same work on the same panel and then the same work anywhere, so no client can point a line at another line's approval. Correcting a panel keeps the line and needs the insurer's approval again.
+- The estimate form allows the same work or part twice when the panels differ.
+- An inspection can be completed while the insurer decides: it opens no job card and moves the visit to its estimate.
+- Re-Inspection can follow an approval; recording the next decision ends it.
+- Once decided, the claim's insurer can't change.
+- The customer's present, single invoice names each line's panel. The excess is shown beside the approved amounts and not taken off them: that sum is part of the GST question.
 
 **Order:** 3.2a is one migration, the rules with tests, then panel and action on the estimate form, Record Decision on the claim, and the customer's share on the estimate. 3.2b is `splitBill`, the two drafts, the locked insurer draft and the longer release rule.
 

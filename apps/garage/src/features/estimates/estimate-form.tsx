@@ -25,6 +25,7 @@ export function EstimateForm({
   canSend,
   validityDays,
   cancelHref,
+  body = false,
 }: {
   jobId: string;
   /** Editing an existing estimate when set (a draft in place, otherwise a new version). */
@@ -35,6 +36,8 @@ export function EstimateForm({
   canSend: boolean;
   validityDays: number;
   cancelHref: string;
+  /** The job is for Body Shop: lines carry a panel and the work done. */
+  body?: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -68,6 +71,7 @@ export function EstimateForm({
           <LineCards
             form={lines}
             options={options}
+            body={body}
             keep={{ services: defaults.services.map((d) => d.garageServiceId).filter(Boolean), parts: defaults.parts.map((d) => d.partId).filter(Boolean) }}
             partsHint="Parts picked from inventory are reserved by the Job Card; a typed name is an outside part, billed but not taken from stock."
           />

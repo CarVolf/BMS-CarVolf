@@ -1,4 +1,5 @@
 import "server-only";
+import { withPanel } from "../../config/body-panels";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { branch, customer, garage, invoice, invoiceLine, job, state, workOrder, workOrderLine } from "@bms-carvolf/database/schema";
 import { lockParts } from "../../server/inventory/stock";
@@ -147,7 +148,7 @@ export async function createDraftInvoiceFromWorkOrder(tx: Tx, ctx: Actor, workOr
           garageServiceId: l.garageServiceId,
           partId: l.partId,
           // The customer sees why the part is ₹0. Kept inside the invoice form's 200 characters.
-          description: l.underWarranty ? `${l.description.slice(0, 189)} (Warranty)` : l.description,
+          description: l.underWarranty ? `${l.description.slice(0, 189)} (Warranty)` : withPanel(l.description, l.panel),
           hsnSac: l.hsnSac,
           quantity: l.quantity,
           unit: l.unit,

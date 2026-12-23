@@ -1,4 +1,5 @@
 import "server-only";
+import { insurerHold } from "../claims/hold";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { bay, invoice, job, staff, workOrder, workOrderInspectionPoint, workOrderLine, workOrderRecommendation, workOrderTask } from "@bms-carvolf/database/schema";
 import type { Tx } from "../../server/db/types";
@@ -205,6 +206,8 @@ async function complete(tx: Tx, ctx: ServiceActor, woId: string, opts: { qc: boo
   assertOpen(wo);
   if (wo.status === "paused") throw new WorkOrderError(`${wo.number} is paused. Resume it first.`);
   if (wo.status === "received") throw new WorkOrderError(`Work on ${wo.number} hasn't started.`);
+  const hold = await insurerHold(tx, ctx.garage.id, jobRow.id);
+  if (hold) throw new WorkOrderError(hold);
   const pendingParts = await tx
     .select({ description: workOrderLine.description })
     .from(workOrderLine)
@@ -273,6 +276,8 @@ export async function completeAwaitingQc(tx: Tx, ctx: ServiceActor, woId: string
   if (opts.qc) throw new WorkOrderError("Quality Control is on for this garage. Complete the QC check instead.");
   const { wo, job: jobRow } = await lockSheet(tx, ctx, woId);
   if (wo.status !== "awaiting_qc") throw new WorkOrderError(`${wo.number} is ${label(wo.status)}; only sheets waiting for QC can be completed here.`);
+  const hold = await insurerHold(tx, ctx.garage.id, jobRow.id);
+  if (hold) throw new WorkOrderError(hold);
   const invoiceId = await finishWithoutQc(tx, ctx, wo, jobRow, 0);
   return { number: wo.number, invoiceId };
 }

@@ -94,6 +94,7 @@ export function EstimateDecisionButtons({
   jobNumber,
   workOrderNumber,
   expired,
+  hold,
 }: {
   estimateId: string;
   label: string;
@@ -101,6 +102,8 @@ export function EstimateDecisionButtons({
   /** The visit's job card, when work has already started (a revision mid-job). */
   workOrderNumber: string | null;
   expired: boolean;
+  /** Why the customer's approval has to wait for the insurer; the vehicle can still go back. */
+  hold?: string | null;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -123,8 +126,9 @@ export function EstimateDecisionButtons({
 
   return (
     <div className="flex flex-wrap gap-2">
+      {hold && <p className="basis-full text-muted-foreground">{hold}</p>}
       <Dialog open={approveOpen} onOpenChange={setApproveOpen}>
-        {!expired && (
+        {!expired && !hold && (
           <DialogTrigger asChild>
             <Button><Check />Approve</Button>
           </DialogTrigger>

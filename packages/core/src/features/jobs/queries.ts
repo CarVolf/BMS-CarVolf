@@ -12,6 +12,8 @@ import { city, customer, job, jobEvent, staff, user, vehicle } from "@bms-carvol
 export type JobSummary = {
   id: string;
   jobNumber: string;
+  /** The product line the visit is for (config/products). */
+  productKey: string;
   stage: (typeof job.stage.enumValues)[number];
   branchId: string;
   source: (typeof job.source.enumValues)[number];
@@ -54,6 +56,7 @@ export async function getJobSummary(garageId: string, jobId: string): Promise<Jo
     .select({
       id: job.id,
       jobNumber: job.jobNumber,
+      productKey: job.productKey,
       stage: job.stage,
       branchId: job.branchId,
       source: job.source,
@@ -103,6 +106,7 @@ export async function getJobSummary(garageId: string, jobId: string): Promise<Jo
   return {
     id: row.id,
     jobNumber: row.jobNumber,
+    productKey: row.productKey,
     stage: row.stage,
     branchId: row.branchId,
     source: row.source,

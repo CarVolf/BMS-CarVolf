@@ -193,6 +193,9 @@ export async function getEstimate(id: string) {
         taxAmount: estimateLine.taxAmount,
         total: estimateLine.total,
         minutes: estimateLine.minutes,
+        lineRef: estimateLine.lineRef,
+        panel: estimateLine.panel,
+        bodyAction: estimateLine.bodyAction,
       })
       .from(estimateLine)
       .leftJoin(part, eq(part.id, estimateLine.partId))

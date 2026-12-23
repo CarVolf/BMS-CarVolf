@@ -14,6 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { lineStock, partAvailability, purchaseOrderStatus, warrantyTag, workOrderStatus } from "@bms-carvolf/core/config/status";
 import { lineStockOf } from "@bms-carvolf/core/features/job-sheets/line-stock";
 import { JobStrip } from "@/features/jobs/job-strip";
+import { bodyWork } from "@bms-carvolf/core/config/body-panels";
 import { JobClaimCard } from "@/features/claims/job-claim-card";
 import { jobClaim } from "@bms-carvolf/core/features/claims/queries";
 import { JobTimeline } from "@/features/jobs/job-timeline";
@@ -154,6 +155,7 @@ export default async function JobSheetPage({ params }: PageProps<"/job-sheets/[i
                       {l.description}
                       {l.underWarranty && <StatusBadge tone={warrantyTag.color}>{warrantyTag.label}</StatusBadge>}
                     </div>
+                    {bodyWork(l) && <div className="text-xs text-muted-foreground">{bodyWork(l)}</div>}
                     {(l.partNumber || l.hsnSac) && (
                       <div className="text-xs text-muted-foreground">
                         {l.partNumber && <span className="font-mono">{l.partNumber}</span>}

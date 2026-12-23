@@ -49,7 +49,7 @@ export async function finishInspection(id: string, input: SaveInspectionInput): 
     const r = await db.transaction((tx) => completeInspection(tx, ctx, id, parsed.data.items));
     const message = r.workOrder
       ? `${r.number} completed. Job card ${r.workOrder.number} opened${r.workOrder.pending ? `; ${r.workOrder.pending} ${r.workOrder.pending === 1 ? "part is" : "parts are"} short` : ""}.`
-      : `${r.number} completed.${r.existingWorkOrder ? ` Job card ${r.existingWorkOrder.number} is unchanged.` : ""}`;
+      : `${r.number} completed.${r.existingWorkOrder ? ` Job card ${r.existingWorkOrder.number} is unchanged.` : ""}${r.waitsForInsurer ? " No job card yet: the insurer hasn't decided the claim." : ""}`;
     return { ok: true, data: { workOrderId: r.workOrder?.id ?? r.existingWorkOrder?.id ?? null }, message };
   } catch (err) {
     return known(err);

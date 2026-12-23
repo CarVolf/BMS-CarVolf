@@ -1,4 +1,5 @@
 import "server-only";
+import { insurerHold } from "../claims/hold";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { qcCheck, qcCheckItem, staff, workOrder, workOrderTask } from "@bms-carvolf/database/schema";
 import type { Tx } from "../../server/db/types";
@@ -83,6 +84,8 @@ export async function submitQcCheck(tx: Tx, ctx: ServiceActor, input: QcSubmissi
 
   let invoiceId: string | null = null;
   if (result === "pass") {
+    const hold = await insurerHold(tx, g, jobRow.id);
+    if (hold) throw new WorkOrderError(hold);
     await tx.update(workOrder).set({ status: "completed", completedAt: sql`now()`, isLocked: true, updatedAt: sql`now()` }).where(and(eq(workOrder.id, wo.id), eq(workOrder.garageId, ctx.garage.id)));
     await setJobStage(tx, ctx, jobRow, "ready_for_delivery", `QC passed on ${wo.number}`);
     await addJobEvent(tx, ctx, jobRow.id, "qc_passed", `QC passed (attempt ${attempt}, score ${score})`, { workOrderId: wo.id, qcCheckId: check!.id, attempt, score });

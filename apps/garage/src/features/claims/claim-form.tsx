@@ -19,9 +19,10 @@ export function ClaimForm({
   options,
   defaults,
   billed,
+  decided,
   cancelHref,
   ...target
-}: { options: ClaimFormOptions; defaults: ClaimDetailsInput; billed?: boolean; cancelHref: string } & ({ jobId: string; claimId?: never } | { claimId: string; jobId?: never })) {
+}: { options: ClaimFormOptions; defaults: ClaimDetailsInput; billed?: boolean; decided?: boolean; cancelHref: string } & ({ jobId: string; claimId?: never } | { claimId: string; jobId?: never })) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const { control, register, handleSubmit, setError, formState } = useForm<ClaimDetailsInput>({ resolver: zodResolver(claimDetailsSchema, undefined, { raw: true }) as never, defaultValues: defaults });
@@ -49,7 +50,7 @@ export function ClaimForm({
             <CardTitle>Insurance</CardTitle>
           </CardHeader>
           <CardContent>
-            <ClaimFields control={control} register={register} errors={formState.errors} options={options} billed={billed} />
+            <ClaimFields control={control} register={register} errors={formState.errors} options={options} billed={billed} decided={decided} />
           </CardContent>
         </Card>
         <div className="flex justify-end gap-2">

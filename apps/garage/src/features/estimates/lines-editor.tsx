@@ -11,6 +11,7 @@ import { Switch } from "@bms-carvolf/ui/switch";
 import { SelectInput } from "@/components/forms/fields";
 import { ChargeDescription } from "./charge-description";
 import { CatalogPicker, type CatalogGroup } from "@/components/forms/catalog-picker";
+import { BODY_ACTIONS, BODY_PANELS } from "@bms-carvolf/core/config/body-panels";
 import { formatRateBp, TAX_RATE_OPTIONS } from "@bms-carvolf/core/features/settings/settings-schemas";
 import { formatDuration, formatINR, formatPricePaise } from "@bms-carvolf/utils/format";
 import { partSub, usePartFit } from "@/features/inventory/parts/part-fit";
@@ -115,6 +116,25 @@ function arrayMessage(e: FieldErrors<LinesValues>[keyof LinesValues] | undefined
   return undefined;
 }
 
+const PANEL_OPTIONS = [{ value: "", label: "No panel" }, ...Object.entries(BODY_PANELS).map(([value, label]) => ({ value, label }))];
+const ACTION_OPTIONS = [{ value: "", label: "Not set" }, ...Object.entries(BODY_ACTIONS).map(([value, label]) => ({ value, label }))];
+
+/** The panel a Body Shop line is for, and what is done to it. */
+function BodyFields({ control, list, i }: { control: LinesForm["control"]; list: "services" | "parts" | "charges"; i: number }) {
+  return (
+    <div className="col-span-full grid max-w-xl grid-cols-2 gap-3">
+      <div className="flex flex-col gap-1">
+        <span aria-hidden className="text-sm font-medium text-muted-foreground">Panel</span>
+        <Controller control={control} name={`${list}.${i}.panel`} render={({ field }) => <SelectInput aria-label={`Panel, ${list} line ${i + 1}`} value={field.value ?? ""} onChange={field.onChange} onBlur={field.onBlur} options={PANEL_OPTIONS} />} />
+      </div>
+      <div className="flex flex-col gap-1">
+        <span aria-hidden className="text-sm font-medium text-muted-foreground">Work</span>
+        <Controller control={control} name={`${list}.${i}.bodyAction`} render={({ field }) => <SelectInput aria-label={`Work, ${list} line ${i + 1}`} value={field.value ?? ""} onChange={field.onChange} onBlur={field.onBlur} options={ACTION_OPTIONS} />} />
+      </div>
+    </div>
+  );
+}
+
 /** Live totals for the summary: the same maths the server uses when it saves. */
 export function useLinesSummary(form: LinesForm, interState: boolean) {
   const values = useWatch({ control: form.control }) as Partial<LinesValues>;
@@ -137,6 +157,7 @@ export function LineCards({
   partsHint,
   autoAddParts = false,
   showServices = true,
+  body = false,
 }: {
   form: LinesForm;
   options: EstimateFormOptions;
@@ -146,6 +167,8 @@ export function LineCards({
   autoAddParts?: boolean;
   /** Job cards in garages without Job Card Services (Garage Features): no Services section. */
   showServices?: boolean;
+  /** Body Shop jobs: each line says which panel and what is done, and the same work can be on several panels. */
+  body?: boolean;
 }) {
   const { register, control, setValue, formState } = form;
   const errors = formState.errors;
@@ -254,7 +277,7 @@ export function LineCards({
                             setValue(`services.${i}.custom`, true);
                             setValue(`services.${i}.description`, text, { shouldValidate: formState.isSubmitted });
                           }}
-                          groups={disableChosen(serviceGroups, chosenSvc, field.value)}
+                          groups={body ? serviceGroups : disableChosen(serviceGroups, chosenSvc, field.value)}
                           placeholder="Select or type a service"
                           searchPlaceholder="Search services"
                         />
@@ -287,6 +310,7 @@ export function LineCards({
                 <Button type="button" variant="ghost" size="icon-sm" className="mt-1 justify-self-end" aria-label={`Remove service line ${i + 1}`} onClick={() => services.remove(i)}>
                   <Trash2 />
                 </Button>
+                {body && <BodyFields control={control} list="services" i={i} />}
               </li>
             );
           })}
@@ -350,7 +374,7 @@ export function LineCards({
                             field.onChange("");
                             setValue(`parts.${i}.description`, text, { shouldValidate: formState.isSubmitted });
                           }}
-                          groups={disableChosen(partGroups, chosenParts, field.value)}
+                          groups={body ? partGroups : disableChosen(partGroups, chosenParts, field.value)}
                           footer={fit.footer}
                           placeholder="Select or type a part"
                           searchPlaceholder="Search part no., name, brand or car"
@@ -399,6 +423,7 @@ export function LineCards({
                 <Button type="button" variant="ghost" size="icon-sm" className="mt-1 justify-self-end" aria-label={`Remove part line ${i + 1}`} onClick={() => parts.remove(i)}>
                   <Trash2 />
                 </Button>
+                {body && <BodyFields control={control} list="parts" i={i} />}
               </li>
             );
           })}
@@ -484,6 +509,7 @@ export function LineCards({
                 <Button type="button" variant="ghost" size="icon-sm" className="mt-1 justify-self-end" aria-label={`Remove charge line ${i + 1}`} onClick={() => charges.remove(i)}>
                   <Trash2 />
                 </Button>
+                {body && <BodyFields control={control} list="charges" i={i} />}
               </li>
             );
           })}

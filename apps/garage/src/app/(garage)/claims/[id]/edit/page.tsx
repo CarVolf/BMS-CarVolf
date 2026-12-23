@@ -24,6 +24,7 @@ export default async function EditClaimPage({ params }: PageProps<"/claims/[id]/
         claimId={id}
         options={await claimFormOptions(c)}
         billed={data.billed}
+        decided={data.decided}
         cancelHref={`/claims/${id}`}
         defaults={{ insurerId: c.insurerId, tpaId: c.tpaId ?? "", kind: c.kind, policyNo: c.policyNo, insurerClaimNo: c.insurerClaimNo ?? "", accidentOn: c.accidentOn, excess: paiseToRupeesInput(c.excess) }}
       />
