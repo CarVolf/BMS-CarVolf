@@ -114,8 +114,8 @@ export function TwoFactorSetup({ email }: { email: string }) {
         <div className="mx-auto w-48 rounded-card border border-border bg-white p-2" dangerouslySetInnerHTML={{ __html: setup.qrSvg }} />
         <p className="text-center text-sm text-muted-foreground">
           Can&apos;t scan? Enter this key instead:
-          <br />
-          <span className="font-mono text-foreground select-all">{setup.manualKey}</span>
+          {/* Wraps between its groups of four: globals.css keeps other mono spans on one line. */}
+          <span className="mt-1 block font-mono text-balance whitespace-normal text-foreground select-all">{setup.manualKey}</span>
         </p>
         <FormField label="Code" required error={error?.field === "code" ? error.message : undefined}>
           {(p) => (
