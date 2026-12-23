@@ -117,6 +117,7 @@ export const stockReason = pgEnum("stock_reason", [
   "transfer_in",
   "transfer_out",
   "counter_sale",
+  "supplier_return",
 ]);
 export const purchaseOrderStatus = pgEnum("purchase_order_status", [
   "draft",

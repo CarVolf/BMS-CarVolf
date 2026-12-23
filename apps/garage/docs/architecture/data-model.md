@@ -80,6 +80,7 @@ verification                     │       │       │              ├─ wor
 - `garage_module_override` is the platform's per-garage switch. **It can switch a module on or off regardless of plan** (the prototype could only switch off; the product document asks for both).
 - `garage_product` holds the product lines a garage has (Garage, Inventory Management…; keys in `packages/config/src/products.ts`), `branch_product` the lines one branch is narrowed to, and `job.product_key` the line a visit is for. No rows means the default lines, or every line of the garage for a branch. `garage_product` and `branch_product` are part of access, and `job.product_key` decides at which branches a job can be changed (`docs/architecture/product-lines-plan.md`).
 - `stock_count` and `stock_count_line` are physical counts of a branch's store (one open per branch). A line keeps what the system had when it was entered; approving writes the difference as one `correction` in `stock_movement` (`ref_type` `stock_count`).
+- `supplier_return` and `supplier_return_line` are goods sent back, against an order's line or a Part In's ledger row. The order's received quantity stays; `total` is the credit due; `stock_moved` says whether stock went out (`supplier_return` in `stock_movement`).
 - Module keys live in code (`packages/config/src/modules.ts`, phase 1) so routes, navigation, gating and the role matrix share one list.
 - `garage_subscription` keeps history; a partial unique index allows one live row (`trialing`, `active`, `past_due`) per garage.
 

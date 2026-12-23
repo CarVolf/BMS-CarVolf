@@ -2,7 +2,7 @@
 
 import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { db } from "../../../server/db";
-import { purchaseOrder, stockMovement, supplier } from "@bms-carvolf/database/schema";
+import { purchaseOrder, stockMovement, supplier, supplierReturn } from "@bms-carvolf/database/schema";
 import { logActivity } from "../../../server/audit";
 import { assertCan, ForbiddenError } from "../../../server/auth/session";
 import { can } from "@bms-carvolf/authorization/access";
@@ -194,7 +194,13 @@ export async function deleteSupplier(id: string): Promise<ActionResult> {
       .from(stockMovement)
       .where(and(eq(stockMovement.garageId, g), eq(stockMovement.refType, "supplier"), eq(stockMovement.refId, id)))
       .limit(1);
-    if (anyPo || anyReceipt) {
+    // A return outlives its order when a Super Admin erases that.
+    const [anyReturn] = await tx
+      .select({ id: supplierReturn.id })
+      .from(supplierReturn)
+      .where(and(eq(supplierReturn.garageId, g), eq(supplierReturn.supplierId, id)))
+      .limit(1);
+    if (anyPo || anyReceipt || anyReturn) {
       await tx.update(supplier).set({ deletedAt: new Date(), isDefault: false }).where(and(eq(supplier.id, id), eq(supplier.garageId, g)));
     } else {
       await tx.delete(supplier).where(and(eq(supplier.id, id), eq(supplier.garageId, g)));

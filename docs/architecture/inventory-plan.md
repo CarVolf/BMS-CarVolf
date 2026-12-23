@@ -1,6 +1,6 @@
 # Stage 2: Inventory Management plan
 
-- **Status:** approved, 22 Dec 2026. Step 2.1 is built (branch `Sufiyan/stock-counts`): counts, screens and the opening count. Step 2.2: the reorder list is built; supplier returns are next.
+- **Status:** approved, 22 Dec 2026. Step 2.1 is built (branch `Sufiyan/stock-counts`): counts, screens and the opening count. Step 2.2 is built: the reorder list and supplier returns. Step 2.3 is next, after an accountant confirms average cost.
 - **Part of:** [product-lines-plan.md](product-lines-plan.md), section 7. Checked against `Sufiyan/product-lines` at `5cb14ab`.
 - **Covers:** the "Inventory Management plan" in the product lines handoff: stock counts, reorder list, supplier returns, branch transfers, stock value, batches and expiry, supplier bills.
 
@@ -91,6 +91,7 @@ stock_count_line  id, garage_id, count_id, part_id, counted, on_hand_when_counte
 - Can't return more than was received less what was already returned.
 - The order's received quantity doesn't change; the return shows beside it. Whether to reorder is a separate decision.
 - Records what the supplier owes back. Step 2.6 turns that into a credit.
+- **Settled while building:** a return is recorded in one step, when the goods leave, and can be cancelled if they never did. It keeps whether it moved stock, so a return made while stock wasn't counted adds none when cancelled. A Part In can be returned only if it names its supplier. Totals round to the rupee, as orders do.
 
 **Done when:** a part on a job card's draft order isn't suggested again; two people can't create the same draft twice from one list; returned stock appears on the stock card with its order.
 

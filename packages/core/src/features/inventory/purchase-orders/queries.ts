@@ -4,10 +4,12 @@ import { fitOf, partFitIndex } from "../parts/fit-queries";
 import { getInventorySettings } from "../../settings/settings-store";
 import { and, asc, count, desc, eq, exists, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { db } from "../../../server/db";
-import { activityLog, branch, city, part, purchaseOrder, purchaseOrderLine, state, stockLevel, stockMovement, supplier } from "@bms-carvolf/database/schema";
+import { activityLog, branch, city, part, purchaseOrder, purchaseOrderLine, state, stockLevel, stockMovement, supplier, supplierReturn } from "@bms-carvolf/database/schema";
 import { liveInGarage } from "@bms-carvolf/database/scope";
 import { requireModule, type GarageContext } from "../../../server/auth/session";
 import { offsetOf, type ListParams } from "../../../lib/list-params";
+import { fromMilli } from "../../../lib/quantity";
+import { returnedSoFar } from "../supplier-returns/service";
 import { OPEN_STATUSES, PO_STATUSES, RECEIVABLE_STATUSES, type PoStatus } from "./schemas";
 
 export const PO_SORT = ["number", "created", "expected", "total"] as const;
@@ -215,7 +217,7 @@ export async function getPurchaseOrder(id: string) {
     .where(and(eq(purchaseOrder.id, id), eq(purchaseOrder.garageId, g)));
   if (!row) return null;
 
-  const [lines, activity] = await Promise.all([
+  const [lines, activity, returns] = await Promise.all([
     db
       .select({
         id: purchaseOrderLine.id,
@@ -239,9 +241,16 @@ export async function getPurchaseOrder(id: string) {
       .where(and(eq(activityLog.garageId, g), eq(activityLog.entityType, "purchase_order"), eq(activityLog.entityId, id)))
       .orderBy(desc(activityLog.createdAt))
       .limit(50),
+    db
+      .select({ id: supplierReturn.id, number: supplierReturn.number, cancelledAt: supplierReturn.cancelledAt })
+      .from(supplierReturn)
+      .where(and(eq(supplierReturn.garageId, g), eq(supplierReturn.purchaseOrderId, id)))
+      .orderBy(asc(supplierReturn.createdAt)),
   ]);
+  const back = await returnedSoFar(db, g, "purchaseOrderLineId", lines.map((l) => l.id));
+  const { trackQuantity } = await getInventorySettings(g);
 
-  return { ...row, lines, activity };
+  return { ...row, lines: lines.map((l) => ({ ...l, quantityReturned: fromMilli(back.get(l.id) ?? 0) })), activity, returns, trackQuantity };
 }
 
 export type ReceivablePo = Awaited<ReturnType<typeof receivablePurchaseOrders>>[number];

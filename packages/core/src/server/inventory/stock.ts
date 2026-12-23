@@ -124,7 +124,7 @@ async function insertMovement(tx: Tx, s: Scope, quantityMilli: number, reason: S
 }
 
 const IN_REASONS: StockReason[] = ["opening", "purchase_receipt", "customer_return", "returned_from_service", "transfer_in", "correction"];
-const OUT_REASONS: StockReason[] = ["damaged", "transfer_out", "correction", "used_in_service", "counter_sale"];
+const OUT_REASONS: StockReason[] = ["damaged", "transfer_out", "correction", "used_in_service", "counter_sale", "supplier_return"];
 
 /**
  * Add (+) or remove (−) stock on hand. Removals can't take on_hand below what's reserved

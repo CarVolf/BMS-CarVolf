@@ -30,6 +30,7 @@ export const STOCK_REASON_LABELS = {
   transfer_in: "Transfer In",
   transfer_out: "Transfer Out",
   counter_sale: "Counter Sale",
+  supplier_return: "Returned to Supplier",
 } as const;
 export type StockReasonKey = keyof typeof STOCK_REASON_LABELS;
 

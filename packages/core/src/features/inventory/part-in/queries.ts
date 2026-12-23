@@ -5,7 +5,8 @@ import { db } from "../../../server/db";
 import { part, purchaseOrder, purchaseOrderLine, stockMovement, supplier, user } from "@bms-carvolf/database/schema";
 import { requireModule } from "../../../server/auth/session";
 import { offsetOf, type ListParams } from "../../../lib/list-params";
-import { toMilli } from "../../../lib/quantity";
+import { fromMilli, toMilli } from "../../../lib/quantity";
+import { returnedSoFar } from "../supplier-returns/service";
 import type { PartInFilters, PartInReason } from "./schemas";
 
 /*
@@ -45,6 +46,7 @@ function base() {
       poNumber: purchaseOrder.number,
       supplierName: sql<string | null>`coalesce(${recordedSupplier.name}, ${supplier.name})`,
       by: user.name,
+      refType: stockMovement.refType,
     })
     .from(stockMovement)
     .innerJoin(part, and(eq(part.id, stockMovement.partId), eq(part.garageId, stockMovement.garageId)))
@@ -72,6 +74,8 @@ export type PartInRow = {
   poNumber: string | null;
   supplierName: string | null;
   by: string | null;
+  /** What can still go back to the supplier; null when this entry can't be returned from here. */
+  returnable: string | null;
 };
 
 export async function listPartIn(params: ListParams, f: PartInFilters): Promise<{ rows: PartInRow[]; total: number }> {
@@ -88,9 +92,13 @@ export async function listPartIn(params: ListParams, f: PartInFilters): Promise<
       .leftJoin(recordedSupplier, and(eq(stockMovement.refType, "supplier"), eq(recordedSupplier.id, stockMovement.refId), eq(recordedSupplier.garageId, stockMovement.garageId)))
       .where(w),
   ]);
+  // Bought without an order, from a named supplier. What came on an order goes back from the order.
+  const bought = (r: (typeof rows)[number]) => r.refType === "supplier" && r.reason === "purchase_receipt";
+  const back = await returnedSoFar(db, ctx.garage.id, "stockMovementId", rows.filter(bought).map((r) => r.id));
   return {
     rows: rows.map((r) => ({
       ...r,
+      returnable: bought(r) ? fromMilli(toMilli(r.quantity) - (back.get(r.id) ?? 0)) : null,
       reason: r.reason as PartInReason,
       value: r.unitCost == null ? null : Math.round((toMilli(r.quantity) * r.unitCost) / 1000),
     })),

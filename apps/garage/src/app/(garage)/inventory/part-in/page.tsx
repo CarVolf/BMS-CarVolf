@@ -141,6 +141,7 @@ export default async function PartInPage({
         <PartInTable
           rows={rows}
           filtered={Boolean(filters.q || filters.reason || filters.days)}
+          canReturn={canRecord && options?.trackQuantity === true}
         />
         <Pagination total={total} page={params.page} size={params.size} />
       </Card>

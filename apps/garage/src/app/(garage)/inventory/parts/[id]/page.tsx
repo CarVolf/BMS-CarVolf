@@ -24,6 +24,9 @@ export const metadata: Metadata = { title: "Part" };
 
 const money = (paise: number | null) => (paise == null ? null : formatINR(paise / 100));
 
+/** Where a stock card reference opens, under /inventory. */
+const LEDGER_LINKS = { purchase_order: "purchase-orders", stock_count: "counts", supplier_return: "returns" } as const;
+
 export default async function PartPage({ params }: PageProps<"/inventory/parts/[id]">) {
   const ctx = await requireModule("inventory");
   const { id } = await params;
@@ -212,8 +215,8 @@ export default async function PartPage({ params }: PageProps<"/inventory/parts/[
                       {m.note && m.note !== m.ref?.label && <p className="text-xs text-muted-foreground">{m.note}</p>}
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
-                      {m.ref?.kind === "purchase_order" || m.ref?.kind === "stock_count" ? (
-                        <Link href={`/inventory/${m.ref.kind === "stock_count" ? "counts" : "purchase-orders"}/${m.ref.id}`} {...NEW_TAB} className="font-mono text-primary hover:underline">
+                      {m.ref && m.ref.kind in LEDGER_LINKS && "id" in m.ref ? (
+                        <Link href={`/inventory/${LEDGER_LINKS[m.ref.kind]}/${m.ref.id}`} {...NEW_TAB} className="font-mono text-primary hover:underline">
                           {m.ref.label}
                         </Link>
                       ) : m.ref ? (

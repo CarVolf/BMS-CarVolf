@@ -14,6 +14,7 @@ export type SequenceKind =
   | "gate_pass"
   | "purchase_order"
   | "stock_count"
+  | "supplier_return"
   | "customer"
   | "employee";
 
@@ -48,6 +49,7 @@ export const DEFAULT_PREFIXES: Record<PrefixedKind, string> = {
   gate_pass: "GP",
   purchase_order: "PO",
   stock_count: "SC",
+  supplier_return: "SR",
   customer: "CU",
   employee: "EMP",
 };

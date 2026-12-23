@@ -9,12 +9,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { PurchaseOrderActions } from "@/features/inventory/purchase-orders/po-actions";
 import { getPurchaseOrder } from "@bms-carvolf/core/features/inventory/purchase-orders/queries";
 import { isInterState, lineGross, poTotals, remainingQty } from "@bms-carvolf/core/features/inventory/purchase-orders/schemas";
+import { ReturnButton } from "@/features/inventory/supplier-returns/return-dialog";
 import { PoStatusBadge } from "@/features/inventory/purchase-orders/status-badge";
 import { paymentTermsLabel } from "@bms-carvolf/core/features/inventory/suppliers/schemas";
 import { formatRateBp } from "@bms-carvolf/core/features/settings/settings-schemas";
 import { can } from "@bms-carvolf/authorization/access";
 import { formatDate, formatINR, formatRelativeDate } from "@bms-carvolf/utils/format";
-import { formatQty, toMilli } from "@bms-carvolf/core/lib/quantity";
+import { formatQty, fromMilli, toMilli } from "@bms-carvolf/core/lib/quantity";
 import { SuperAdminDeleteButton } from "@/features/platform/support/erase-ui";
 import { requireModule } from "@bms-carvolf/core/server/auth/session";
 import { NEW_TAB } from "@bms-carvolf/core/lib/new-tab";
@@ -34,6 +35,9 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/inventor
     interState,
   );
   const anyReceived = lines.some((l) => toMilli(l.quantityReceived) > 0);
+  const returnable = lines
+    .map((l) => ({ id: l.id, partName: l.partName, partNumber: l.partNumber, unit: l.unit, unitCost: l.unitCost, left: fromMilli(toMilli(l.quantityReceived) - toMilli(l.quantityReturned)) }))
+    .filter((l) => toMilli(l.left) > 0);
   const unpriced = lines.filter((l) => l.unitCost == null).length;
 
   return (
@@ -58,6 +62,9 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/inventor
             }))}
             can={{ edit: can(ctx.access, "inventory", "edit"), cancel: can(ctx.access, "inventory", "delete") }}
           />
+            {returnable.length > 0 && can(ctx.access, "inventory", "edit") && ctx.branches.some((b) => b.id === branch.id) && (
+              <ReturnButton source={{ kind: "purchase_order", id: po.id }} supplierName={supplier.name} tracked={data.trackQuantity} lines={returnable} />
+            )}
             {ctx.support && <SuperAdminDeleteButton kind="purchase_order" id={po.id} number={po.number} />}
           </>
         }
@@ -89,7 +96,10 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/inventor
                       <div className="font-mono text-xs whitespace-nowrap text-muted-foreground">{l.partNumber}</div>
                     </TableCell>
                     <TableCell className="text-right tabular-nums whitespace-nowrap">{formatQty(l.quantityOrdered, l.unit)}</TableCell>
-                    <TableCell className="text-right tabular-nums whitespace-nowrap">{formatQty(l.quantityReceived)}</TableCell>
+                    <TableCell className="text-right tabular-nums whitespace-nowrap">
+                      {formatQty(l.quantityReceived)}
+                      {toMilli(l.quantityReturned) > 0 && <div className="text-xs text-muted-foreground">{formatQty(l.quantityReturned)} returned</div>}
+                    </TableCell>
                     <TableCell className="text-right tabular-nums whitespace-nowrap">{formatQty(remainingQty(l))}</TableCell>
                     <TableCell className="text-right tabular-nums whitespace-nowrap">
                       {l.unitCost != null ? formatINR(l.unitCost / 100) : <span className="text-muted-foreground">Not priced</span>}
@@ -175,6 +185,21 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/inventor
                   ["Date", formatDate(po.createdAt)],
                   ["Expected", po.expectedDate ? formatDate(po.expectedDate) : null],
                   ["Payment Terms", paymentTermsLabel(po.paymentTermsDays)],
+                  [
+                    "Returns",
+                    data.returns.length ? (
+                      <span key="r" className="flex flex-col">
+                        {data.returns.map((r) => (
+                          <span key={r.id}>
+                            <Link href={`/inventory/returns/${r.id}`} className="font-mono text-primary hover:underline">
+                              {r.number}
+                            </Link>
+                            {r.cancelledAt && " (cancelled)"}
+                          </span>
+                        ))}
+                      </span>
+                    ) : null,
+                  ],
                   ["Placed", po.approvedAt ? formatDate(po.approvedAt) : null],
                 ]}
               />

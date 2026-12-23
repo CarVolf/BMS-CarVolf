@@ -8,9 +8,10 @@ export const INVENTORY_TABS = [
   { href: "/inventory/counts", label: "Stock Counts" },
 ];
 
-/** Primary tabs for Purchase Orders (its own sidebar item): the reorder list, orders, and Part In for everything received into stock. */
+/** Primary tabs for Purchase Orders (its own sidebar item): the reorder list, orders, Part In for everything received into stock, and goods returned to suppliers. */
 export const PURCHASE_TABS = [
   { href: "/inventory/purchase-orders", label: "Purchase Orders" },
   { href: "/inventory/reorder", label: "Reorder List" },
   { href: "/inventory/part-in", label: "Part In" },
+  { href: "/inventory/returns", label: "Returns" },
 ];

@@ -575,10 +575,15 @@ describe.skipIf(!url)("platform garages (integration)", () => {
     await db.transaction((tx) => adjustStock(tx, { garageId: id, branchId, partId: p!.id, userId: adminId }, { quantity: "10", reason: "opening" }));
 
     await db.transaction((tx) => service.archiveGarage(tx, ctx, id, code, "Garage closed; owner asked for erasure"));
+    const [spare] = await db.insert(schema.part).values({ garageId: id, partNumber: "SR-1", name: "Returned part", sellingPrice: 100_00 }).returning();
+    const [sup] = await db.insert(schema.supplier).values({ garageId: id, name: "City Spares" }).returning();
+    const [ret] = await db.insert(schema.supplierReturn).values({ garageId: id, branchId, supplierId: sup!.id, number: "SR-0001", reason: "damaged", stockMoved: false }).returning();
+    await db.insert(schema.supplierReturnLine).values({ garageId: id, returnId: ret!.id, partId: spare!.id, quantity: "1", taxRate: 1800 });
+
     const erased = await db.transaction((tx) => service.eraseGarage(tx, ctx, id, code));
     expect(erased.logins).toBe(1); // the owner; Ravi works elsewhere too
 
-    for (const t of [schema.garage, schema.branch, schema.customer, schema.vehicle, schema.job, schema.invoice, schema.payment, schema.part, schema.stockMovement, schema.staff, schema.garageProduct, schema.branchProduct] as const) {
+    for (const t of [schema.garage, schema.branch, schema.customer, schema.vehicle, schema.job, schema.invoice, schema.payment, schema.part, schema.stockMovement, schema.supplier, schema.supplierReturn, schema.staff, schema.garageProduct, schema.branchProduct] as const) {
       const rows = await db.select().from(t as typeof schema.customer).where(eq((t as typeof schema.customer).garageId ?? (t as typeof schema.garage).id, id));
       expect(rows).toHaveLength(0);
     }

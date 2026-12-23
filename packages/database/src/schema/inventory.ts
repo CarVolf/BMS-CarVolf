@@ -310,6 +310,73 @@ export const purchaseOrderLine = pgTable(
 );
 
 /**
+ * Goods sent back to a supplier, against a purchase order or a Part In. The order's received quantity
+ * stays as it was; the total is what the supplier owes back (features/inventory/supplier-returns).
+ */
+export const supplierReturn = pgTable(
+  "supplier_return",
+  {
+    id: pk(),
+    garageId: garageId(),
+    branchId: uuid()
+      .notNull()
+      .references(() => branch.id, { onDelete: "restrict" }),
+    supplierId: uuid()
+      .notNull()
+      .references(() => supplier.id, { onDelete: "restrict" }),
+    /** Empty for a return against a Part In. */
+    purchaseOrderId: uuid().references(() => purchaseOrder.id, { onDelete: "set null" }),
+    number: text().notNull(), // SR-0001
+    reason: text().notNull(), // RETURN_REASONS in features/inventory/supplier-returns/schemas.ts
+    note: text(),
+    subtotal: money().notNull().default(0),
+    taxTotal: money().notNull().default(0),
+    total: money().notNull().default(0),
+    /** Whether it took stock out. A garage that doesn't count stock moves none, so cancelling adds none. */
+    stockMoved: boolean().notNull(),
+    createdBy: text().references(() => user.id, { onDelete: "set null" }),
+    cancelledBy: text().references(() => user.id, { onDelete: "set null" }),
+    cancelledAt: tstz(),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("supplier_return_garage_number_uq").on(t.garageId, t.number),
+    index("supplier_return_garage_created_idx").on(t.garageId, t.createdAt),
+    index("supplier_return_supplier_idx").on(t.supplierId),
+    index("supplier_return_po_idx").on(t.purchaseOrderId),
+  ],
+);
+
+export const supplierReturnLine = pgTable(
+  "supplier_return_line",
+  {
+    id: pk(),
+    garageId: garageId(),
+    returnId: uuid()
+      .notNull()
+      .references(() => supplierReturn.id, { onDelete: "cascade" }),
+    partId: uuid()
+      .notNull()
+      .references(() => part.id, { onDelete: "restrict" }),
+    /** What it came in on: an order's line, or the ledger row of a Part In. */
+    purchaseOrderLineId: uuid().references(() => purchaseOrderLine.id, { onDelete: "set null" }),
+    stockMovementId: uuid().references(() => stockMovement.id, { onDelete: "set null" }),
+    quantity: qty().notNull(),
+    /** The price paid; empty when it was never recorded. */
+    unitCost: money(),
+    taxRate: rateBp().notNull(),
+    sortOrder: integer().notNull().default(0),
+  },
+  (t) => [
+    index("supplier_return_line_return_idx").on(t.returnId),
+    index("supplier_return_line_part_idx").on(t.partId),
+    index("supplier_return_line_po_line_idx").on(t.purchaseOrderLineId),
+    index("supplier_return_line_movement_idx").on(t.stockMovementId),
+    check("supplier_return_line_qty_positive", sql`${t.quantity} > 0`),
+  ],
+);
+
+/**
  * The garage's parts for one of its services, added to a job card with the service. A row with
  * masterPartId fills that Service Master part type with this garage's exact stock part; a row
  * without it is the garage's own extra part.

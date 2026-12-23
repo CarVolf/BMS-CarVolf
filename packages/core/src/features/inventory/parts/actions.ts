@@ -238,6 +238,7 @@ const hasHistorySql = sql<boolean>`(
   or exists (select 1 from "stock_level" l where l."part_id" = "part"."id" and l."on_hand" <> 0)
   or exists (select 1 from "purchase_order_line" pl where pl."part_id" = "part"."id")
   or exists (select 1 from "stock_count_line" cl where cl."part_id" = "part"."id")
+  or exists (select 1 from "supplier_return_line" rl where rl."part_id" = "part"."id")
   or exists (select 1 from "estimate_line" el where el."part_id" = "part"."id")
   or exists (select 1 from "work_order_line" wl where wl."part_id" = "part"."id")
   or exists (select 1 from "invoice_line" il where il."part_id" = "part"."id")

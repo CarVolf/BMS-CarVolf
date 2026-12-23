@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { and, eq, sql } from "drizzle-orm";
 import { Pool } from "pg";
+import { createSupplierReturn, type ReturnActor } from "@bms-carvolf/core/features/inventory/supplier-returns/service";
 import * as schema from "@bms-carvolf/database/schema";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -38,6 +39,12 @@ describe.skipIf(!url)("garage backup and restore (integration)", () => {
     await db.insert(schema.vehicle).values({ garageId, customerId: c!.id, make: "Maruti", model: "Swift VXi", registrationNo: "MH 12 AB 3456", registrationKey: `MH12AB${prefix}${stamp}`, qrToken: `qr-${prefix}-${stamp}` });
     const [p] = await db.insert(schema.part).values({ garageId, partNumber: "EO-5W30", name: "Engine Oil 5W-30", unit: "litre", sellingPrice: 520_00 }).returning();
     await db.transaction((tx) => adjustStock(tx, { garageId, branchId: br!.id, partId: p!.id }, { quantity: "10.125", reason: "opening" }));
+    // Bought and sent back: the return points at its supplier, its part and the ledger row it came in on.
+    const [sup] = await db.insert(schema.supplier).values({ garageId, name: "City Spares" }).returning();
+    await db.transaction((tx) => adjustStock(tx, { garageId, branchId: br!.id, partId: p!.id }, { quantity: "1", reason: "purchase_receipt", unitCost: 400_00, refType: "supplier", refId: sup!.id }));
+    const [receipt] = await db.select().from(schema.stockMovement).where(and(eq(schema.stockMovement.garageId, garageId), eq(schema.stockMovement.refType, "supplier")));
+    const who = { user: { id: userId, name: "Owner", email: `${userId}@example.test` }, garage: { id: garageId, name: g!.name, code, status: "active" }, staff: null, branches: [{ id: br!.id, name: "Main Branch", code: "B1", isPrimary: true, products: ["inventory"] }] } as unknown as ReturnActor;
+    await db.transaction((tx) => createSupplierReturn(tx, who, { source: { kind: "part_in", id: receipt!.id }, reason: "damaged", note: undefined, lines: [{ lineId: receipt!.id, quantity: "1" }] }));
     const [inv] = await db
       .insert(schema.invoice)
       .values({ garageId, branchId: br!.id, customerId: c!.id, customerName: "Ravi Sharma", taxableAmount: 123_456_789_01, subtotal: 123_456_789_01, total: 123_456_789_01 })
@@ -77,7 +84,7 @@ describe.skipIf(!url)("garage backup and restore (integration)", () => {
 
   afterAll(async () => {
     for (const garageId of garages) {
-      for (const t of ["payment", "invoice", "stock_movement", "vehicle", "customer"]) await db.execute(sql.raw(`delete from "${t}" where garage_id = '${garageId}'`));
+      for (const t of ["payment", "invoice", "supplier_return", "stock_movement", "vehicle", "customer"]) await db.execute(sql.raw(`delete from "${t}" where garage_id = '${garageId}'`));
       await db.delete(schema.garage).where(eq(schema.garage.id, garageId));
     }
     await db.delete(schema.user).where(eq(schema.user.id, userId));
@@ -90,6 +97,7 @@ describe.skipIf(!url)("garage backup and restore (integration)", () => {
     const otherBefore = await snapshot(b.garageId);
     const backup = await createBackup({ garageId: a.garageId, kind: "manual", userId });
     expect(backup.rowCounts.invoice).toBe(1);
+    expect(backup.rowCounts.supplier_return_line).toBe(1);
     expect(backup.rowCounts.garage_subscription).toBeUndefined();
 
     // Changes after the backup: a renamed customer, more stock, a new customer, a later invoice number, a new schedule.
@@ -118,6 +126,7 @@ describe.skipIf(!url)("garage backup and restore (integration)", () => {
       garage_setting: before.garage_setting!.map((r) => r.replace(`{"frequency": "daily"}`, `{"frequency": "weekly"}`)).sort(),
     };
     expect(after).toEqual(expected);
+    expect(after.supplier_return_line![0]).not.toContain(`"stock_movement_id": null`);
     // Garage B is as it was (its customer lost the removed user's link through ON DELETE SET NULL, not the restore).
     const otherAfter = await snapshot(b.garageId);
     expect(otherAfter).toEqual({ ...otherBefore, customer: otherBefore.customer!.map((r) => r.replace(`"created_by": "${goneUserId}"`, `"created_by": null`)) });
