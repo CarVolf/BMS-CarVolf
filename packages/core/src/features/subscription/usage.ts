@@ -35,6 +35,7 @@ export type LiveSubscription = {
   planName: string;
   cycle: BillingCycle;
   status: "trialing" | "active" | "past_due";
+  seats: number | null;
   price: number | null;
   trialEndsAt: Date | null;
   currentPeriodStart: Date;
@@ -57,6 +58,7 @@ export async function liveSubscription(conn: DbOrTx, garageId: string): Promise<
       planName: plan.name,
       cycle: garageSubscription.cycle,
       status: garageSubscription.status,
+      seats: garageSubscription.seats,
       price: garageSubscription.price,
       trialEndsAt: garageSubscription.trialEndsAt,
       currentPeriodStart: garageSubscription.currentPeriodStart,

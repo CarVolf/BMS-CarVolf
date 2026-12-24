@@ -4,7 +4,7 @@ import { db } from "../../../server/db";
 import { assertPlatform, ForbiddenError } from "../../../server/auth/session";
 import { fieldErrorsFrom, type ActionResult } from "../../../lib/action";
 import { addonSchema, planAccessSchema, planFormSchema, type AddonInput, type PlanAccessInput, type PlanInput } from "./schemas";
-import { createPlan, deleteAddon, deletePlan, PlanAccessImpactError, PlanError, saveAddon, savePlanAddons, savePlanModules, updatePlan } from "./service";
+import { createPlan, deleteAddon, deletePlan, PlanAccessImpactError, PlanCycleImpactError, PlanError, saveAddon, savePlanAddons, savePlanModules, updatePlan } from "./service";
 
 /*
  * Pricing, plan access and add-on edits are Super Admin only; Admins with the Plans area
@@ -24,14 +24,17 @@ export async function savePlanAction(id: string | null, input: PlanInput): Promi
     const ctx = await assertPlatform("plans", { superAdmin: true });
     const parsed = planFormSchema.safeParse(input);
     if (!parsed.success) return { ok: false, message: CHECK_FIELDS, fieldErrors: fieldErrorsFrom(parsed.error) };
-    const { addonIds, ...v } = parsed.data;
+    const { addonIds, moveGarages, ...v } = parsed.data;
     const saved = await db.transaction(async (tx) => {
-      const planId = id ? (await updatePlan(tx, ctx, id, v), id) : await createPlan(tx, ctx, v);
+      const moved = id ? (await updatePlan(tx, ctx, id, v, moveGarages)).moved : 0;
+      const planId = id ?? (await createPlan(tx, ctx, v));
       if (addonIds) await savePlanAddons(tx, ctx, planId, addonIds);
-      return planId;
+      return { planId, moved };
     });
-    return { ok: true, data: { id: saved }, message: id ? `${v.name} saved.` : `${v.name} created. Choose its modules in Plan Access.` };
+    return { ok: true, data: { id: saved.planId }, message: id ? `${v.name} saved.${saved.moved ? ` ${saved.moved} ${saved.moved === 1 ? "garage" : "garages"} moved to its new billing.` : ""}` : `${v.name} created. Choose its modules in Plan Access.` };
   } catch (err) {
+    // One entry per garage that would move, for the confirmation.
+    if (err instanceof PlanCycleImpactError) return { ok: false, message: err.message, fieldErrors: { moveGarages: err.garages } };
     return handled(err);
   }
 }

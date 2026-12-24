@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
+import { AlertTriangle } from "lucide-react";
 import { Button } from "@bms-carvolf/ui/button";
 import { Checkbox } from "@bms-carvolf/ui/checkbox";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@bms-carvolf/ui/dialog";
@@ -13,10 +14,10 @@ import { Textarea } from "@bms-carvolf/ui/textarea";
 import { formatINR } from "@bms-carvolf/utils/format";
 import { FormField } from "@/components/forms/form-field";
 import { SelectInput } from "@/components/forms/fields";
-import { PresenceFor } from "@bms-carvolf/ui/presence-for";
+import { PresenceFor, useKept } from "@bms-carvolf/ui/presence-for";
 import { savePlanAction } from "@bms-carvolf/core/features/platform/plans/actions";
 import { ADDON_UNIT_LABELS, discountedYearlyInput, inputToPaise, matchingYearlyDiscount, paiseToInput, planFormSchema, YEARLY_DISCOUNTS, type PlanInput } from "@bms-carvolf/core/features/platform/plans/schemas";
-import { BILLING_CYCLES, cycleOption, PAID_CYCLES } from "@bms-carvolf/core/features/subscription/rules";
+import { BILLING_CYCLES, CYCLE_LABELS, cycleOption, PAID_CYCLES } from "@bms-carvolf/core/features/subscription/rules";
 import type { PlanRow } from "@bms-carvolf/core/features/platform/plans/queries";
 
 export type EditablePlan = Pick<
@@ -102,14 +103,22 @@ function PlanDialog({ plan, nextSortOrder, addons, open }: { plan: EditablePlan 
     setDiscount(match == null ? "" : String(match));
     setValue("billingCycle", next, { shouldDirty: true, shouldValidate: formState.isSubmitted });
   };
+  /** The values waiting for a yes, and the garages that move to the new billing cycle with them. */
+  const [moving, setMoving] = useState<{ values: PlanInput; garages: string[] } | null>(null);
+  const keptMoving = useKept(moving);
   const close = () => {
     setClosing(true);
     router.replace(pathname, { scroll: false });
   };
 
-  function submit(values: PlanInput) {
+  function submit(values: PlanInput, moveGarages = false) {
     startTransition(async () => {
-      const r = await savePlanAction(plan?.id ?? null, values);
+      const r = await savePlanAction(plan?.id ?? null, { ...values, moveGarages });
+      if (!r.ok && r.fieldErrors?.moveGarages) {
+        setMoving({ values, garages: r.fieldErrors.moveGarages });
+        return;
+      }
+      setMoving(null);
       if (!r.ok) {
         for (const [field, messages] of Object.entries(r.fieldErrors ?? {})) setError(field as keyof PlanInput, { message: messages[0] });
         toast.error(r.message);
@@ -144,7 +153,7 @@ function PlanDialog({ plan, nextSortOrder, addons, open }: { plan: EditablePlan 
           <DialogTitle>{plan ? `Edit ${plan.name}` : "Create Plan"}</DialogTitle>
           <DialogDescription>Prices in rupees, including GST. Leave a price blank for contact-sales plans and a limit blank for unlimited.</DialogDescription>
         </DialogHeader>
-        <form id="plan-form" method="post" onSubmit={handleSubmit(submit)} className="flex max-h-[70vh] flex-col gap-5 overflow-y-auto px-0.5" noValidate>
+        <form id="plan-form" method="post" onSubmit={handleSubmit((values) => submit(values))} className="flex max-h-[70vh] flex-col gap-5 overflow-y-auto px-0.5" noValidate>
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField label="Plan Name" required error={errors.name?.message}>
               {(p) => <Input {...p} {...register("name")} placeholder="Professional" />}
@@ -285,6 +294,35 @@ function PlanDialog({ plan, nextSortOrder, addons, open }: { plan: EditablePlan 
             {pending ? "Saving…" : plan ? "Save Plan" : "Create Plan"}
           </Button>
         </DialogFooter>
+        <Dialog open={Boolean(moving)} onOpenChange={(o) => !o && setMoving(null)}>
+          <DialogContent className="sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>
+                {keptMoving && `Move ${keptMoving.garages.length} ${keptMoving.garages.length === 1 ? "garage" : "garages"} to ${CYCLE_LABELS[keptMoving.values.billingCycle || "monthly"]} billing?`}
+              </DialogTitle>
+              <DialogDescription>
+                {keptMoving?.values.billingCycle === "infinite"
+                  ? "They keep this plan free, with no expiry. Any trial, agreed price or renewal date no longer applies."
+                  : plan?.billingCycle === "infinite"
+                    ? "They stay on this plan. A paid period starts today at the new price."
+                    : "They stay on this plan and keep their current end date. The new price replaces any agreed price."}
+              </DialogDescription>
+            </DialogHeader>
+            <p className="flex gap-2 text-sm text-foreground">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+              <span>
+                {keptMoving?.garages.slice(0, 5).join(", ")}
+                {keptMoving && keptMoving.garages.length > 5 ? ` and ${keptMoving.garages.length - 5} more` : ""}
+              </span>
+            </p>
+            <DialogFooter>
+              <DialogClose asChild><Button variant="ghost">Cancel</Button></DialogClose>
+              <Button disabled={pending} onClick={() => moving && submit(moving.values, true)}>
+                {pending ? "Saving…" : "Move and Save"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </DialogContent>
     </Dialog>
   );

@@ -4,6 +4,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { Pool } from "pg";
 import * as schema from "@bms-carvolf/database/schema";
 import { ALWAYS_ON } from "@bms-carvolf/config/modules";
+import { neverEnds } from "@bms-carvolf/core/features/subscription/rules";
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -179,12 +180,12 @@ describe.skipIf(!url)("platform plans and garage features (integration)", () => 
     expect((await planRow()).priceYearly).toBe(2590_00);
   });
 
-  it("asks for one cycle on a new plan and keeps a cycle garages are on or waiting for", async () => {
+  it("asks for one cycle on a new plan, and before dropping one garages are on or waiting for", async () => {
     asSuper();
     const refused = { ok: false, fieldErrors: { billingCycle: [expect.any(String)] } };
     expect(await plans.savePlanAction(null, planForm({ code: `b${stamp}`, billingCycle: "" }))).toMatchObject(refused);
     // A garage is on this plan yearly.
-    expect(await plans.savePlanAction(planId, planForm({ billingCycle: "monthly", priceMonthly: "2999" }))).toMatchObject(refused);
+    expect(await plans.savePlanAction(planId, planForm({ billingCycle: "monthly", priceMonthly: "2999" }))).toMatchObject({ ok: false, fieldErrors: { moveGarages: [expect.any(String)] } });
     expect(await plans.savePlanAction(planId, planForm({ billingCycle: "" }))).toMatchObject(refused);
     expect(await planRow()).toMatchObject({ billingCycle: "yearly", priceYearly: 2590_00 });
 
@@ -199,6 +200,66 @@ describe.skipIf(!url)("platform plans and garage features (integration)", () => 
     await db.delete(schema.garageChangeRequest).where(eq(schema.garageChangeRequest.id, req!.id));
     expect(await plans.savePlanAction(planId, planForm({ priceYearly: "2590" }))).toMatchObject({ ok: true });
     expect(await planRow()).toMatchObject({ billingCycle: "yearly", priceMonthly: null, priceYearly: 2590_00 });
+  });
+
+  it("moves the garages on a plan to its new billing cycle once confirmed", async () => {
+    asSuper();
+    const c = `m${stamp}`;
+    const now = new Date();
+    const end = new Date(now.getTime() + 10 * 864e5);
+    const [p] = await db.insert(schema.plan).values({ code: c, name: `Older ${stamp}`, billingCycle: null, priceMonthly: 1000_00, priceYearly: 800_00, trialDays: 14 }).returning();
+    const garages = await db
+      .insert(schema.garage)
+      .values(["trial", "active"].map((status, i) => ({ code: `M${i}-${stamp}`, name: `Move Garage ${i} ${stamp}`, status: status as "trial" | "active" })))
+      .returning();
+    const [onTrial, onYearly] = garages.map((g) => g.id) as [string, string];
+    const rows = (id: string) => db.select().from(schema.garageSubscription).where(eq(schema.garageSubscription.garageId, id));
+    const liveRow = async (id: string) => (await rows(id)).find((r) => r.status !== "expired")!;
+    const save = (over: Record<string, unknown>) => plans.savePlanAction(p!.id, planForm({ code: c, name: `Older ${stamp}`, priceMonthly: "1000", priceYearly: "800", ...over }));
+    try {
+      await db.insert(schema.garageSubscription).values([
+        { garageId: onTrial, planId: p!.id, cycle: "monthly", status: "trialing", price: 1000_00, trialEndsAt: end, currentPeriodStart: now, currentPeriodEnd: end },
+        { garageId: onYearly, planId: p!.id, cycle: "yearly", status: "active", price: 9600_00, currentPeriodStart: now, currentPeriodEnd: end },
+      ]);
+
+      // Unconfirmed: names the one garage that moves and changes nothing.
+      expect(await save({ billingCycle: "yearly" })).toMatchObject({ ok: false, fieldErrors: { moveGarages: [`Move Garage 0 ${stamp}`] } });
+      expect(await rows(onTrial)).toHaveLength(1);
+
+      // Monthly to yearly keeps the trial and its end; the garage already on yearly isn't touched.
+      expect(await save({ billingCycle: "yearly", moveGarages: true })).toMatchObject({ ok: true, message: expect.stringContaining("1 garage moved") });
+      expect(await liveRow(onTrial)).toMatchObject({ cycle: "yearly", status: "trialing", price: 9600_00, trialEndsAt: end, currentPeriodEnd: end });
+      expect(await rows(onYearly)).toHaveLength(1);
+
+      // A waiting request still refuses, confirmed or not.
+      const [req] = await db
+        .insert(schema.garageChangeRequest)
+        .values({ garageId: onTrial, entityType: "subscription", entityId: onTrial, field: "plan", requestedValue: { planId: p!.id, planName: "Older", cycle: "yearly" } })
+        .returning();
+      expect(await save({ billingCycle: "infinite", moveGarages: true })).toMatchObject({ ok: false, fieldErrors: { billingCycle: [expect.any(String)] } });
+      await db.delete(schema.garageChangeRequest).where(eq(schema.garageChangeRequest.id, req!.id));
+
+      // Both older cycles dropped for infinite: free, no expiry, trial over.
+      await db.update(schema.plan).set({ billingCycle: null }).where(eq(schema.plan.id, p!.id));
+      expect(await save({ billingCycle: "infinite" })).toMatchObject({ ok: false, message: expect.stringContaining("monthly or yearly to infinite") });
+      expect(await save({ billingCycle: "infinite", moveGarages: true })).toMatchObject({ ok: true, message: expect.stringContaining("2 garages moved") });
+      for (const id of [onTrial, onYearly]) {
+        const row = await liveRow(id);
+        expect(row).toMatchObject({ cycle: "infinite", status: "active", price: 0, trialEndsAt: null });
+        expect(neverEnds(row.currentPeriodEnd)).toBe(true);
+      }
+      expect((await db.select().from(schema.garage).where(eq(schema.garage.id, onTrial)))[0]!.status).toBe("active");
+
+      // Back to a paid cycle: a period starts now.
+      expect(await save({ billingCycle: "monthly", moveGarages: true })).toMatchObject({ ok: true });
+      const paid = await liveRow(onYearly);
+      expect(paid).toMatchObject({ cycle: "monthly", status: "active", price: 1000_00 });
+      expect(neverEnds(paid.currentPeriodEnd)).toBe(false);
+    } finally {
+      await db.delete(schema.garage).where(inArray(schema.garage.id, [onTrial, onYearly]));
+      await db.delete(schema.activityLog).where(and(eq(schema.activityLog.entityType, "plan"), eq(schema.activityLog.entityId, p!.id)));
+      await db.delete(schema.plan).where(eq(schema.plan.id, p!.id));
+    }
   });
 
   it("lists infinite plans last whatever their display order", async () => {

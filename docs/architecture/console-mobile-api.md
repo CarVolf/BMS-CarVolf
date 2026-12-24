@@ -264,13 +264,15 @@ An approval whose current value changed after the request was filed is refused a
 | `GET /plans/access` | `planAccessData` | plans |
 | `POST /plans/subscriptions/search` | `listSubscriptions`, `subscriptionTotals` | plans |
 | `GET /plans/addons` | `listAddons` | plans |
-| `POST /plans`, `PUT /plans/{id}` | `savePlanAction` | plans, SA |
+| `POST /plans`, `PUT /plans/{id}` | `savePlanAction` (including `moveGarages` for the billing-cycle warning) | plans, SA |
 | `PUT /plans/access` | `savePlanAccessAction` (including `acknowledge` for the access-impact warning) | plans, SA |
 | `POST /plans/addons`, `PUT /plans/addons/{id}` | `saveAddonAction` | plans, SA |
 | `DELETE /plans/{id}` | `deletePlanAction` | plans, SA |
 | `DELETE /plans/addons/{id}` | `deleteAddonAction` | plans, SA |
 
 Built (17 Dec 2026): `GET /plans` (with `sortOrder`, `addonIds` and `everUsed` for the edit form), the subscriptions search, and plan and add-on create, edit and delete. Still to build: `GET` and `PUT /plans/access`; add-ons come with `GET /plans`.
+
+Changing a plan's billing cycle moves the garages paying by a cycle it no longer has. Until the app sends `moveGarages: true`, the save is refused with their names in `fieldErrors.moveGarages`, and nothing changes. CarVolf-API has its own copy of the plans service and needs this change ported before the app can use it.
 
 ### Phase 5: masters
 
