@@ -29,12 +29,13 @@ export const garageAreaTag = (garageId: string, area: GarageCacheArea) => `garag
  * Cache lifetimes, in seconds. Kept well under the "hours" profile on purpose: the console is a
  * separate deployment of this code, so its writes (support mode, platform masters, plans) clear
  * only the console's own cache. A garage-app entry the console changed stays stale until it
- * revalidates. Garage writes clear their tags straight away, so these only bound console staleness.
+ * revalidates. CarVolf-API, which the phone apps write through, is separate too. Writes made in the
+ * garage web app clear their tags straight away, so these only bound staleness from the other two.
  * `stale` matches the session's client stale time (src/server/auth/session.ts).
  */
-/** Data the garage itself edits (settings, tax rates, services, bays, roles). */
+/** Data the garage itself edits on the web only (settings, tax rates, bays, roles). */
 export const GARAGE_CACHE_LIFE = { stale: 60, revalidate: 600, expire: 3600 };
-/** Data only the console edits (own part lists): at most a few minutes stale. */
+/** Data also written where this app can't clear its cache (own part lists, services): at most a few minutes stale. */
 export const CONSOLE_CACHE_LIFE = { stale: 60, revalidate: 60, expire: 300 };
 
 /** Both tags for a cached reader: `cacheTag(...garageCacheTags(id, "tax"))`. */

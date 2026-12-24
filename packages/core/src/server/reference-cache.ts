@@ -54,10 +54,13 @@ export async function cachedTaxRates(garageId: string) {
  * inactive, by category then name. Deleted services and the copies CarVolf used to give garages
  * come back as inactive: no picker offers them, but an open estimate or draft invoice that uses one
  * still finds its name.
+ *
+ * Short life: garages also edit services from the phone app, through CarVolf-API, a separate
+ * deployment that can't clear this cache. A new price must reach the web's pickers by expiry.
  */
 export async function cachedServiceCatalogue(garageId: string, branchId: string) {
   "use cache";
-  cacheLife(GARAGE_CACHE_LIFE);
+  cacheLife(CONSOLE_CACHE_LIFE);
   cacheTag(...garageCacheTags(garageId, "services"));
   return db
     .select({
