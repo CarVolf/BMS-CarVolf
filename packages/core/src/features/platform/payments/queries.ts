@@ -124,6 +124,8 @@ export async function paymentTotals() {
   return {
     counts: Object.fromEntries(PAYMENT_STATUSES.map((s) => [s, of(s)?.n ?? 0])) as Record<PlatformPaymentStatus, number>,
     toConfirm: Number(of("submitted")?.amount ?? 0),
+    notPaidYet: Number(of("awaiting")?.amount ?? 0),
+    confirmed: Number(of("confirmed")?.amount ?? 0),
     confirmedThisMonth: Number(month?.amount ?? 0),
   };
 }

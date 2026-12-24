@@ -31,6 +31,8 @@ const STATUS_COLOR: Record<GarageStatus, string> = {
   inactive: "var(--color-input)",
   suspended: "var(--color-error)",
 };
+/** Fewest cards in a row of stat cards. */
+const MIN_STATS = 4;
 const PLAN_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
 
 export default async function AdminHome() {
@@ -64,7 +66,7 @@ export default async function AdminHome() {
   const totalGarages = garages ? garages.byStatus.reduce((t, r) => t + r.n, 0) : null;
   const usable = garages ? statusCount("active") + statusCount("trial") : null;
 
-  const stats = [
+  const areaStats = [
     { label: "Total Garages", value: totalGarages, hint: garages ? `${formatNumber(garages.newThisMonth)} new this month` : undefined, href: "/admin/garages" },
     { label: "Active Garages", value: usable, hint: garages ? `${formatNumber(statusCount("trial"))} on trial` : undefined, href: "/admin/garages?status=active" },
     {
@@ -100,12 +102,26 @@ export default async function AdminHome() {
     { label: "Master Services", value: services, href: "/admin/master/services" },
   ].filter((m): m is { label: string; value: number; href: string } => m.value !== null);
 
+  // At least four cards (design system → Stat cards). An Admin limited to a few areas gets more from
+  // those areas; still short, the row is left out: Needs Attention and its counts show the same figures.
+  const extraStats: typeof areaStats = [
+    ...(plans
+      ? [
+          { label: "Paying Garages", value: plans.paying, hint: "On a paid plan", href: "/admin/plans/subscriptions" },
+          { label: "Garages on Trial", value: plans.trials, hint: "Trial still running", href: "/admin/plans/subscriptions" },
+        ]
+      : []),
+    ...masters.map((m) => ({ ...m, hint: "On record" })),
+  ];
+  const filled = areaStats.length < MIN_STATS ? [...areaStats, ...extraStats].slice(0, Math.max(MIN_STATS, areaStats.length)) : areaStats;
+  const stats = filled.length >= MIN_STATS ? filled : [];
+
   return (
     <>
       <PageHeader title="Platform Console" description={ctx.platform.role === "super_admin" ? "Super Admin · every area" : `Admin · ${ctx.platform.areas.length} of ${PLATFORM_AREAS.length} areas`} />
 
       {stats.length > 0 && (
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 2xl:grid-cols-6">
+        <div className={`grid grid-cols-2 gap-4 ${stats.length === MIN_STATS ? "lg:grid-cols-4" : "lg:grid-cols-3 2xl:grid-cols-6"}`}>
           {stats.map((s) => {
             const card = <StatCard label={s.label} value={s.money ? formatINR(s.value / 100) : s.value} hint={s.hint} />;
             return s.href ? (

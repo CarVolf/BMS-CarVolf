@@ -21,6 +21,7 @@ export const INSPECTION_STATUSES = ["draft", "completed"] as const;
 
 /** Start of today in India time, as SQL. */
 const todayIST = sql`(date_trunc('day', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata')`;
+const monthIST = sql`(date_trunc('month', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata')`;
 
 export type InspectionListRow = {
   id: string;
@@ -126,17 +127,17 @@ export async function listInspections(garageId: string, branchId: string, params
 /** Pending · Completed Today · Issues Flagged (on pending and today's completed inspections). */
 export async function inspectionStats(garageId: string, branchId: string) {
   const inBranch = and(eq(inspection.garageId, garageId), eq(job.branchId, branchId));
-  const [[pending], [today], [issues]] = await Promise.all([
+  const [[pending], [completed], [issues]] = await Promise.all([
     db
       .select({ n: count() })
       .from(inspection)
       .innerJoin(job, eq(job.id, inspection.jobId))
       .where(and(inBranch, eq(inspection.status, "draft"))),
     db
-      .select({ n: count() })
+      .select({ month: count(), today: sql<number>`count(*) filter (where ${inspection.completedAt} >= ${todayIST})::int` })
       .from(inspection)
       .innerJoin(job, eq(job.id, inspection.jobId))
-      .where(and(inBranch, eq(inspection.status, "completed"), sql`${inspection.completedAt} >= ${todayIST}`)),
+      .where(and(inBranch, eq(inspection.status, "completed"), sql`${inspection.completedAt} >= ${monthIST}`)),
     db
       .select({ n: count() })
       .from(inspectionItem)
@@ -150,7 +151,7 @@ export async function inspectionStats(garageId: string, branchId: string) {
         ),
       ),
   ]);
-  return { pending: pending!.n, completedToday: today!.n, issues: issues!.n };
+  return { pending: pending!.n, completedToday: completed!.today, completedThisMonth: completed!.month, issues: issues!.n };
 }
 
 export type InspectionPartOption = {

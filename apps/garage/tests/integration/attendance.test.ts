@@ -40,7 +40,7 @@ describe.skipIf(!url)("attendance (integration)", () => {
   // Three working days in a row next week (Sunday is the week off): the leave takes the first two,
   // and the over-quota request asks for all three, so none of them may fall on a Sunday.
   let leaveFrom = addDays(today, 7);
-  while ([0, 1, 2].some((n) => weekday(addDays(leaveFrom, n)) === 0)) leaveFrom = addDays(leaveFrom, 1);
+  while ([0, 1, 2].some((n) => weekday(addDays(leaveFrom, n)) === 0 || addDays(leaveFrom, n).slice(0, 4) !== leaveFrom.slice(0, 4))) leaveFrom = addDays(leaveFrom, 1);
   const leaveTo = addDays(leaveFrom, 1);
 
   const ALL = ["view", "create", "edit", "delete", "export", "settings"];
