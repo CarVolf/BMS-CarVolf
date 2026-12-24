@@ -7,7 +7,8 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@bms-carvo
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@bms-carvolf/ui/table";
 import { getGarageHeader, getGarageSubscription, plansForConsole } from "@bms-carvolf/core/features/platform/garages/queries";
 import { SubscriptionActions } from "@/features/platform/garages/subscription-actions";
-import { CYCLE_LABELS, daysUntil, neverEnds, NO_EXPIRY } from "@bms-carvolf/core/features/subscription/rules";
+import { daysUntil, neverEnds, NO_EXPIRY } from "@bms-carvolf/core/features/subscription/rules";
+import { CycleLabel } from "@/features/subscription/cycle-label";
 import { formatDate, formatINR } from "@bms-carvolf/utils/format";
 import { subscriptionStatus } from "@bms-carvolf/core/config/status";
 
@@ -42,7 +43,7 @@ export default async function GarageSubscriptionPage({ params }: PageProps<"/adm
               columns={3}
               items={[
                 ["Plan", live.planName],
-                ["Cycle", CYCLE_LABELS[live.cycle]],
+                ["Cycle", <CycleLabel key="c" cycle={live.cycle} />],
                 ["Status", <StatusBadge key="s" tone={subscriptionStatus[live.status]!.color}>{subscriptionStatus[live.status]!.label}</StatusBadge>],
                 ["Period", `${formatDate(live.currentPeriodStart)} – ${endDate(live.currentPeriodEnd)}`],
                 ["Price This Period", <span key="p" className="tabular-nums">{price(live.price)}</span>],
@@ -77,7 +78,7 @@ export default async function GarageSubscriptionPage({ params }: PageProps<"/adm
               return (
                 <TableRow key={h.id}>
                   <TableCell>{h.planName}</TableCell>
-                  <TableCell>{CYCLE_LABELS[h.cycle]}</TableCell>
+                  <TableCell><CycleLabel cycle={h.cycle} /></TableCell>
                   <TableCell>
                     <StatusBadge tone={tag.color}>{tag.label}</StatusBadge>
                   </TableCell>

@@ -6,7 +6,7 @@ import { GarageActionsMenu } from "@/features/platform/garages/garage-actions";
 import { getGarageHeader, plansForConsole } from "@bms-carvolf/core/features/platform/garages/queries";
 import { requirePlatform } from "@bms-carvolf/core/server/auth/session";
 import { OpenGarageButton } from "@/features/platform/support/support-ui";
-import { CYCLE_LABELS } from "@bms-carvolf/core/features/subscription/rules";
+import { CycleLabel } from "@/features/subscription/cycle-label";
 import { garageStatus } from "@bms-carvolf/core/config/status";
 
 /**
@@ -23,7 +23,17 @@ export default async function GarageDetailLayout({ children, params }: LayoutPro
     <>
       <PageHeader back="/admin/garages"
         title={g.name}
-        description={[g.code, g.planName ? `${g.planName}${g.cycle ? ` · ${CYCLE_LABELS[g.cycle]}` : ""}` : "No live plan"].join(" · ")}
+        description={
+          <>
+            {g.code} · {g.planName ?? "No live plan"}
+            {g.planName && g.cycle && (
+              <>
+                {" · "}
+                <CycleLabel cycle={g.cycle} />
+              </>
+            )}
+          </>
+        }
       />
       <PageTabs
         label="Garage sections"

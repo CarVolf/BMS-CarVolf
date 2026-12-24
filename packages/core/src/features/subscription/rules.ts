@@ -16,6 +16,10 @@ export type PaidCycle = (typeof PAID_CYCLES)[number];
 export const BILLING_CYCLES = [...PAID_CYCLES, "infinite"] as const;
 export type BillingCycle = (typeof BILLING_CYCLES)[number];
 export const CYCLE_LABELS: Record<BillingCycle, string> = { monthly: "Monthly", yearly: "Yearly", infinite: "Infinite" };
+/** Shown on screen instead of the label. */
+export const CYCLE_SYMBOLS: Partial<Record<BillingCycle, string>> = { infinite: "∞" };
+/** A choice in a billing cycle list. */
+export const cycleOption = (c: BillingCycle) => ({ value: c as string, label: CYCLE_LABELS[c], symbol: CYCLE_SYMBOLS[c] });
 
 /** Period end stored for an infinite subscription (the column is required). Show it with `neverEnds`. */
 export const INFINITE_END = new Date("9999-12-31T00:00:00Z");

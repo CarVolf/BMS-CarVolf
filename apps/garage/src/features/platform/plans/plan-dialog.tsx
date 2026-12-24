@@ -16,7 +16,7 @@ import { SelectInput } from "@/components/forms/fields";
 import { PresenceFor } from "@bms-carvolf/ui/presence-for";
 import { savePlanAction } from "@bms-carvolf/core/features/platform/plans/actions";
 import { ADDON_UNIT_LABELS, discountedYearlyInput, inputToPaise, matchingYearlyDiscount, paiseToInput, planFormSchema, YEARLY_DISCOUNTS, type PlanInput } from "@bms-carvolf/core/features/platform/plans/schemas";
-import { BILLING_CYCLES, CYCLE_LABELS } from "@bms-carvolf/core/features/subscription/rules";
+import { BILLING_CYCLES, cycleOption, PAID_CYCLES } from "@bms-carvolf/core/features/subscription/rules";
 import type { PlanRow } from "@bms-carvolf/core/features/platform/plans/queries";
 
 export type EditablePlan = Pick<
@@ -29,7 +29,9 @@ export type PlanAddonOption = { id: string; name: string; unit: string; price: n
 
 const num = (v: number | null) => (v == null ? "" : String(v));
 
-const CYCLE_OPTIONS = BILLING_CYCLES.map((c) => ({ value: c as string, label: CYCLE_LABELS[c] }));
+const CYCLE_OPTIONS = BILLING_CYCLES.map(cycleOption);
+/** For a plan still sold on both: that choice sits before Infinite, which is always last. */
+const OLDER_PLAN_OPTIONS = [...PAID_CYCLES.map(cycleOption), { value: "", label: "Monthly and Yearly" }, cycleOption("infinite")];
 
 /** "" = a custom yearly price; otherwise the percent off the monthly price. */
 const DISCOUNT_OPTIONS = [
@@ -160,7 +162,7 @@ function PlanDialog({ plan, nextSortOrder, addons, open }: { plan: EditablePlan 
                 <SelectInput
                   {...p}
                   value={billingCycle}
-                  options={plan && !plan.billingCycle ? [...CYCLE_OPTIONS, { value: "", label: "Monthly and Yearly" }] : CYCLE_OPTIONS}
+                  options={plan && !plan.billingCycle ? OLDER_PLAN_OPTIONS : CYCLE_OPTIONS}
                   onChange={(v) => pickCycle(v as PlanInput["billingCycle"])}
                 />
               )}

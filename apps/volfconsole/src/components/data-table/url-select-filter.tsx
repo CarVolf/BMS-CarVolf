@@ -19,7 +19,7 @@ export function UrlSelectFilter({
 }: {
   param: string;
   label: string;
-  options: { value: string; label: string }[];
+  options: { value: string; label: string; symbol?: string }[];
   className?: string;
   allLabel?: string;
   reset?: string[];

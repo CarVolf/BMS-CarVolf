@@ -13,7 +13,7 @@ import { Textarea } from "@bms-carvolf/ui/textarea";
 import { FormField } from "@/components/forms/form-field";
 import { FormSelect, SelectInput } from "@/components/forms/fields";
 import { formatINR } from "@bms-carvolf/utils/format";
-import { CYCLE_LABELS, BILLING_CYCLES, cycleFor, monthlyEquivalent, periodPrice, planCycles, type BillingCycle } from "@bms-carvolf/core/features/subscription/rules";
+import { BILLING_CYCLES, cycleFor, cycleOption, monthlyEquivalent, periodPrice, planCycles, type BillingCycle } from "@bms-carvolf/core/features/subscription/rules";
 import {
   approveGarage,
   archiveGarageAction,
@@ -227,7 +227,7 @@ export function ChangePlanDialog({
               )}
             </FormField>
             <FormField label="Billing Cycle" required error={errors.cycle?.message}>
-              {(p) => <FormSelect {...p} control={form.control} name="cycle" options={(selected ? planCycles(selected) : BILLING_CYCLES).map((c) => ({ value: c, label: CYCLE_LABELS[c] }))} />}
+              {(p) => <FormSelect {...p} control={form.control} name="cycle" options={(selected ? planCycles(selected) : BILLING_CYCLES).map(cycleOption)} />}
             </FormField>
           </div>
           {selected && <p className="text-sm text-muted-foreground">{planPriceText(selected, cycle)}</p>}

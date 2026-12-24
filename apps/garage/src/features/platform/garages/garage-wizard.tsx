@@ -18,7 +18,7 @@ import { ComboboxInput, FormSelect } from "@/components/forms/fields";
 import { gstinChecksumValid } from "@bms-carvolf/core/lib/validation";
 import { cn } from "@bms-carvolf/ui/utils";
 import type { LocationOptions } from "@bms-carvolf/core/features/master/locations";
-import { BILLING_CYCLES, CYCLE_LABELS, cycleFor, planCycles, planLimitsText, yearlySavingPercent, type BillingCycle } from "@bms-carvolf/core/features/subscription/rules";
+import { BILLING_CYCLES, cycleFor, cycleOption, planCycles, planLimitsText, yearlySavingPercent, type BillingCycle } from "@bms-carvolf/core/features/subscription/rules";
 import { createGarageAction, type InviteLink } from "@bms-carvolf/core/features/platform/garages/actions";
 import { InviteLinkList, planPriceText } from "./garage-dialogs";
 import { GARAGE_TYPE_LABELS, GARAGE_TYPES, provisionSchema, ROLE_OPTIONS, WIZARD_STEPS, type ProvisionInput } from "@bms-carvolf/core/features/platform/garages/schemas";
@@ -391,7 +391,7 @@ export function GarageWizard({ plans, services, locations }: Props) {
                   {errors.plan?.planId?.message && <p className="text-sm text-destructive">{errors.plan.planId.message}</p>}
                 </div>
                 <div className="w-44">
-                  <FormSelect aria-label="Billing cycle" control={control} name="plan.cycle" options={(selectedPlan ? planCycles(selectedPlan) : BILLING_CYCLES).map((c) => ({ value: c, label: CYCLE_LABELS[c] }))} />
+                  <FormSelect aria-label="Billing cycle" control={control} name="plan.cycle" options={(selectedPlan ? planCycles(selectedPlan) : BILLING_CYCLES).map(cycleOption)} />
                 </div>
               </div>
               <div role="radiogroup" aria-label="Plan" className="grid gap-3 sm:grid-cols-2">

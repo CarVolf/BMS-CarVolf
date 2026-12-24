@@ -12,6 +12,7 @@ import { PlanRowMenu } from "@/features/platform/plans/plan-row-menu";
 import { PlansHeader } from "@/features/platform/plans/plans-nav";
 import { listAddons, listPlans } from "@bms-carvolf/core/features/platform/plans/queries";
 import { offersCycle } from "@bms-carvolf/core/features/subscription/rules";
+import { CycleLabel } from "@/features/subscription/cycle-label";
 import { activeState, planBadge, visibilityState } from "@bms-carvolf/core/config/status";
 
 export const metadata: Metadata = { title: "Plans" };
@@ -78,7 +79,7 @@ export default async function PlansPage({ searchParams }: PageProps<"/admin/plan
                   <TableCell>
                     <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
                       {p.name}
-                      {p.billingCycle === "infinite" && <StatusBadge tone={planBadge.infinite.color}>{planBadge.infinite.label}</StatusBadge>}
+                      {p.billingCycle === "infinite" && <StatusBadge tone={planBadge.infinite.color}><CycleLabel cycle="infinite" /></StatusBadge>}
                       {p.isPopular && <StatusBadge tone={planBadge.popular.color}>{planBadge.popular.label}</StatusBadge>}
                     </span>
                     <span className="block font-mono text-xs text-muted-foreground">{p.code}</span>

@@ -11,6 +11,7 @@ import { PayPlanButton } from "@/features/payments-to-carvolf/pay-plan-button";
 import { UpgradePlanButton } from "@/features/subscription/upgrade-plan";
 import { getSubscriptionOverview, type SubscriptionOverview } from "@bms-carvolf/core/features/subscription/queries";
 import { CYCLE_LABELS, daysUntil, neverEnds, NO_EXPIRY, periodPrice } from "@bms-carvolf/core/features/subscription/rules";
+import { CycleLabel } from "@/features/subscription/cycle-label";
 import { UsageMeters } from "@/features/subscription/usage-meters";
 import { can } from "@bms-carvolf/authorization/access";
 import { formatDate, formatINR, formatNumber } from "@bms-carvolf/utils/format";
@@ -96,7 +97,7 @@ export default async function SubscriptionPage() {
                 <DetailList
                   columns={3}
                   items={[
-                    ["Billing", CYCLE_LABELS[live.cycle]],
+                    ["Billing", <CycleLabel key="b" cycle={live.cycle} />],
                     [live.status === "trialing" ? "Trial Ends" : "Valid Till", neverEnds(live.currentPeriodEnd) ? NO_EXPIRY : formatDate(live.currentPeriodEnd)],
                     ["Days Left", daysLeftInPeriod != null ? (daysLeftInPeriod > 0 ? `${daysLeftInPeriod} days` : "Ended") : null],
                     ["Branches", live.maxBranches == null ? "Unlimited" : formatNumber(live.maxBranches)],
