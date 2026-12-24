@@ -38,10 +38,10 @@ Every entry also carries the umbrella tag `garage:<id>`.
 
 Lifetimes are shorter than the "hours" profile on purpose:
 
-- **garage:** `{ stale: 60, revalidate: 600, expire: 3600 }`, for data the garage edits.
-- **console:** `{ stale: 60, revalidate: 60, expire: 300 }`, for data only the console edits.
+- **garage:** `{ stale: 60, revalidate: 600, expire: 3600 }`, for data the garage edits only on the web.
+- **console:** `{ stale: 60, revalidate: 60, expire: 300 }`, for data written where the garage web app can't clear its cache: the garage's own part lists (console) and services (also edited from the phone app, through CarVolf-API).
 
-Garage writes clear their tag straight away. The lifetimes only bound how long a console write (support mode, platform masters) takes to show in the garage app.
+Writes made in the garage web app clear their tag straight away. The lifetimes only bound how long a write from the console (support mode, platform masters) or CarVolf-API (services) takes to show there.
 
 Rules for every cached reader:
 

@@ -531,6 +531,20 @@ Same rights as the web's Overview, Payments and Parts Catalogue pages; no role, 
 
 Tests: `tests/unit/mobile-api-dashboards.test.ts`.
 
+#### Service endpoints (24 Dec 2026, not released)
+
+Same rights as Settings → Services on the web; no role, right or module changes. Each route checks first (403), then calls the web's server action, which checks again and writes the activity log. Every query is limited to the signed-in garage's own, not deleted services.
+
+| Endpoint | Check | Notes |
+|---|---|---|
+| `GET /api/v1/services` | `assertViewServices`: `settings/view` and `job_services` on | Read-only for people without Settings S (`canEdit: false`), CarVolf support mode included. |
+| `POST /api/v1/services`, `PUT /api/v1/services/{id}`, `POST /api/v1/services/{id}/status` | `assertManageServices`: `settings/settings` and `job_services` on, not support mode | Another garage's service is refused (409) and unchanged; so is another garage's part (422). |
+| `DELETE /api/v1/services/{id}` | `assertManageServices` | Archived when an estimate, job card or invoice uses it. |
+| `POST /api/v1/services/categories/rename`, `/delete` | `assertManageServices` | Only this garage's services are touched. |
+| `GET /api/v1/options/service` | `assertManageServices` | Names, numbers and units of the garage's active parts; no prices or stock. |
+
+Tests: `apps/api-carvolf/tests/integration/services-api.test.ts` in CarVolf/API-CarVolf, where these routes live.
+
 #### Delivery and gate endpoints (8 Dec 2026, not released)
 
 Same rights as the web's Delivery list and `/delivery/gate`; no role, right or module changes.
