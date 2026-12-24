@@ -15,7 +15,7 @@ import { offsetOf, type ListParams } from "../../lib/list-params";
 import { CLOSED_STAGES } from "../jobs/service";
 import { getJobSummary } from "../jobs/queries";
 
-import { displayStatus, ESTIMATE_FILTERS, type EstimateDisplayStatus, type EstimateStatus } from "./schemas";
+import { displayStatus, type EstimateDisplayStatus, type EstimateStatus, type EstimateView } from "./schemas";
 
 /*
  * Estimate reads. Every query is scoped to the signed-in garage (and lists to the active
@@ -45,9 +45,12 @@ export type EstimateListRow = {
 const notExpired = sql`(${estimate.validUntil} is null or ${estimate.validUntil} >= now())`;
 const expired = sql`(${estimate.validUntil} is not null and ${estimate.validUntil} < now())`;
 
-function statusFilter(status: string | undefined): SQL | undefined {
-  if (!status || !(ESTIMATE_FILTERS as readonly string[]).includes(status)) return undefined;
-  const s = status as EstimateDisplayStatus;
+/** Not decided yet, on a visit that is still open. The Open stat and the Open list share this. */
+const undecided = and(inArray(estimate.status, ["draft", "sent"]), notInArray(job.stage, CLOSED_STAGES));
+
+function viewFilter(s: EstimateView): SQL | undefined {
+  if (s === "all") return undefined;
+  if (s === "open") return undecided;
   if (s === "sent") return and(eq(estimate.status, "sent"), notExpired);
   if (s === "expired") return and(eq(estimate.status, "sent"), expired);
   return eq(estimate.status, s);
@@ -64,8 +67,8 @@ function countRows(where: SQL | undefined, searching: boolean) {
     : base.where(where);
 }
 
-/** Current versions only, for the active branch. */
-export async function listEstimates(params: ListParams, filters: { status?: string } = {}, scope?: GarageContext) {
+/** Current versions only, for the active branch. Every status unless a view is given. */
+export async function listEstimates(params: ListParams, filters: { status?: EstimateView } = {}, scope?: GarageContext) {
   const ctx = scope ?? (await requireModule("estimates"));
   const g = ctx.garage.id;
   const q = params.q?.trim();
@@ -78,7 +81,7 @@ export async function listEstimates(params: ListParams, filters: { status?: stri
         ilike(vehicle.registrationNo, `%${q}%`),
       )
     : undefined;
-  const where = and(eq(estimate.garageId, g), eq(estimate.isCurrent, true), eq(job.branchId, ctx.branch.id), search, statusFilter(filters.status));
+  const where = and(eq(estimate.garageId, g), eq(estimate.isCurrent, true), eq(job.branchId, ctx.branch.id), search, viewFilter(filters.status ?? "all"));
 
   // Labour/parts split per row, evaluated only for the rows on the page (not aggregated garage-wide).
   const lineSum = (kinds: SQL) =>
@@ -146,7 +149,7 @@ export async function estimateStats() {
   const scope = and(eq(estimate.garageId, ctx.garage.id), eq(estimate.isCurrent, true), eq(job.branchId, ctx.branch.id));
   const from = () => db.select({ n: count() }).from(estimate).innerJoin(job, eq(job.id, estimate.jobId));
   const [[open], [awaiting], [approved], [avg]] = await Promise.all([
-    from().where(and(scope, inArray(estimate.status, ["draft", "sent"]), notInArray(job.stage, CLOSED_STAGES))),
+    from().where(and(scope, undecided)),
     from().where(and(scope, eq(estimate.status, "sent"), notExpired)),
     from().where(and(scope, eq(estimate.status, "approved"), sql`${estimate.decidedAt} >= now() - interval '30 days'`)),
     db

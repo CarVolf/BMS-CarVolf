@@ -7,7 +7,10 @@ import { adjustStock, readLevel } from "@bms-carvolf/core/server/inventory/stock
 import { toMilli } from "@bms-carvolf/core/lib/quantity";
 import { checkInVehicle, type ServiceActor } from "@bms-carvolf/core/features/jobs/service";
 import { approveEstimate, createEstimate, EstimateError, rejectEstimate, sendEstimate, updateEstimate, type EstimateDraftInput } from "@bms-carvolf/core/features/estimates/service";
-import type { EstimateLineDraft } from "@bms-carvolf/core/features/estimates/schemas";
+import { listEstimates } from "@bms-carvolf/core/features/estimates/queries";
+import type { ListParams } from "@bms-carvolf/core/lib/list-params";
+import type { GarageContext } from "@bms-carvolf/core/server/auth/session";
+import type { EstimateLineDraft, EstimateView } from "@bms-carvolf/core/features/estimates/schemas";
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -230,5 +233,25 @@ describe.skipIf(!url)("estimates (integration)", () => {
     expect(a.workOrder.pending).toBe(1);
     const wo = await sheetFor(j.id);
     expect(wo!.status).toBe("awaiting_parts");
+  });
+
+  it("lists an estimate under Open until it is approved, and again once revised", async () => {
+    const scope = { ...ctx, branch: { id: branchId } } as unknown as GarageContext;
+    const ids = async (status?: EstimateView) => (await listEstimates({ page: 1, size: 100, q: "" } as ListParams, { status }, scope)).rows.map((r) => r.id);
+    const j = await newJob();
+    const e = await db.transaction((tx) => createEstimate(tx, ctx, j.id, draft(lines("1"))));
+    expect(await ids("open")).toContain(e.id);
+    await db.transaction((tx) => sendEstimate(tx, ctx, e.id));
+    expect(await ids("open")).toContain(e.id);
+
+    await db.transaction((tx) => approveEstimate(tx, ctx, e.id));
+    expect(await ids("open")).not.toContain(e.id);
+    expect(await ids("approved")).toContain(e.id);
+    expect(await ids("all")).toContain(e.id);
+    expect(await ids()).toContain(e.id);
+
+    const v2 = await db.transaction((tx) => updateEstimate(tx, ctx, e.id, draft(lines("2"))));
+    expect(await ids("open")).toContain(v2.id);
+    expect(await ids("approved")).not.toContain(e.id);
   });
 });

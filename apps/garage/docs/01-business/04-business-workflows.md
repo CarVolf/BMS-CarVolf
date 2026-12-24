@@ -356,7 +356,7 @@ All other staff rules: document 03, sections 11 and 19.
 
 1. Check-In → Send to Inspection: an inspection with the default checklist (one row per component), visit → Inspection.
 2. Inspector marks each row **OK**, **Attention** or **Issue**, adds notes, photos, the action and (for Replace) the part.
-3. Finish: every row needs a result. Actioned rows become job card tasks; Replace rows with a part become job card part lines (stock reserved). Visit → In Service.
+3. Finish: every row needs a result. Actioned rows become job card tasks; Replace rows with a part become job card part lines (stock reserved). Visit → In Service. If the visit has an estimate the customer has not approved, no job card opens and the visit goes to Estimate instead.
 4. Alternatively the advisor sends the visit to Estimate first, or marks RWR.
 
 ```mermaid
@@ -372,6 +372,7 @@ stateDiagram-v2
 | BR-045 | A completed inspection can't be changed | Verified |
 | BR-046 | Finishing needs a result on every row | Verified |
 | BR-047 | If the visit already has a job card (for example a pre-delivery inspection), finishing doesn't open another | Verified |
+| BR-047a | While the visit has a draft or sent estimate, finishing opens no job card and reserves no stock; the advisor adds the findings to the estimate and its approval opens the job card | Verified |
 | BR-048 | Inspection types: pre-service, insurance survey, pre-delivery, diagnostics, full | Verified (stored) |
 
 **Validations:** "N items have no result. Mark each one OK, Attention or Issue." · "A part on the checklist is no longer in the catalogue. Pick it again."

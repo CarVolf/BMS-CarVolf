@@ -63,6 +63,8 @@ type Props = {
   /** Where the job's car sits in the Vehicle Master, for the parts filter; null when read-only. */
   car: CarFit | null;
   workOrder: { id: string; number: string } | null;
+  /** Label of the visit's estimate while the customer hasn't approved it: the job card waits for it. */
+  awaitingEstimate: string | null;
   /** Why the checklist can't change (completed, visit closed, no edit right); null when editable. */
   readOnlyReason: string | null;
   can: { edit: boolean; rwr: boolean };
@@ -103,7 +105,7 @@ let seq = 0;
 const newKey = () => `row-${++seq}`;
 const isDefault = (r: { section: string; component: string }) => HINTS.has(`${r.section}:${r.component}`);
 
-export function InspectionChecklist({ inspection, job, items, parts, car, workOrder, readOnlyReason, can, strip }: Props) {
+export function InspectionChecklist({ inspection, job, items, parts, car, workOrder, awaitingEstimate, readOnlyReason, can, strip }: Props) {
   const router = useRouter();
   const goNext = useNextStep();
   const readOnly = readOnlyReason !== null;
@@ -198,6 +200,11 @@ export function InspectionChecklist({ inspection, job, items, parts, car, workOr
       toast.success(r.message);
       setConfirmOpen(false);
       setDirty(false);
+      // The visit's estimate isn't approved yet: go there, no job card opens until it is.
+      if (r.data.estimateId) {
+        router.push(`/estimates/${r.data.estimateId}`);
+        return;
+      }
       // Finishing the inspection opens the job card.
       await goNext({ jobId: job.id });
     });
@@ -296,7 +303,7 @@ export function InspectionChecklist({ inspection, job, items, parts, car, workOr
                 ))}
               </div>
             </div>
-            <JobSheetPreview plan={plan} partsById={partsById} workOrder={workOrder} completed={inspection.completedAt !== null} />
+            <JobSheetPreview plan={plan} partsById={partsById} workOrder={workOrder} awaitingEstimate={awaitingEstimate} completed={inspection.completedAt !== null} />
           </aside>
         </div>
       </div>
@@ -308,7 +315,9 @@ export function InspectionChecklist({ inspection, job, items, parts, car, workOr
             <DialogDescription>
               {workOrder
                 ? `Job card ${workOrder.number} already exists for ${job.jobNumber} and stays as it is. The checklist can't be changed afterwards.`
-                : `Opens the job card for ${job.jobNumber} with ${planSummary(plan)} and holds the parts in stock. The checklist can't be changed afterwards.`}
+                : awaitingEstimate
+                  ? `The customer hasn't approved estimate ${awaitingEstimate}, so no job card opens yet. Add these findings to the estimate; approving it opens the job card. The checklist can't be changed afterwards.`
+                  : `Opens the job card for ${job.jobNumber} with ${planSummary(plan)} and holds the parts in stock. The checklist can't be changed afterwards.`}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -645,11 +654,13 @@ function JobSheetPreview({
   plan,
   partsById,
   workOrder,
+  awaitingEstimate,
   completed,
 }: {
   plan: ReturnType<typeof planJobSheet>;
   partsById: Map<string, InspectionPartOption>;
   workOrder: { id: string; number: string } | null;
+  awaitingEstimate: string | null;
   completed: boolean;
 }) {
   if (workOrder) {
@@ -668,7 +679,8 @@ function JobSheetPreview({
   if (completed) return null;
   return (
     <div className="flex flex-col gap-3 border-t border-border pt-4">
-      <p className="text-sm font-medium text-foreground">Will create job card: {planSummary(plan)}</p>
+      <p className="text-sm font-medium text-foreground">{awaitingEstimate ? "Findings" : "Will create job card"}: {planSummary(plan)}</p>
+      {awaitingEstimate && <p className="text-sm text-muted-foreground">Add these to estimate {awaitingEstimate}. The job card opens when the customer approves it.</p>}
 
       {plan.tasks.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nothing to do yet. Items with an action other than No Action or Monitor become tasks.</p>

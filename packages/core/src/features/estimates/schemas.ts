@@ -19,8 +19,17 @@ export type EstimateStatus = (typeof ESTIMATE_STATUSES)[number];
 /** What the screens show: a sent estimate past its validity reads "Expired" (derived, never stored). */
 export type EstimateDisplayStatus = EstimateStatus | "expired";
 
-/** Filters on the list, in the order shown. */
-export const ESTIMATE_FILTERS = ["draft", "sent", "expired", "approved", "rejected"] as const satisfies readonly EstimateDisplayStatus[];
+/**
+ * Views of the list (?status=), in the order shown. "open" is where the page starts: estimates
+ * still waiting on us or the customer. Approval moves one to its job card and out of this view.
+ */
+export const ESTIMATE_VIEWS = ["open", "draft", "sent", "expired", "approved", "rejected", "all"] as const satisfies readonly (EstimateDisplayStatus | "open" | "all")[];
+export type EstimateView = (typeof ESTIMATE_VIEWS)[number];
+
+/** The view named in the URL; missing or unknown values are the open list. */
+export function estimateView(value: string | null | undefined): EstimateView {
+  return (ESTIMATE_VIEWS as readonly string[]).includes(value ?? "") ? (value as EstimateView) : "open";
+}
 
 export function displayStatus(e: { status: EstimateStatus; validUntil: Date | string | null }, now: Date): EstimateDisplayStatus {
   if (e.status === "sent" && e.validUntil && new Date(e.validUntil).getTime() < now.getTime()) return "expired";

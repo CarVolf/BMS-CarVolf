@@ -6,8 +6,9 @@ import type { CarFit } from "../job-sheets/fitment";
 import { and, asc, count, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { byLastActivity } from "../jobs/last-activity";
 import { db } from "../../server/db";
-import { customer, inspection, inspectionItem, job, part, staff, stockLevel, vehicle, workOrder } from "@bms-carvolf/database/schema";
+import { customer, estimate, inspection, inspectionItem, job, part, staff, stockLevel, vehicle, workOrder } from "@bms-carvolf/database/schema";
 import { getJobSummary } from "../jobs/queries";
+import { estimateLabel } from "../estimates/schemas";
 import { registrationKey } from "../../lib/numbering";
 import { offsetOf, type ListParams } from "../../lib/list-params";
 
@@ -216,7 +217,7 @@ export async function getInspection(garageId: string, id: string) {
     .leftJoin(staff, eq(staff.id, inspection.inspectorStaffId))
     .where(and(eq(inspection.id, id), eq(inspection.garageId, garageId)));
   if (!row) return null;
-  const [items, job, [sheet]] = await Promise.all([
+  const [items, job, [sheet], [quote]] = await Promise.all([
     db
       .select({
         id: inspectionItem.id,
@@ -240,8 +241,13 @@ export async function getInspection(garageId: string, id: string) {
       .from(workOrder)
       .where(and(eq(workOrder.garageId, garageId), eq(workOrder.jobId, row.inspection.jobId), inArray(workOrder.status, ["received", "in_progress", "awaiting_parts", "paused", "awaiting_qc", "completed", "delivered"])))
       .limit(1),
+    db
+      .select({ number: estimate.number, version: estimate.version })
+      .from(estimate)
+      .where(and(eq(estimate.garageId, garageId), eq(estimate.jobId, row.inspection.jobId), eq(estimate.isCurrent, true), inArray(estimate.status, ["draft", "sent"])))
+      .limit(1),
   ]);
   if (!job) return null;
-  return { ...row.inspection, inspector: row.inspector, items, job, workOrder: sheet ?? null };
+  return { ...row.inspection, inspector: row.inspector, items, job, workOrder: sheet ?? null, awaitingEstimate: !sheet && quote ? estimateLabel(quote.number, quote.version) : null };
 }
 

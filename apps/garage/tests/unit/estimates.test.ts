@@ -4,6 +4,7 @@ import {
   distributeDiscount,
   estimateLabel,
   estimateSchema,
+  estimateView,
   formLines,
   isInterState,
   parseDiscount,
@@ -149,6 +150,13 @@ describe("helpers", () => {
     expect(displayStatus({ status: "sent", validUntil: "2026-11-13T10:00:00Z" }, now)).toBe("expired");
     expect(displayStatus({ status: "sent", validUntil: "2026-11-20T10:00:00Z" }, now)).toBe("sent");
     expect(displayStatus({ status: "approved", validUntil: "2026-11-01T10:00:00Z" }, now)).toBe("approved");
+  });
+
+  it("opens the list on Open unless the URL names a view", () => {
+    expect(estimateView(undefined)).toBe("open");
+    expect(estimateView("paid")).toBe("open");
+    expect(estimateView("approved")).toBe("approved");
+    expect(estimateView("all")).toBe("all");
   });
 
   it("labels versions", () => {

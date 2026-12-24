@@ -9,6 +9,8 @@ import { INSPECTION_SECTIONS, INSPECTION_TYPES } from "../../config/checklists";
 import { jobStage as JOB_STAGE_TAGS } from "../../config/status";
 import { addJobEvent, canMoveStage, CLOSED_STAGES, lockJob, setJobStage, type JobStage, type ServiceActor } from "../jobs/service";
 import { createWorkOrder, findWorkOrderForJob } from "../job-sheets/service";
+import { findCurrentEstimate } from "../estimates/service";
+import { estimateLabel } from "../estimates/schemas";
 import { planJobSheet, type PlanPart } from "./plan";
 import type { InspectionItemValues, InspectionType, Priority } from "./schemas";
 
@@ -27,7 +29,7 @@ export class InspectionError extends Error {
   }
 }
 
-/** Stages from which completing an inspection moves the visit into service. */
+/** Stages from which completing an inspection moves the visit on. */
 const PRE_SERVICE_STAGES: JobStage[] = ["checked_in", "inspection", "estimate"];
 
 async function lockInspection(tx: Tx, garageId: string, id: string): Promise<InspectionRow> {
@@ -152,6 +154,9 @@ export async function saveInspectionDraft(tx: Tx, ctx: ServiceActor, id: string,
  * Complete: save the rows, require a result on every row, open the job card from the
  * actioned rows (unless the visit already has one, e.g. a pre-delivery inspection), mark the
  * inspection completed and move the visit into service.
+ *
+ * While the visit's estimate waits for the customer (draft or sent), no job card opens and no
+ * stock is held: the visit goes to Estimate, and approving the estimate opens the job card.
  */
 export async function completeInspection(tx: Tx, ctx: ServiceActor, id: string, items: InspectionItemValues[]) {
   const g = ctx.garage.id;
@@ -167,7 +172,10 @@ export async function completeInspection(tx: Tx, ctx: ServiceActor, id: string, 
 
   const existing = await findWorkOrderForJob(tx, g, job.id);
   let workOrder: { id: string; number: string; status: string; pending: number } | null = null;
-  if (!existing) {
+  // Read without a row lock: approveEstimate locks the estimate, then the job we already hold.
+  const quote = existing ? null : await findCurrentEstimate(tx, g, job.id);
+  const awaiting = quote && (quote.status === "draft" || quote.status === "sent") ? { id: quote.id, label: estimateLabel(quote.number, quote.version) } : null;
+  if (!existing && !awaiting) {
     const plan = planJobSheet(rows, parts);
     workOrder = await createWorkOrder(tx, ctx, {
       jobId: job.id,
@@ -188,7 +196,8 @@ export async function completeInspection(tx: Tx, ctx: ServiceActor, id: string, 
   for (const r of rows) counts[r.result!]++;
   const resultText = `${counts.ok} OK, ${counts.attention} attention, ${counts.issue} issue`;
   if (PRE_SERVICE_STAGES.includes(job.stage)) {
-    await setJobStage(tx, ctx, job, "in_service", workOrder ? `Job card ${workOrder.number} opened from ${ins.number}` : `Moved to service after ${ins.number}`);
+    if (awaiting) await setJobStage(tx, ctx, job, "estimate", `${ins.number} completed; waiting for approval of estimate ${awaiting.label}`);
+    else await setJobStage(tx, ctx, job, "in_service", workOrder ? `Job card ${workOrder.number} opened from ${ins.number}` : `Moved to service after ${ins.number}`);
   }
   await addJobEvent(tx, ctx, job.id, "inspection_completed", `Inspection ${ins.number} completed: ${resultText}`, {
     inspectionId: id,
@@ -199,8 +208,8 @@ export async function completeInspection(tx: Tx, ctx: ServiceActor, id: string, 
     action: "status_change",
     entityType: "inspection",
     entityId: id,
-    summary: `Completed ${ins.number} for ${job.jobNumber} (${resultText})${workOrder ? `; opened ${workOrder.number}` : ""}`,
+    summary: `Completed ${ins.number} for ${job.jobNumber} (${resultText})${workOrder ? `; opened ${workOrder.number}` : ""}${awaiting ? `; estimate ${awaiting.label} awaits approval` : ""}`,
   });
-  return { number: ins.number, jobId: job.id, workOrder, existingWorkOrder: existing };
+  return { number: ins.number, jobId: job.id, workOrder, existingWorkOrder: existing, awaitingEstimate: awaiting };
 }
 
