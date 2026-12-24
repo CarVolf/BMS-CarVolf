@@ -54,6 +54,11 @@ describe("receipt status", () => {
 describe("purchaseOrderSchema", () => {
   const base = { supplierId: SUPPLIER, branchId: BRANCH, intent: "draft" as const, lines: [{ partId: PART_A, quantity: "2.5", unitCost: "", taxRate: "1800" }] };
 
+  it("accepts a blank supplier but rejects malformed supplier IDs", () => {
+    expect(purchaseOrderSchema.parse({ ...base, supplierId: "" }).supplierId).toBeNull();
+    expect(purchaseOrderSchema.safeParse({ ...base, supplierId: "unknown" }).success).toBe(false);
+  });
+
   it("accepts blank unit costs as null and normalises quantities", () => {
     const v = purchaseOrderSchema.parse({ ...base, lines: [{ partId: PART_A, quantity: "2.50", unitCost: "", taxRate: "1800" }] });
     expect(v.lines[0]).toEqual({ partId: PART_A, quantity: "2.5", unitCost: null, taxRate: 1800 });

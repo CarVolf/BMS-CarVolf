@@ -19,7 +19,7 @@ export default async function EditPurchaseOrderPage({ params }: PageProps<"/inve
   const po = data.po;
 
   const defaults: PurchaseOrderInput = {
-    supplierId: po.supplierId,
+    supplierId: po.supplierId ?? "",
     branchId: po.branchId,
     expectedDate: po.expectedDate ?? "",
     paymentTermsDays: po.paymentTermsDays != null ? String(po.paymentTermsDays) : "",
@@ -30,7 +30,7 @@ export default async function EditPurchaseOrderPage({ params }: PageProps<"/inve
 
   return (
     <>
-      <PageHeader back={`/inventory/purchase-orders/${id}`} title={`Edit ${po.number}`} description={`Draft for ${data.supplier.name}.`} />
+      <PageHeader back={`/inventory/purchase-orders/${id}`} title={`Edit ${po.number}`} description={data.supplier ? `Draft for ${data.supplier.name}.` : "Draft. No supplier chosen yet."} />
       <PurchaseOrderForm options={options} poId={po.id} defaults={defaults} canPlace />
     </>
   );

@@ -25,10 +25,12 @@ export const KEEP_BACKUPS = 3;
 
 /** Backup file extension. Files made before 21 Dec 2026 end in .cvbak; both are the same format. */
 export const BACKUP_EXT = ".cvg";
-const BACKUP_EXTS = [BACKUP_EXT, ".cvbak"];
+
+// Leave space for the action envelope under the Garage server action limit.
+export const MAX_LOCAL_BACKUP_BYTES = 3 * 1024 * 1024;
 
 /** This garage's backup files among a folder's file names, newest first (the names sort by date). */
 export function ownBackupFiles(names: string[], garageCode: string): string[] {
   const prefix = `carvolf-${garageCode.replace(/[^A-Za-z0-9_-]/g, "-")}-`;
-  return names.filter((n) => n.startsWith(prefix) && BACKUP_EXTS.some((e) => n.endsWith(e))).sort().reverse();
+  return names.filter((n) => n.startsWith(prefix) && /^\d{4}-\d{2}-\d{2}-\d{4}(?:\d{5})?\.(?:cvg|cvbak)$/.test(n.slice(prefix.length))).sort().reverse();
 }

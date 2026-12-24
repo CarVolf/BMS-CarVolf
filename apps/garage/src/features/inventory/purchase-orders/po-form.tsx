@@ -111,7 +111,7 @@ export function PurchaseOrderForm({
             </CardHeader>
             <CardContent className="flex flex-col gap-5">
               <div className="grid gap-4 sm:grid-cols-2">
-                <FormField label="Supplier" required error={errors.supplierId?.message}>
+                <FormField label="Supplier" help="Optional. You can choose it later." error={errors.supplierId?.message}>
                   {(p) => (
                     <Controller
                       control={control}
@@ -127,7 +127,7 @@ export function PurchaseOrderForm({
                             if (terms != null) setValue("paymentTermsDays", String(terms));
                           }}
                           options={supplierOptions}
-                          placeholder="Search suppliers"
+                          placeholder="No supplier yet · search suppliers"
                           emptyText="No supplier by that name. Add it under Suppliers."
                         />
                       )}

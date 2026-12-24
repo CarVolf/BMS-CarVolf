@@ -25,7 +25,7 @@ export default async function PrintPurchaseOrderPage({ params }: PageProps<"/inv
   if (!data) notFound();
   const { po, supplier, branch, lines } = data;
   const { issuer } = await letterhead(ctx.garage.id, branch.id);
-  const interState = isInterState(supplier.gstin, branch.gstin);
+  const interState = isInterState(supplier?.gstin, branch.gstin);
   const totals = poTotals(
     lines.map((l) => ({ quantity: l.quantityOrdered, unitCost: l.unitCost, taxRate: l.taxRate })),
     interState,
@@ -59,7 +59,7 @@ export default async function PrintPurchaseOrderPage({ params }: PageProps<"/inv
           ] }}
           left={{
             label: "Supplier",
-            lines: [
+            lines: supplier ? [
               supplier.name,
               supplier.address ? <span className="whitespace-pre-line">{supplier.address}</span> : null,
               supplier.contactPerson ? `Attn: ${supplier.contactPerson}` : null,
@@ -69,7 +69,7 @@ export default async function PrintPurchaseOrderPage({ params }: PageProps<"/inv
                   GSTIN <span className="font-mono">{supplier.gstin}</span>
                 </>
               ) : null,
-            ],
+            ] : ["Not chosen yet"],
           }}
           right={{
             label: "Deliver To",

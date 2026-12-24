@@ -1,7 +1,9 @@
 import "server-only";
+import { moduleInProducts } from "@bms-carvolf/config/products";
+import { readProducts } from "@bms-carvolf/core/server/auth/products";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "../../../server/db";
-import { branch, city, garage, garageModuleOverride, garageSubscription, plan, planModule, user } from "@bms-carvolf/database/schema";
+import { branch, city, garage, garageProduct, garageModuleOverride, garageSubscription, plan, planModule, user } from "@bms-carvolf/database/schema";
 import type { DbOrTx } from "../../../server/db/types";
 import { enabledModules } from "@bms-carvolf/authorization/access";
 import { ALWAYS_ON, MODULES, isModuleKey, type ModuleKey } from "@bms-carvolf/config/modules";
@@ -40,7 +42,8 @@ export async function garageFeatures(garageId: string, conn: DbOrTx = db): Promi
       .where(eq(garageModuleOverride.garageId, garageId)),
   ]);
   const planSet = new Set(planKeys.map((r) => r.key));
-  const enabled = enabledModules([...planSet], overrides);
+  const { products } = await readProducts(conn, garageId);
+  const enabled = enabledModules([...planSet], overrides, products);
   const enabledSet = new Set(enabled);
   const byKey = new Map(overrides.filter((o) => isModuleKey(o.moduleKey)).map((o) => [o.moduleKey, o]));
   const rows: FeatureRow[] = MODULES.map((m) => {
@@ -54,6 +57,7 @@ export async function garageFeatures(garageId: string, conn: DbOrTx = db): Promi
       planDefault: alwaysOn || planSet.has(m.key),
       override: o && !alwaysOn ? { enabled: o.enabled, reason: o.reason, updatedBy: o.updatedBy, updatedAt: o.updatedAt } : null,
       effective: enabledSet.has(m.key),
+      productEnabled: moduleInProducts(m.key, products),
     };
   });
   return { garage: { id: g.id, name: g.name, code: g.code, status: g.status }, plan: g.planId ? { id: g.planId, name: g.planName! } : null, rows, enabled };
@@ -83,7 +87,7 @@ export type FeatureMatrix = {
 
 export async function featureMatrix(conn: DbOrTx = db): Promise<FeatureMatrix> {
   // tenant-scope: console reads every garage's plan and overrides
-  const [rows, planRows, overrideRows] = await Promise.all([
+  const [rows, planRows, overrideRows, productRows] = await Promise.all([
     conn
       .select({ id: garage.id, name: garage.name, code: garage.code, status: garage.status, planId: plan.id, planName: plan.name, city: city.name })
       .from(garage)
@@ -96,7 +100,11 @@ export async function featureMatrix(conn: DbOrTx = db): Promise<FeatureMatrix> {
     conn.select({ planId: planModule.planId, key: planModule.moduleKey }).from(planModule),
     // tenant-scope: console reads every garage's overrides
     conn.select({ garageId: garageModuleOverride.garageId, moduleKey: garageModuleOverride.moduleKey, enabled: garageModuleOverride.enabled }).from(garageModuleOverride),
+    // tenant-scope: console counts enabled product lines across businesses
+    conn.select({ garageId: garageProduct.garageId, key: garageProduct.productKey }).from(garageProduct).where(eq(garageProduct.enabled, true)),
   ]);
+  const productsByGarage = new Map<string, string[]>();
+  for (const row of productRows) productsByGarage.set(row.garageId, [...(productsByGarage.get(row.garageId) ?? []), row.key]);
   const byPlan = new Map<string, string[]>();
   for (const r of planRows) byPlan.set(r.planId, [...(byPlan.get(r.planId) ?? []), r.key]);
   const byGarage = new Map<string, { moduleKey: string; enabled: boolean }[]>();
@@ -109,7 +117,8 @@ export async function featureMatrix(conn: DbOrTx = db): Promise<FeatureMatrix> {
     if (seen.has(r.id)) continue; // one row per garage even with two primary branches
     seen.add(r.id);
     const overrides = byGarage.get(r.id) ?? [];
-    const enabled = new Set(enabledModules(r.planId ? (byPlan.get(r.planId) ?? []) : [], overrides));
+    const products = productsByGarage.get(r.id) ?? [];
+    const enabled = new Set(enabledModules(r.planId ? (byPlan.get(r.planId) ?? []) : [], overrides, products));
     let on = 0;
     for (const k of TOGGLEABLE) {
       if (enabled.has(k)) {

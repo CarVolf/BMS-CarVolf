@@ -24,6 +24,7 @@
  * are never touched.
  */
 import { spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { cpSync, createWriteStream, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
@@ -62,6 +63,10 @@ const env = {
   DATABASE_URL: `postgres://postgres:postgres@127.0.0.1:${DB_PORT}/postgres`,
   // Keep both snapshots and fixtures on the disposable DB even when a runtime URL is configured.
   DATABASE_APP_URL: "",
+  // Backups on (e2e/flows/backup.spec.ts) with a throwaway key; Google Drive off.
+  BACKUP_ENCRYPTION_KEY: randomBytes(32).toString("base64"),
+  GOOGLE_OAUTH_CLIENT_ID: "",
+  GOOGLE_OAUTH_CLIENT_SECRET: "",
   // PGlite shares one backend. Avoid interleaving parallel queries on separate pool connections.
   DB_POOL_MAX: "1",
   BETTER_AUTH_URL: `http://localhost:${APP_PORT}`,

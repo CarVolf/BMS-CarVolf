@@ -1,0 +1,33 @@
+import type { ModuleKey } from "./modules";
+
+/** Only shipped products may be assigned. Later products need their own data/access migration. */
+export const PRODUCT_KEYS = ["garage", "inventory"] as const;
+export type ProductKey = (typeof PRODUCT_KEYS)[number];
+export const PRODUCTS = [
+  { key: "garage", label: "Garage" },
+  { key: "inventory", label: "Inventory Management" },
+] as const;
+export const DEFAULT_PRODUCTS: readonly ProductKey[] = PRODUCT_KEYS;
+
+/** Explicit and exhaustive: a new module must deliberately choose its owners or be shared. */
+export const MODULE_PRODUCTS = {
+  dashboard: [], notifications: [], check_in: ["garage"], inspections: ["garage"],
+  estimates: ["garage"], job_sheets: ["garage"], qc: ["garage"], delivery: ["garage"],
+  rwr: ["garage"], completed: ["garage"], job_services: ["garage"], pick_drop: ["garage"],
+  appointments: [], workshop: ["garage"], vehicles: [], customers: [], leads: [],
+  invoices: [], payments: [], inventory: ["inventory"], reports: [], documents: [],
+  campaigns: [], feedback: [], membership: [], ai: [], garage_profile: [], staff: [],
+  attendance: [], branches: [], settings: [], subscription: [], audit: [],
+} satisfies Record<ModuleKey, readonly ProductKey[]>;
+
+export function isProductKey(value: string): value is ProductKey {
+  return (PRODUCT_KEYS as readonly string[]).includes(value);
+}
+export function moduleInProducts(module: ModuleKey, products: readonly string[]): boolean {
+  const owners: readonly ProductKey[] = MODULE_PRODUCTS[module];
+  return owners.length === 0 || owners.some((p) => products.includes(p));
+}
+/** null means inherit. An explicit empty selection means no product-specific modules. */
+export function effectiveProducts(business: readonly string[], branch: readonly string[] | null): ProductKey[] {
+  return PRODUCT_KEYS.filter((p) => business.includes(p) && (branch === null || branch.includes(p)));
+}

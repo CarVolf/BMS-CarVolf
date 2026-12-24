@@ -28,7 +28,7 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/inventor
   const data = await getPurchaseOrder(id);
   if (!data) notFound();
   const { po, supplier, branch, lines } = data;
-  const interState = isInterState(supplier.gstin, branch.gstin);
+  const interState = isInterState(supplier?.gstin, branch.gstin);
   const totals = poTotals(
     lines.map((l) => ({ quantity: l.quantityOrdered, unitCost: l.unitCost, taxRate: l.taxRate })),
     interState,
@@ -40,7 +40,7 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/inventor
     <>
       <PageHeader back="/inventory/purchase-orders"
         title={po.number}
-        description={`${supplier.name} · deliver to ${branch.name}`}
+        description={`${supplier ? supplier.name : "No supplier yet"} · deliver to ${branch.name}`}
         actions={
           <>
           <PurchaseOrderActions
@@ -167,9 +167,15 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/inventor
                   ["Status", <PoStatusBadge key="s" status={po.status} />],
                   [
                     "Supplier",
-                    <Link key="sup" href={`/inventory/suppliers/${supplier.id}`} {...NEW_TAB} className="text-primary hover:underline">
-                      {supplier.name}
-                    </Link>,
+                    supplier ? (
+                      <Link key="sup" href={`/inventory/suppliers/${supplier.id}`} {...NEW_TAB} className="text-primary hover:underline">
+                        {supplier.name}
+                      </Link>
+                    ) : (
+                      <span key="sup" className="text-muted-foreground">
+                        Not chosen yet
+                      </span>
+                    ),
                   ],
                   ["Deliver To", branch.name],
                   ["Date", formatDate(po.createdAt)],

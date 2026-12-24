@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, customType, date, index, integer, jsonb, pgTable, primaryKey, smallint, text, uniqueIndex, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
+import { boolean, check, customType, date, foreignKey, index, integer, jsonb, pgTable, primaryKey, smallint, text, uniqueIndex, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
 import {
   attendanceSource,
   attendanceStatus,
@@ -71,6 +71,7 @@ export const branch = pgTable(
       .references(() => garage.id, { onDelete: "cascade" }),
     code: text().notNull(),
     name: text().notNull(),
+    inheritProducts: boolean().notNull().default(true),
     type: text(), // workshop, body shop, detailing studio…
     isPrimary: boolean().notNull().default(false),
     /** Branch-level GSTIN (a garage registered in several states has one per state). */
@@ -91,11 +92,32 @@ export const branch = pgTable(
     ...softDelete,
   },
   (t) => [
+    uniqueIndex("branch_garage_id_uq").on(t.garageId, t.id),
     uniqueIndex("branch_garage_code_uq").on(t.garageId, t.code).where(sql`${t.deletedAt} is null`),
     // At most one primary branch per garage.
     uniqueIndex("branch_garage_primary_uq").on(t.garageId).where(sql`${t.isPrimary} and ${t.deletedAt} is null`),
   ],
 );
+
+/** Platform entitlement, preserved across business backup restores. */
+export const garageProduct = pgTable("garage_product", {
+  garageId: uuid().notNull().references(() => garage.id, { onDelete: "cascade" }),
+  productKey: text().notNull(),
+  enabled: boolean().notNull().default(true),
+  reason: text(),
+  updatedBy: text().references(() => user.id, { onDelete: "set null" }),
+  updatedAt: tstz().notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.garageId, t.productKey] }),
+  check("garage_product_key_check", sql`${t.productKey} in ('garage', 'inventory')`)]);
+
+/** Only used when branch.inheritProducts is false. Empty then means no products. */
+export const branchProduct = pgTable("branch_product", {
+  garageId: uuid().notNull().references(() => garage.id, { onDelete: "cascade" }),
+  branchId: uuid().notNull(),
+  productKey: text().notNull(),
+}, (t) => [primaryKey({ columns: [t.garageId, t.branchId, t.productKey] }),
+  foreignKey({ columns: [t.garageId, t.branchId], foreignColumns: [branch.garageId, branch.id] }).onDelete("cascade"),
+  check("branch_product_key_check", sql`${t.productKey} in ('garage', 'inventory')`)]);
 
 // ---------- Subscription ----------
 

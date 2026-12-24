@@ -7,7 +7,8 @@
     "./modules": "./src/modules.ts",
     "./role-templates": "./src/role-templates.ts",
     "./navigation": "./src/navigation.ts",
-    "./module-descriptions": "./src/module-descriptions.ts"
+    "./module-descriptions": "./src/module-descriptions.ts",
+    "./products": "./src/products.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

@@ -1,3 +1,4 @@
+import { InventoryOverview } from "@/features/products/inventory-overview";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -103,6 +104,12 @@ export default async function OverviewPage({
 }) {
   const ctx = await requireModule("dashboard");
   await connection(); // periods, "now" counts and overdue days depend on today
+  if (!ctx.branchProducts?.includes("garage")) return <>
+    <PageHeader title="Overview" description={ctx.branch.name} />
+    {can(ctx.access, "inventory", "view") && <Suspense fallback={<BlockSkeleton rows={2} />}><InventoryOverview /></Suspense>}
+    <QuickOperations ctx={ctx} />
+    {can(ctx.access, "invoices", "view") && <Card><CardHeader><CardTitle>Revenue Trend · Last 6 Months</CardTitle></CardHeader><CardContent><Suspense fallback={<BlockSkeleton rows={4} />}><Revenue scope={{ garageId: ctx.garage.id, branchIds: [ctx.branch.id] }} today={todayIST()} canInvoice /></Suspense></CardContent></Card>}
+  </>;
   const sp = await searchParams;
   const today = todayIST();
   const f = parseOverviewFilters(sp, ctx.branches, ctx.branch.id);
@@ -196,6 +203,7 @@ function OverviewTab({
       <Suspense fallback={<StatsSkeleton />}>
         <Headlines scope={scope} range={range} today={today} period={period} />
       </Suspense>
+      {can(ctx.access, "inventory", "view") && <Suspense fallback={<BlockSkeleton rows={2} />}><InventoryOverview /></Suspense>}
       <QuickOperations ctx={ctx} />
       <div className="mb-4 grid gap-4 xl:grid-cols-3">
         <Card className="xl:col-span-2">

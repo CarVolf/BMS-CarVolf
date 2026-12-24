@@ -109,7 +109,7 @@ export default async function JobSheetPage({ params }: PageProps<"/job-sheets/[i
   const otherLines = data.lines.filter((l) => l.kind === "labour" || l.kind === "other");
   const pendingParts = partLines.filter((l) => l.availability === "pending").length;
   const openPos = data.purchaseOrders.filter((p) => OPEN_PO.includes(p.status));
-  // Every stocked part gets a PO; this counts the ones not on any (the automatic PO was skipped, e.g. no default supplier).
+  // Every stocked part gets a PO; this counts the ones not on any (the automatic PO could not be written, e.g. a part since deleted).
   const unordered = partLines.filter((l) => l.partId && l.availability && !data.purchaseOrders.some((p) => p.status !== "cancelled" && p.partIds.includes(l.partId!))).length;
   const totals = documentTotals(data.lines.map((l) => ({ quantity: toMilli(l.quantity) / 1000, unitPrice: l.unitPrice, discount: l.discount, taxRate: l.taxRate })));
   const tag = workOrderStatus[wo.status];

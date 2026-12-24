@@ -125,7 +125,7 @@ function ReceivePo({ pos, byNumber, branchName }: { pos: ReceivablePo[]; byNumbe
               setPoId(v);
               setQty({});
             }}
-            options={pos.map((p) => ({ value: p.id, label: `${p.number} · ${p.supplier}`, sub: `${p.lines.length} ${p.lines.length === 1 ? "part" : "parts"}` }))}
+            options={pos.map((p) => ({ value: p.id, label: p.supplier ? `${p.number} · ${p.supplier}` : p.number, sub: `${p.lines.length} ${p.lines.length === 1 ? "part" : "parts"}` }))}
             className="h-12 text-base"
           />
         </div>

@@ -15,7 +15,7 @@ export type PoRow = {
   id: string;
   number: string;
   createdAt: string;
-  supplierName: string;
+  supplierName: string | null;
   items: number;
   total: number;
   status: PoStatus;
@@ -70,13 +70,13 @@ export async function listPurchaseOrders(params: ListParams, filters: { status?:
         expectedDate: purchaseOrder.expectedDate,
       })
       .from(purchaseOrder)
-      .innerJoin(supplier, eq(purchaseOrder.supplierId, supplier.id))
+      .leftJoin(supplier, eq(purchaseOrder.supplierId, supplier.id))
       .leftJoin(itemsSq, eq(itemsSq.poId, purchaseOrder.id))
       .where(where)
       .orderBy(order, desc(purchaseOrder.id))
       .limit(params.size)
       .offset(offsetOf(params)),
-    db.select({ total: count() }).from(purchaseOrder).innerJoin(supplier, eq(purchaseOrder.supplierId, supplier.id)).where(where),
+    db.select({ total: count() }).from(purchaseOrder).leftJoin(supplier, eq(purchaseOrder.supplierId, supplier.id)).where(where),
   ]);
   return { rows: rows.map((r) => ({ ...r, createdAt: new Date(r.createdAt).toISOString() })) as PoRow[], total };
 }
@@ -206,7 +206,7 @@ export async function getPurchaseOrder(id: string) {
       },
       branchCity: city.name, branchState: state.name })
     .from(purchaseOrder)
-    .innerJoin(supplier, eq(purchaseOrder.supplierId, supplier.id))
+    .leftJoin(supplier, eq(purchaseOrder.supplierId, supplier.id))
     .innerJoin(branch, eq(purchaseOrder.branchId, branch.id))
     .leftJoin(city, eq(branch.cityId, city.id))
     .leftJoin(state, eq(branch.stateId, state.id))
@@ -254,7 +254,7 @@ export async function receivablePurchaseOrders() {
   const pos = await db
     .select({ id: purchaseOrder.id, number: purchaseOrder.number, status: purchaseOrder.status, supplier: supplier.name, createdAt: purchaseOrder.createdAt })
     .from(purchaseOrder)
-    .innerJoin(supplier, eq(purchaseOrder.supplierId, supplier.id))
+    .leftJoin(supplier, eq(purchaseOrder.supplierId, supplier.id))
     .where(and(eq(purchaseOrder.garageId, g), eq(purchaseOrder.branchId, ctx.branch.id), inArray(purchaseOrder.status, [...RECEIVABLE_STATUSES])))
     .orderBy(desc(purchaseOrder.createdAt))
     .limit(50);

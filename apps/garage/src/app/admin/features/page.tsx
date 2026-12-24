@@ -45,6 +45,7 @@ export default async function FeaturesPage({ searchParams }: PageProps<"/admin/f
                 release: r.release,
                 alwaysOn: r.alwaysOn,
                 on: r.effective,
+                productEnabled: r.productEnabled,
                 planDefault: r.planDefault,
                 override: r.override,
               }))}

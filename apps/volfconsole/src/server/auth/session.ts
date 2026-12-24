@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { cacheLife } from "next/cache";
+import { connection } from "next/server";
 import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { and, asc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
@@ -22,6 +23,7 @@ import {
   supportGrant,
   user,
 } from "@bms-carvolf/database/schema";
+import { readProducts } from "@bms-carvolf/core/server/auth/products";
 import { can, garageModules, landingPath, staffPermissions, type Access } from "@bms-carvolf/authorization/access";
 import { parseWorkflowSettings } from "@/features/settings/settings-schemas";
 import { SUPPORT_STAFF_ID } from "@/lib/support";
@@ -77,14 +79,16 @@ const USABLE_GARAGE = ["trial", "active"];
 /**
  * Validates the session and resolves garage, branch and access on every request.
  * `use cache: private` lets the browser reuse the result for prefetching (stale 60s;
- * sign-out and switching garage/branch refresh it). Never stored in a server cache in
- * production; in development it is keyed by the request's cookies and headers, so two bearer
- * tokens never share a result. Returns plain data only, never the session token.
+ * sign-out and switching garage/branch refresh it). Bypass it in development, where
+ * Next may reuse the previous result across requests after product access changes.
  */
 async function loadContext(): Promise<AppContext | null> {
   "use cache: private";
   cacheLife({ stale: 60 });
+  return loadContextFresh();
+}
 
+async function loadContextFresh(): Promise<AppContext | null> {
   const requestHeaders = await headers();
   // The mobile app (bearer token) is identified by its token alone, and names its garage and branch
   // in headers instead of cookies (src/server/auth/bearer.ts). Either way they are only preferences,
@@ -227,6 +231,7 @@ async function loadContext(): Promise<AppContext | null> {
     branches.find((b) => b.isPrimary) ??
     branches[0];
 
+  const { branchProducts } = await readProducts(db, active.garageId, activeBranch?.id);
   const planModules = planModuleRows.map((r) => r.key);
 
   return {
@@ -236,7 +241,7 @@ async function loadContext(): Promise<AppContext | null> {
     branches,
     branch: activeBranch ? { id: activeBranch.id, name: activeBranch.name, code: activeBranch.code } : null,
     access: {
-      modules: garageModules(planModules, overrides, parseWorkflowSettings(workflowRow?.value)),
+      modules: garageModules(planModules, overrides, parseWorkflowSettings(workflowRow?.value), branchProducts),
       permissions: staffPermissions(member.permissions),
     },
     support: Boolean(supported),
@@ -244,7 +249,12 @@ async function loadContext(): Promise<AppContext | null> {
   };
 }
 
-export const getContext = cache(loadContext);
+export const getContext = cache(async () => {
+  if (process.env.NODE_ENV !== "development") return loadContext();
+  // Outside the private cache, Next reports the clock reads in the session check unless this comes first.
+  await connection();
+  return loadContextFresh();
+});
 
 export const CHANGE_PASSWORD_PATH = "/change-password";
 

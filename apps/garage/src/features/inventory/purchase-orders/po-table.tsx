@@ -16,7 +16,7 @@ const col = columnHelper<PoRow>();
 const columns: Columns<PoRow> = [
   col.accessor("number", { header: "PO No.", cell: ({ row }) => <span className="font-mono">{row.original.number}</span> }),
   col.accessor("createdAt", { header: "Date", cell: ({ row }) => <span className="whitespace-nowrap">{formatDate(row.original.createdAt)}</span> }),
-  col.accessor("supplierName", { header: "Supplier" }),
+  col.accessor("supplierName", { header: "Supplier", cell: ({ row }) => row.original.supplierName ?? <span className="text-muted-foreground">Not chosen</span> }),
   col.accessor("items", { header: "Items" }),
   col.accessor("total", { header: "Total", cell: ({ row }) => formatINR(row.original.total / 100) }),
   col.accessor("status", { header: "Status", cell: ({ row }) => <PoStatusBadge status={row.original.status} /> }),

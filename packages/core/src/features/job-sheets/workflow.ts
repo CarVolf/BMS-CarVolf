@@ -126,7 +126,8 @@ export async function resumeWorkOrder(tx: Tx, ctx: ServiceActor, woId: string) {
 
 /**
  * Create PO on the job card: raise (or bring up to date) the card's draft PO for every stocked part
- * not yet on a PO. Used when the automatic PO was skipped (no default supplier at the time).
+ * not yet on a PO. Used when the automatic PO was skipped (e.g. a job card made before POs were
+ * raised without a default supplier).
  */
 export async function raisePurchaseOrderForShortages(tx: Tx, ctx: ServiceActor, woId: string) {
   const { wo } = await lockSheet(tx, ctx, woId);

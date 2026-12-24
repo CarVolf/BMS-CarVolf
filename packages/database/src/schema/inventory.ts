@@ -196,9 +196,8 @@ export const purchaseOrder = pgTable(
     branchId: uuid()
       .notNull()
       .references(() => branch.id, { onDelete: "restrict" }),
-    supplierId: uuid()
-      .notNull()
-      .references(() => supplier.id, { onDelete: "restrict" }),
+    /** Optional: a PO can be raised before the supplier is known (e.g. from a job card). */
+    supplierId: uuid().references(() => supplier.id, { onDelete: "restrict" }),
     number: text().notNull(), // CVG001_0091
     status: purchaseOrderStatus().notNull().default("draft"),
     /** Raised from a job card's missing parts; such POs cannot be deleted. */

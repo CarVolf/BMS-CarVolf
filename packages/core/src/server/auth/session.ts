@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { cacheLife } from "next/cache";
+import { connection } from "next/server";
 import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { and, asc, eq, gt, isNull, sql, type SQL } from "drizzle-orm";
@@ -18,6 +19,7 @@ import {
   supportGrant,
   user,
 } from "@bms-carvolf/database/schema";
+import { effectiveProducts, type ProductKey } from "@bms-carvolf/config/products";
 import { can, garageModules, landingPath, staffPermissions, type Access } from "@bms-carvolf/authorization/access";
 import { parseWorkflowSettings } from "../../features/settings/settings-schemas";
 import { SUPPORT_STAFF_ID } from "../../lib/support";
@@ -52,6 +54,8 @@ export type AppContext = {
   memberships: { garageId: string; garageName: string; garageCode: string }[];
   garage: { id: string; name: string; code: string; status: string } | null;
   staff: { id: string; name: string; roleKey: string | null; roleName: string | null } | null;
+  products?: ProductKey[];
+  branchProducts?: ProductKey[];
   branches: { id: string; name: string; code: string; isPrimary: boolean }[];
   branch: { id: string; name: string; code: string } | null;
   /** True when `branches` is every active branch of the garage (garage-wide views such as the activity log). */
@@ -137,13 +141,14 @@ function garageReads(garageId: string | SQL, userId: string, name: string, suppo
           .leftJoin(role, eq(staff.roleId, role.id))
           .where(and(eq(staff.garageId, garageId), eq(staff.userId, userId))),
     db
-      .select({ garageId: branch.garageId, id: branch.id, name: branch.name, code: branch.code, isPrimary: branch.isPrimary })
+      .select({ garageId: branch.garageId, id: branch.id, name: branch.name, code: branch.code, isPrimary: branch.isPrimary, inheritProducts: branch.inheritProducts, productKeys: sql<string[]>`coalesce((select json_agg(bp.product_key) from branch_product bp where bp.garage_id = "branch"."garage_id" and bp.branch_id = "branch"."id"), '[]'::json)` })
       .from(branch)
       .where(and(eq(branch.garageId, garageId), eq(branch.status, "active"), isNull(branch.deletedAt)))
       .orderBy(asc(branch.name)),
     db
       .select({
         garageId: garage.id,
+        products: sql<string[]>`coalesce((select json_agg(gp.product_key) from garage_product gp where gp.garage_id = "garage"."id" and gp.enabled), '[]'::json)`,
         // A live subscription is trialing, active or past due; at most one per garage (garage_subscription_live_uq).
         planModules: sql<string[]>`coalesce((select json_agg(pm.module_key) from garage_subscription gs inner join plan_module pm on pm.plan_id = gs.plan_id where gs.garage_id = "garage"."id" and gs.status in ('trialing', 'active', 'past_due')), '[]'::json)`,
         overrides: sql<ModuleOverrideRow[]>`coalesce((select json_agg(json_build_object('moduleKey', o.module_key, 'enabled', o.enabled)) from garage_module_override o where o.garage_id = "garage"."id"), '[]'::json)`,
@@ -167,9 +172,9 @@ function coversGarage(reads: GarageReads | null, garageId: string): reads is Gar
 /**
  * Validates the session and resolves garage, branch and access on every request.
  * `use cache: private` lets the browser reuse the result for prefetching (stale 60s;
- * sign-out and switching garage/branch refresh it). Never stored in a server cache in
- * production; in development it is keyed by the request's cookies and headers, so two bearer
- * tokens never share a result. Returns plain data only, never the session token.
+ * sign-out and switching garage/branch refresh it). Development bypasses the private
+ * cache because Next can reuse the previous result across requests there. This keeps
+ * changes to product access visible on the next request.
  */
 async function loadContext(surface: Surface): Promise<AppContext | null> {
   "use cache: private";
@@ -181,7 +186,6 @@ async function loadContext(surface: Surface): Promise<AppContext | null> {
 }
 
 async function loadContextAs(surface: Surface): Promise<AppContext | null> {
-
   const requestHeaders = await headers();
   // The mobile app (bearer token) is identified by its token alone, and names its garage and branch
   // in headers instead of cookies (src/server/auth/bearer.ts). Either way they are only preferences,
@@ -304,15 +308,20 @@ async function loadContextAs(surface: Surface): Promise<AppContext | null> {
     branches.find((b) => b.isPrimary) ??
     branches[0];
 
+  const products = effectiveProducts(usage?.products ?? [], null);
+  const productBranch = allBranches.find((b) => b.id === activeBranch?.id);
+  const branchProducts = productBranch ? effectiveProducts(products, productBranch.inheritProducts ? null : productBranch.productKeys) : [];
   return {
     ...base,
+    products,
+    branchProducts,
     garage: { id: active.garageId, name: active.garageName, code: active.garageCode, status: active.garageStatus },
     staff: { id: member.id, name: member.name, roleKey: member.roleKey, roleName: member.roleName },
     branches,
     branch: activeBranch ? { id: activeBranch.id, name: activeBranch.name, code: activeBranch.code } : null,
     seesAllBranches: branches.length === garageBranches.length,
     access: {
-      modules: garageModules(usage?.planModules ?? [], usage?.overrides ?? [], parseWorkflowSettings(usage?.workflow ?? undefined)),
+      modules: garageModules(usage?.planModules ?? [], usage?.overrides ?? [], parseWorkflowSettings(usage?.workflow ?? undefined), branchProducts),
       permissions: staffPermissions(member.permissions),
     },
     support: Boolean(supported),
@@ -320,7 +329,13 @@ async function loadContextAs(surface: Surface): Promise<AppContext | null> {
   };
 }
 
-export const getContext = cache(() => loadContext(currentSurface()));
+export const getContext = cache(async () => {
+  const surface = currentSurface();
+  if (process.env.NODE_ENV !== "development") return loadContext(surface);
+  // Outside the private cache, Next reports the clock reads in the session check unless this comes first.
+  await connection();
+  return loadContextAs(surface);
+});
 
 export const CHANGE_PASSWORD_PATH = "/change-password";
 

@@ -2,9 +2,10 @@
 // code never goes live on an old schema. Run by vercel-migrate.sh right after migrating.
 //
 // Drizzle records each applied migration in drizzle.__drizzle_migrations with created_at set to the
-// journal entry's "when". The database is current when its newest created_at is at least the
-// journal's last "when": a newer database (rolled-back code) passes. Needs a role that can read the
+// journal entry's "when" and hash of the SQL. A higher timestamp may come from a different
+// migration history, so verify the exact bundled migration. Needs a role that can read the
 // drizzle schema (the owner; the runtime role carvolf_app can't). Prints no URL or row data.
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import pg from "pg";
@@ -17,20 +18,19 @@ export function latestBundledMigration(journal = JSON.parse(readFileSync(journal
   return { tag: last.tag, when: Number(last.when) };
 }
 
-/** "current" when the database's newest applied migration is at or past the bundled one. */
-export function schemaStatus(appliedWhen, bundledWhen) {
-  return appliedWhen !== null && appliedWhen >= bundledWhen ? "current" : "behind";
-}
-
-async function appliedWhen(url) {
+async function hasMigration(url, bundled) {
+  const sqlFile = new URL(`../${bundled.tag}.sql`, journalUrl);
+  const hash = createHash("sha256").update(readFileSync(sqlFile)).digest("hex");
   const client = new pg.Client({ connectionString: url.replace(/([?&]sslmode=)(prefer|require|verify-ca)(?=&|$)/i, "$1verify-full"), connectionTimeoutMillis: 15_000 });
   await client.connect();
   try {
-    const { rows } = await client.query("select max(created_at)::text as m from drizzle.__drizzle_migrations");
-    return rows[0]?.m == null ? null : Number(rows[0].m);
+    const { rows } = await client.query(
+      "select exists (select 1 from drizzle.__drizzle_migrations where created_at = $1 and hash = $2) as applied",
+      [bundled.when, hash],
+    );
+    return rows[0]?.applied === true;
   } catch (err) {
-    // No drizzle schema yet: nothing applied.
-    if (err && err.code === "42P01") return null;
+    if (err && err.code === "42P01") return false;
     throw err;
   } finally {
     await client.end();
@@ -41,7 +41,7 @@ async function main() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set");
   const bundled = latestBundledMigration();
-  if (schemaStatus(await appliedWhen(url), bundled.when) === "current") {
+  if (await hasMigration(url, bundled)) {
     console.log(`schema: current (has ${bundled.tag})`);
     return;
   }

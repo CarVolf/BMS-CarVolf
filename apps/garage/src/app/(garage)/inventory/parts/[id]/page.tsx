@@ -155,7 +155,7 @@ export default async function PartPage({ params }: PageProps<"/inventory/parts/[
                 <TableRow className="border-t">
                   <TableHead>Branch</TableHead>
                   <TableHead className="text-right">On Hand</TableHead>
-                  <TableHead className="text-right">Reserved</TableHead>
+                  {can(ctx.access, "job_sheets", "view") && <TableHead className="text-right">Reserved</TableHead>}
                   <TableHead className="text-right">Available</TableHead>
                   <TableHead>Rack / Shelf</TableHead>
                 </TableRow>
@@ -168,7 +168,7 @@ export default async function PartPage({ params }: PageProps<"/inventory/parts/[
                       {l.branchId === data.activeBranch.id && <span className="ml-1.5 text-xs text-muted-foreground">(current)</span>}
                     </TableCell>
                     <TableCell className="text-right tabular-nums whitespace-nowrap">{formatQty(l.onHand, p.unit)}</TableCell>
-                    <TableCell className="text-right tabular-nums whitespace-nowrap">{formatQty(l.reserved, p.unit)}</TableCell>
+                    {can(ctx.access, "job_sheets", "view") && <TableCell className="text-right tabular-nums whitespace-nowrap">{formatQty(l.reserved, p.unit)}</TableCell>}
                     <TableCell className="text-right tabular-nums whitespace-nowrap">{formatQty(l.available, p.unit)}</TableCell>
                     <TableCell>{[l.rack, l.shelf].filter(Boolean).join(" / ") || "—"}</TableCell>
                   </TableRow>
