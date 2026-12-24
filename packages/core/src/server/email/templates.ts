@@ -45,7 +45,7 @@ export function inviteEmail(p: { name: string; garageName: string | null; roleNa
   const where = p.garageName ? p.garageName : "the CarVolf console";
   return renderEmail(carvolfBrand(), {
     subject: p.garageName ? `You're invited to ${p.garageName} on CarVolf Garage` : "Your CarVolf console account",
-    art: art("invite"),
+    art: art(p.garageName ? "invite" : "console"),
     eyebrow: "Invitation",
     preheader: `Set your password to start using ${where}.`,
     heading: p.garageName ? `Join ${p.garageName}` : "Set up your console account",
@@ -150,7 +150,7 @@ export function documentEmail(
 
 export type JobEvent = "checked_in" | "estimate_ready" | "ready_for_delivery";
 
-const JOB_ART: Record<JobEvent, EmailArt> = { checked_in: "checkin", estimate_ready: "estimate", ready_for_delivery: "ready" };
+const JOB_ART: Record<JobEvent, EmailArt> = { checked_in: "checkin", estimate_ready: "inspected", ready_for_delivery: "ready" };
 
 const JOB_COPY: Record<JobEvent, { subject: string; heading: string; text: string }> = {
   checked_in: { subject: "Your vehicle is checked in", heading: "We've received your vehicle", text: "Your vehicle is checked in. We'll keep you posted as the work goes on." },

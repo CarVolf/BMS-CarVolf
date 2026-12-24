@@ -23,7 +23,7 @@ Sentry (optional) <── errors from server and browser
 - One Postgres database holds everything: tenants (garages), identity (Better Auth tables), operational data, audit log, rate-limit counters. There is no Redis and no queue.
 - Every request resolves the session and garage context in `getContext`: Better Auth's session lookup (on the garage app, skipped while its 5-minute signed cookie cache is fresh; the console has no cookie cache), then one round of five small indexed queries (see [performance.md](performance.md)). Each function instance's pool holds `DB_POOL_MAX` connections; a page that fires more statements at once than that waits for a second wave.
 - Files: `attachment` holds metadata only. Object storage (S3/R2) is not wired up yet, so there are no file backups to worry about today.
-- Email: no provider yet. Invites and password resets are one-time links that an admin shares by hand.
+- Email: Resend, sender domain `carvolf.com`. `RESEND_API_KEY` and `EMAIL_FROM` must hold a value on all three projects (garage, console, `api-carvolf`); a person sets them with `sh infrastructure/scripts/set-email-secrets.sh`, which sends a test first and changes nothing else. Never use `set-production-secrets.sh` for this: it replaces the sign-in secrets. As of 24 Dec 2026 they are blank in production, so nothing sends. Quick check: the sign-in page shows the "Forgot Password?" link only when both are set. Until then, invites and password resets are one-time links that an admin shares by hand.
 - Two Vercel projects deploy the same code: the garage app and the CarVolf console. See [Garage app and console](#garage-app-and-console).
 
 ## Garage app and console
