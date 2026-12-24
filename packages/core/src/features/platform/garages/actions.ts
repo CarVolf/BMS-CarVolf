@@ -28,7 +28,6 @@ import {
   GarageEditError,
   GarageStatusError,
   restoreGarage,
-  setGarageServiceCategories,
   setOwnerTemporaryPassword,
   updateGarageBranch,
   updateGarageDetails,
@@ -41,14 +40,12 @@ import {
   garageBranchSchema,
   garageDetailsSchema,
   garageMemberSchema,
-  garageServiceCategoriesSchema,
   restoreGarageSchema,
   type ArchiveGarageInput,
   type EraseGarageInput,
   type GarageBranchInput,
   type GarageDetailsInput,
   type GarageMemberInput,
-  type GarageServiceCategoriesInput,
   type RestoreGarageInput,
   changePlanSchema,
   extendTrialSchema,
@@ -369,14 +366,4 @@ export async function saveGarageBranch(garageId: string, branchId: string, input
   const parsed = garageBranchSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: "Check the highlighted fields.", fieldErrors: fieldErrorsFrom(parsed.error) };
   return runEdit(() => db.transaction((tx) => updateGarageBranch(tx, ctx, garageId, branchId, parsed.data)), (name) => `${name} updated.`);
-}
-
-/** Services tab: the service categories the garage offers. Same right as picking them in the Add Garage wizard. */
-export async function saveGarageServiceCategories(garageId: string, input: GarageServiceCategoriesInput): Promise<ActionResult> {
-  const ctx = await guard();
-  if (denied(ctx)) return ctx;
-  if (!UUID.test(garageId)) return { ok: false, message: "This garage no longer exists." };
-  const parsed = garageServiceCategoriesSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, message: "Check the highlighted fields.", fieldErrors: fieldErrorsFrom(parsed.error) };
-  return runEdit(() => db.transaction((tx) => setGarageServiceCategories(tx, ctx, garageId, parsed.data.categoryIds)), (name) => `${name}'s service categories updated.`);
 }

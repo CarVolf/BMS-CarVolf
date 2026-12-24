@@ -10,8 +10,9 @@ import { formatNumber } from "@bms-carvolf/utils/format";
  */
 
 export const BILLING_CYCLES = ["monthly", "yearly"] as const;
-export type BillingCycle = (typeof BILLING_CYCLES)[number];
-export const CYCLE_LABELS: Record<BillingCycle, string> = { monthly: "Monthly", yearly: "Yearly" };
+/** `infinite` (internal, never expires) is set in apps/garage's console; this copy only reads it. */
+export type BillingCycle = (typeof BILLING_CYCLES)[number] | "infinite";
+export const CYCLE_LABELS: Record<BillingCycle, string> = { monthly: "Monthly", yearly: "Yearly", infinite: "Infinite" };
 
 export const LIVE_SUBSCRIPTION_STATUSES = ["trialing", "active", "past_due"] as const;
 export type SubscriptionStatus = "trialing" | "active" | "past_due" | "cancelled" | "expired";
@@ -30,11 +31,13 @@ export type Usage = {
 
 /** Per-month price for a cycle; null = contact sales. */
 export function monthlyEquivalent(plan: PlanPrices, cycle: BillingCycle): number | null {
+  if (cycle === "infinite") return 0;
   return cycle === "monthly" ? plan.priceMonthly : plan.priceYearly;
 }
 
 /** Price of one billing period; null = contact sales. */
 export function periodPrice(plan: PlanPrices, cycle: BillingCycle): number | null {
+  if (cycle === "infinite") return 0;
   if (cycle === "monthly") return plan.priceMonthly;
   return plan.priceYearly == null ? null : plan.priceYearly * 12;
 }
@@ -54,6 +57,7 @@ export function bestYearlySaving(plans: readonly PlanPrices[]): number | null {
 }
 
 export function periodEnd(start: Date, cycle: BillingCycle): Date {
+  if (cycle === "infinite") return new Date("9999-12-31T00:00:00Z");
   return cycle === "monthly" ? addMonths(start, 1) : addYears(start, 1);
 }
 

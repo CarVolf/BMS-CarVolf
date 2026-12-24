@@ -5,6 +5,7 @@ import type { DbOrTx, Tx } from "../../../server/db/types";
 import { logPlatformActivity } from "../../../server/platform-audit";
 import type { PlatformContext } from "../../../server/auth/session";
 import { fieldDef, sameValue, validateRequestedValue, type AddressValue, type PlanRequest } from "./schemas";
+import type { BillingCycle } from "../../subscription/rules";
 
 /*
  * Approve or reject a garage_change_request. Approval locks the request and the target row,
@@ -32,7 +33,7 @@ const LIVE_SUBSCRIPTION = ["trialing", "active", "past_due"] as const;
  * (src/features/platform/subscriptions.ts); until it registers here, plan requests are
  * shown read-only and approving them is refused.
  */
-export type PlanChanger = (tx: Tx, actor: PlatformActor, garageId: string, planId: string, cycle: "monthly" | "yearly") => Promise<unknown>;
+export type PlanChanger = (tx: Tx, actor: PlatformActor, garageId: string, planId: string, cycle: BillingCycle) => Promise<unknown>;
 
 /** The value the target holds right now; `exists` is false when the branch/garage is gone. */
 export async function readCurrentValue(
@@ -151,7 +152,7 @@ export async function approveChangeRequest(tx: Tx, actor: PlatformActor, id: str
     const p = value as PlanRequest;
     const [target] = await tx.select({ id: plan.id, isActive: plan.isActive }).from(plan).where(eq(plan.id, p.planId));
     if (!target?.isActive) throw new ApprovalError("The requested plan is no longer offered.", "invalid");
-    const cycle = p.cycle ?? ((live.value as { cycle?: "monthly" | "yearly" } | null)?.cycle ?? "monthly");
+    const cycle = p.cycle ?? ((live.value as { cycle?: BillingCycle } | null)?.cycle ?? "monthly");
     await opts.changePlan(tx, actor, req.garageId, p.planId, cycle);
   } else {
     throw new ApprovalError("CarVolf can't apply this kind of change from the console.", "unsupported");

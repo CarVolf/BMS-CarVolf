@@ -10,8 +10,9 @@ import { Button } from "@bms-carvolf/ui/button";
 import { Checkbox } from "@bms-carvolf/ui/checkbox";
 import { Presence } from "@bms-carvolf/ui/presence";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@bms-carvolf/ui/sheet";
-import { Textarea } from "@bms-carvolf/ui/textarea";
 import { FormField } from "@/components/forms/form-field";
+import { FormReasonSelect } from "@/components/forms/reason-select";
+import { REASONS } from "@bms-carvolf/core/config/reasons";
 import { ComboboxInput, DatePickerInput, SelectInput } from "@/components/forms/fields";
 import { useUnsavedChanges } from "@/components/forms/use-unsaved-changes";
 import { applyLeave } from "@bms-carvolf/core/features/attendance/actions";
@@ -48,7 +49,7 @@ function LeaveSheet({ open, onOpenChange, staff, today }: Props & { open: boolea
     resolver: zodResolver(leaveSchema, undefined, { raw: true }) as never,
     defaultValues: { staffId: "", type: "casual", fromDay: today, toDay: today, halfDay: false, reason: "" },
   });
-  const { control, handleSubmit, setError, setValue, register, formState } = form;
+  const { control, handleSubmit, setError, setValue, formState } = form;
   const errors = formState.errors;
   const fromDay = useWatch({ control, name: "fromDay" });
   const halfDay = useWatch({ control, name: "halfDay" });
@@ -141,7 +142,7 @@ function LeaveSheet({ open, onOpenChange, staff, today }: Props & { open: boolea
             )}
           />
           <FormField label="Reason" required error={errors.reason?.message}>
-            {(p) => <Textarea {...p} {...register("reason")} rows={3} placeholder="Sister's wedding in Nashik" />}
+            {(p) => <FormReasonSelect {...p} control={control} name="reason" reasons={REASONS.leave} />}
           </FormField>
         </form>
         <SheetFooter className="flex-row justify-end gap-2 border-t border-border">

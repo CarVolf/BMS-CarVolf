@@ -102,17 +102,17 @@ export async function jobOverview(now = new Date()) {
 export async function planOverview() {
   // tenant-scope: console overview: live subscriptions across every live garage
   const rows = await db
-    .select({ code: plan.code, name: plan.name, sort: plan.sortOrder, status: garageSubscription.status, cycle: garageSubscription.cycle, price: garageSubscription.price })
+    .select({ code: plan.code, name: plan.name, sort: plan.sortOrder, billingCycle: plan.billingCycle, status: garageSubscription.status, cycle: garageSubscription.cycle, price: garageSubscription.price })
     .from(garageSubscription)
     .innerJoin(garage, and(eq(garage.id, garageSubscription.garageId), isNull(garage.deletedAt)))
     .innerJoin(plan, eq(plan.id, garageSubscription.planId))
     .where(inArray(garageSubscription.status, [...LIVE_SUBSCRIPTION_STATUSES]));
 
-  const byPlan = new Map<string, { code: string; name: string; sort: number; n: number }>();
+  const byPlan = new Map<string, { code: string; name: string; sort: number; infinite: boolean; n: number }>();
   let mrr = 0;
   let paying = 0;
   for (const r of rows) {
-    const p = byPlan.get(r.code) ?? { code: r.code, name: r.name, sort: r.sort, n: 0 };
+    const p = byPlan.get(r.code) ?? { code: r.code, name: r.name, sort: r.sort, infinite: r.billingCycle === "infinite", n: 0 };
     p.n += 1;
     byPlan.set(r.code, p);
     if (r.status !== "trialing" && r.price) {
@@ -120,5 +120,5 @@ export async function planOverview() {
       mrr += r.cycle === "yearly" ? Math.round(r.price / 12) : r.price;
     }
   }
-  return { byPlan: [...byPlan.values()].sort((a, b) => a.sort - b.sort), mrr, paying, trials: rows.filter((r) => r.status === "trialing").length };
+  return { byPlan: [...byPlan.values()].sort((a, b) => Number(a.infinite) - Number(b.infinite) || a.sort - b.sort), mrr, paying, trials: rows.filter((r) => r.status === "trialing").length };
 }

@@ -35,7 +35,7 @@ platform_setting                 │       ├─ garage_setting, tax_rate
 state ── city                    │       ├─ role ── staff ─┬─ staff_branch
 vehicle_make ── model ── variant │       │                 └─ staff_attendance, leave_request
                                  │       ├─ holiday
-service_category ── service_master       ├─ garage_service (catalogue + overrides)
+service_category ── service_master       ├─ garage_service (its own services)
 part_category_master             │       ├─ customer ── vehicle ── vehicle_ownership
 part_brand_master                │       ├─ job ─┬─ job_event
                                  │       │       ├─ inspection ── inspection_item
@@ -76,9 +76,11 @@ verification                     │       │       │              ├─ wor
 
 ### Plans and feature gating
 
-- `plan` holds prices and limits (`max_branches`, `max_staff`, `max_vehicles_per_month`; null = unlimited); `plan_module` lists the module keys it unlocks; `plan_addon` lists the add-ons its garages can buy (a new plan starts with every active add-on, a new add-on is offered on every plan).
+- `plan` holds prices and limits (`max_branches`, `max_staff`, `max_vehicles_per_month`; null = unlimited). `billing_cycle` is the one cycle it is sold on, `monthly`, `yearly` or `infinite`; null means monthly and yearly, which only plans made before 24 Dec 2026 have. An `infinite` plan is for CarVolf's own use: free, no trial, never public, and its subscriptions end on 9999-12-31, shown as No expiry. `price_yearly` is per month and billed for 12. `plan_module` lists the module keys it unlocks; `plan_addon` lists the add-ons its garages can buy (a new plan starts with every active add-on, a new add-on is offered on every plan).
 - `garage_module_override` is the platform's per-garage switch. **It can switch a module on or off regardless of plan** (the prototype could only switch off; the product document asks for both).
 - Module keys live in code (`packages/config/src/modules.ts`, phase 1) so routes, navigation, gating and the role matrix share one list.
+- `garage_service` is each garage's own list (Settings → Services), open while the `job_services` switch is on. `category` is text on the service, so a category exists while a service uses it. `deleted_at` marks a deleted service that an estimate, job card or invoice still points at. Rows with a `service_master_id` are copies CarVolf gave garages before 24 Dec 2026: kept for those documents and never offered (`packages/core/src/features/services/scope.ts`).
+- `service_category`, `service_master`, `service_master_part`, `plan_service` and `garage_service_category_exclusion` are no longer written: they belonged to the console's Service Master. Dropping them is a later migration, once CarVolf-API and the console app stop reading them.
 - `garage_subscription` keeps history; a partial unique index allows one live row (`trialing`, `active`, `past_due`) per garage.
 
 ---

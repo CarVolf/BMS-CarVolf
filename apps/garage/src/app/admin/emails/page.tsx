@@ -13,6 +13,7 @@ import { garage, plan } from "@bms-carvolf/database/schema";
 import { requirePlatform } from "@bms-carvolf/core/server/auth/session";
 import { blobStorageOn } from "@bms-carvolf/core/server/storage";
 import { EMAIL_TABS } from "./tabs";
+import { planOrder } from "@bms-carvolf/core/features/subscription/plan-order";
 
 export const metadata: Metadata = { title: "Emails" };
 
@@ -22,7 +23,7 @@ export default async function EmailsPage() {
   if (ctx.platform.role !== "super_admin") redirect("/admin");
   const [garages, plans, signatures] = await Promise.all([
     db.select({ id: garage.id, name: garage.name, code: garage.code, status: garage.status }).from(garage).where(isNull(garage.deletedAt)).orderBy(asc(garage.name)),
-    db.select({ id: plan.id, name: plan.name }).from(plan).where(eq(plan.isActive, true)).orderBy(asc(plan.sortOrder)),
+    db.select({ id: plan.id, name: plan.name }).from(plan).where(eq(plan.isActive, true)).orderBy(...planOrder),
     readSignatures(ctx.user.id),
   ]);
   // The opening count and preview, so the page doesn't call back for them while it loads.

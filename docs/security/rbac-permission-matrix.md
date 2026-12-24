@@ -60,8 +60,10 @@ the same template rights but have no screens yet.
 | Settings (`settings`) | VCEDXS | V | — | — | — | — |
 | Plan Details (`subscription`) | VCEDXS | V | — | — | — | — |
 
-Feature switch `job_services` (Job Card Services) carries no role rights: it is on or off per
-garage, set by a Super Admin.
+Feature switch `job_services` (Services) carries no role rights: it is on or off per garage, off by
+default, and only a CarVolf Super Admin changes it (Garage Features; checked in
+`features/platform/features/actions.ts → applyModuleStateAction`). What it opens, Settings →
+Services, follows the Settings rights below.
 
 ### Restricted actions (enforced in code beyond the table)
 
@@ -83,7 +85,7 @@ garage, set by a Super Admin.
 | A report also needs **V** on the module it adds up: Sales and GST Summary need Invoices V, Collections Payments V, Stock Valuation Inventory V, Job Turnaround Job Cards V. Opening needs Reports V; CSV and print need Reports X (PERM-127) | `features/reports/reports.ts → canReport`, `/reports/[report]` page, export and print |
 | Plan changes from the garage side need **Plan Details S** | `features/subscription` |
 | A garage's brand colour (the staff app's primary colour) is set only by a CarVolf **Super Admin**, on the garage's console page (Overview → Brand Colour); the garage itself cannot set or clear it (since 16 Dec 2026; before that Garage Profile E could). Setting a colour needs the garage's subscription status to be `active` (not trialing, past due, cancelled or expired), checked in the action; going back to the default is always allowed. Changes are logged in the garage's history. `GET /api/v1/me` returns the colour only while the subscription is active (since 8 Dec 2026) | `features/platform/garages/brand-color-actions.ts → setGarageBrandColor`, `features/garage-profile/brand-color-store.ts` |
-| A garage's service categories (which Service Master categories reach its catalogue) are chosen by any CarVolf admin with the **Garages** area: in the Add Garage wizard (Plan & Cycle → Services Offered) and later on the garage's console page (Services → Edit Categories), since 21 Dec 2026, in both `apps/garage` and the standalone `apps/volfconsole`. Unticked categories are stored per garage and the Service Master sync never adds them; unticking switches the garage's copies off, never deletes them. Changes are logged in the garage's history. The garage itself cannot change them | `features/platform/provision.ts → provisionGarage`, `features/platform/garages/actions.ts → saveGarageServiceCategories`, `features/platform/masters/garage-sync.ts` |
+| A garage's services and their categories (Settings → Services) are the garage's own since 24 Dec 2026: adding, editing, turning on or off, deleting, and renaming or deleting a category need **Settings S** (Garage Admin by default) while Services is on for the garage. **Settings V** sees the list read-only. CarVolf support mode is refused, though it acts as a Garage Admin: CarVolf only turns Services on or off. A deleted service that an estimate, job card or invoice uses is archived, not removed. New garages start with none, and the copies CarVolf gave garages before are never listed or offered. Every change is in the garage's activity log. The parts that go with a service are set in the same form | `features/services/guard.ts → assertManageServices`, `features/services/actions.ts`, `features/services/scope.ts` |
 | A purchase order can only be raised for one of the person's own branches | `features/inventory/purchase-orders/actions.ts` |
 | Force close (Work Complete while parts are pending) needs **Job Cards S**, as Reopen does, and a reason, checked in the action and the service. Pending parts are issued anyway, so stock can go below zero; the reason goes on the visit timeline (`force_closed`), the stock ledger note and the activity log. Open requested service items still block it (since 8 Dec 2026) | `features/job-sheets/actions.ts → forceCloseSheet`, `workflow.ts → forceCompleteWork`, `server/inventory/stock.ts → issueShortStock` |
 | Settings → Backups (since 9 Dec 2026): seeing backups, Back Up Now, the schedule and connecting or disconnecting Google Drive need **Settings S**; downloading a backup file and This Computer (saving the newest backup into a folder the browser picked) need **Settings X**; the encrypted file opens only on a CarVolf server; a readable Excel copy was offered until 21 Dec 2026 and is gone, so no garage data leaves CarVolf unencrypted through Backups; restoring needs **Settings D**, the person's own password and the typed garage code, and takes a safety backup first; deleting a backup (since 21 Dec 2026) needs **Settings D** after a confirmation naming the backup, removes CarVolf's copy and moves the Drive copy to the owner's Drive trash, is logged, and from the Drive list touches only a file the app tagged as a backup in that garage's own folder. Only Garage Admin holds these by default. CarVolf support mode can see the Backups tab but never changes, downloads, restores or deletes. A restore never writes staff, roles, branches, the plan or the activity log, so it can't give anyone access back. The Google Drive callback is bound to the garage and person who started it (signed state plus an httpOnly cookie) | `features/backup/actions.ts`, `api/backup/[id]/download`, `api/backup/google/callback`, `server/backup/restore.ts` |
@@ -105,10 +107,10 @@ garage, set by a Super Admin.
 |---|:-:|:-:|---|
 | Garages | ✓ | ✓ | edit garage details (profile, legal name, GSTIN, PAN, primary address; enforced since 3 Dec 2026), set or reset the garage's brand colour (since 16 Dec 2026), set owner temporary password, add/edit garage members, archive / restore / erase a garage |
 | Pending Approvals | ✓ | ✓ | — |
-| Plans | ✓ | view | every change: save/delete plan, add-ons, plan access, plan services |
-| Garage Features | ✓ | ✓ | — |
+| Plans | ✓ | view | every change: save/delete plan, add-ons, plan access |
+| Garage Features | ✓ | ✓ | Services (`job_services`) on or off, for one garage or all, and its Reset to Plan (since 24 Dec 2026; Track Inventory has its own row above) |
 | Vehicle Master | ✓ | ✓ | delete make/model/variant (force delete); Delete All on makes, models, variants and each option list (options in use stay); add, edit and delete fuel types, transmissions and segments (Options tabs, since 3 Dec 2026; an option in use can't be deleted by anyone) |
-| Service Master | ✓ | ✓ | delete service, offer services on plans; Delete All services and categories; Delete All facilities |
+| Facility Master (area key `service_master`; Service Master and Plan Services were removed on 24 Dec 2026, garages manage their own services) | ✓ | view | add, edit, import and delete facilities; Delete All facilities |
 | Locations | ✓ | ✓ | delete state/city; Delete All states and cities (states on invoices stay) |
 | Parts Master (Inventory Master sidebar entry) | ✓ | ✓ | delete brand/category; Delete All part categories, brands or Inventory Master items |
 | Admin Users | ✓ | view | invite, resend invite, update, enable/disable admins |

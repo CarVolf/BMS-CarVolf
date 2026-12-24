@@ -4,7 +4,9 @@ import { db } from "../../../server/db";
 import { addon, garage, garageAddon, garageModuleOverride, garageSubscription, plan, planAddon, planModule, staff } from "@bms-carvolf/database/schema";
 import type { DbOrTx } from "../../../server/db/types";
 import { notGarageAdmin } from "../../staff/plan-count";
+import type { BillingCycle } from "../../subscription/rules";
 import { subscriptionMrr, type SubscriptionFilters, type SubscriptionStatus } from "./schemas";
+import { planOrder } from "../../subscription/plan-order";
 
 const LIVE_SUBSCRIPTION = ["trialing", "active", "past_due"] as const;
 
@@ -28,7 +30,7 @@ export async function listPlans(conn: DbOrTx = db): Promise<PlanRow[]> {
     .from(plan)
     .leftJoin(live, eq(live.planId, plan.id))
     .where(isNull(plan.archivedAt))
-    .orderBy(asc(plan.sortOrder), asc(plan.name));
+    .orderBy(...planOrder);
   return rows.map((r) => ({ ...r.plan, liveGarages: r.liveGarages, everUsed: r.everUsed, addonIds: r.addonIds }));
 }
 
@@ -39,7 +41,7 @@ export type PlanAccessData = {
 /** Module × plan matrix, plus each plan's live garages and their overrides for the removal warning. */
 export async function planAccessData(conn: DbOrTx = db): Promise<PlanAccessData> {
   const [plans, modules, garages] = await Promise.all([
-    conn.select({ id: plan.id, code: plan.code, name: plan.name, isActive: plan.isActive }).from(plan).where(isNull(plan.archivedAt)).orderBy(asc(plan.sortOrder), asc(plan.name)),
+    conn.select({ id: plan.id, code: plan.code, name: plan.name, isActive: plan.isActive }).from(plan).where(isNull(plan.archivedAt)).orderBy(...planOrder),
     conn.select({ planId: planModule.planId, key: planModule.moduleKey }).from(planModule),
     conn
       .select({
@@ -67,7 +69,7 @@ export type SubscriptionRow = {
   garage: { id: string; name: string; code: string };
   planId: string;
   planName: string;
-  cycle: "monthly" | "yearly";
+  cycle: BillingCycle;
   status: SubscriptionStatus;
   mrr: number | null;
   periodEnd: Date;

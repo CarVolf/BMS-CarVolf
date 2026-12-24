@@ -8,7 +8,6 @@ import {
   city,
   customer,
   garage,
-  garageServiceCategoryExclusion,
   invoice,
   job,
   part,
@@ -16,7 +15,6 @@ import {
   platformAdmin,
   purchaseOrder,
   role,
-  serviceCategory,
   session,
   staff,
   state,
@@ -40,7 +38,6 @@ import { inviteIdentifier } from "../../staff/invite-token";
 import { ownerStaff } from "../provision";
 import { adminCandidates, staffHeadcount } from "../../staff/queries";
 import { atStaffLimit, breaksLastAdmin } from "../../staff/rules";
-import { syncGarageServices } from "../masters/garage-sync";
 import type { GarageBranchValues, GarageDetailsValues, GarageMemberValues } from "./schemas";
 
 /*
@@ -473,43 +470,4 @@ export async function updateGarageBranch(tx: Tx, ctx: PlatformContext, garageId:
     after: changed,
   });
   return { name: v.name };
-}
-
-/**
- * Services tab: which service categories the garage offers. Unticked categories are stored as
- * exclusions; the sync then adds the plan's services in re-ticked categories and switches off the
- * garage's copies in unticked ones (copies are never deleted: old documents point at them).
- */
-export async function setGarageServiceCategories(tx: Tx, ctx: PlatformContext, garageId: string, categoryIds: string[]): Promise<{ name: string }> {
-  const [g] = await tx.select({ id: garage.id, name: garage.name }).from(garage).where(and(eq(garage.id, garageId), isNull(garage.deletedAt))).for("update");
-  if (!g) throw new GarageStatusError("This garage no longer exists.");
-  const all = await tx.select({ id: serviceCategory.id, name: serviceCategory.name }).from(serviceCategory);
-  const known = new Set(all.map((c) => c.id));
-  const ticked = new Set(categoryIds);
-  if ([...ticked].some((id) => !known.has(id))) throw new GarageEditError("Some categories no longer exist. Reload the page and try again.");
-  // tenant-scope: one garage's exclusions
-  const before = await tx
-    .select({ id: garageServiceCategoryExclusion.categoryId })
-    .from(garageServiceCategoryExclusion)
-    .where(eq(garageServiceCategoryExclusion.garageId, garageId));
-  const wasExcluded = new Set(before.map((r) => r.id));
-  const excluded = all.filter((c) => !ticked.has(c.id));
-  const added = all.filter((c) => wasExcluded.has(c.id) && ticked.has(c.id)).map((c) => c.name);
-  const removed = excluded.filter((c) => !wasExcluded.has(c.id)).map((c) => c.name);
-  if (!added.length && !removed.length) throw new GarageEditError("Nothing changed.");
-
-  await tx.delete(garageServiceCategoryExclusion).where(eq(garageServiceCategoryExclusion.garageId, garageId));
-  if (excluded.length) await tx.insert(garageServiceCategoryExclusion).values(excluded.map((c) => ({ garageId, categoryId: c.id })));
-  const synced = await syncGarageServices(tx, garageId);
-
-  const parts = [added.length ? `added ${added.join(", ")}` : null, removed.length ? `removed ${removed.join(", ")}` : null].filter(Boolean);
-  await logPlatformActivity(tx, ctx, garageId, {
-    action: "update",
-    entityType: "garage",
-    entityId: garageId,
-    summary: `Service categories: ${parts.join("; ")}`,
-    before: { excludedCategories: [...wasExcluded] },
-    after: { excludedCategories: excluded.map((c) => c.id), servicesAdded: synced.added, servicesUpdated: synced.updated },
-  });
-  return { name: g.name };
 }

@@ -167,7 +167,7 @@ function AddLineForm({ mode, woId, services, parts, car, onDone }: { mode: Mode;
         <div className="grid grid-cols-2 gap-4">
           {mode === "service" && (
             <FormField label="Service" required error={err("garageServiceId")}>
-              {(p) => <ComboboxInput {...p} value={itemId} onChange={pick} options={serviceOptions} autoOpen placeholder="Search services" emptyText="No service with that name." />}
+              {(p) => <ComboboxInput {...p} value={itemId} onChange={pick} options={serviceOptions} autoOpen placeholder="Search services" emptyText={services.length ? "No service with that name." : "No services yet. A Garage Admin adds them in Settings → Services."} />}
             </FormField>
           )}
           {mode === "part" && (

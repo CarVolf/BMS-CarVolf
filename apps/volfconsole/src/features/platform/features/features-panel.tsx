@@ -9,8 +9,9 @@ import { Button } from "@bms-carvolf/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@bms-carvolf/ui/dialog";
 import { PresenceFor } from "@bms-carvolf/ui/presence-for";
 import { Switch } from "@bms-carvolf/ui/switch";
-import { Textarea } from "@bms-carvolf/ui/textarea";
 import { FormField } from "@/components/forms/form-field";
+import { ReasonSelect } from "@/components/forms/reason-select";
+import { REASONS } from "@bms-carvolf/core/config/reasons";
 import { MODULE_DESCRIPTIONS } from "@bms-carvolf/config/module-descriptions";
 import { NAV_ICONS } from "@bms-carvolf/ui/module-icons";
 import { CURRENT_RELEASE, FEATURE_KEYS, type ModuleKey } from "@bms-carvolf/config/modules";
@@ -18,6 +19,7 @@ import { formatDate, formatNumber } from "@bms-carvolf/utils/format";
 import { cn } from "@bms-carvolf/ui/utils";
 import { applyModuleStateAction, setStockTrackingAction } from "./actions";
 import { featureMenu } from "./menu-tree";
+
 import { useIsSuperAdmin } from "../console-role";
 
 export type FeatureScope = { kind: "all"; garages: number } | { kind: "garage"; id: string; name: string; code: string; planName: string | null };
@@ -69,16 +71,20 @@ const plural = (n: number, one: string, many = `${one}s`) => `${formatNumber(n)}
  * page options inside it, for one garage or every garage at once. A section with several pages has
  * its own switch for all of them. Every change is confirmed with what it affects and asks why
  * (it lands in each garage's activity log); Reset to Plan puts a garage back on its plan.
+ * Page options (feature switches) are a Super Admin's: other admins see them read-only.
  */
 export function FeaturesPanel({ scope, items, trackQuantity }: { scope: FeatureScope; items: FeatureItem[]; trackQuantity?: boolean }) {
   const superAdmin = useIsSuperAdmin();
   const [change, setChange] = useState<Change | null>(null);
   const [active, setActive] = useState<string | null>(null);
+  const locked = (i: FeatureItem) => !superAdmin && FEATURE_KEYS.includes(i.key);
   const all = scope.kind === "all";
   const n = all ? scope.garages : 1;
   const switchable = items.filter((i) => !i.alwaysOn && i.productEnabled !== false);
   const onCount = switchable.filter((i) => i.on).length;
-  const overrides = all ? switchable.reduce((s, i) => s + (i.overridden ?? 0), 0) : switchable.filter((i) => i.override).length;
+  /** What Turn All On, Turn All Off and Reset All cover for this admin. */
+  const bulkItems = switchable.filter((i) => !locked(i));
+  const overrides = all ? bulkItems.reduce((s, i) => s + (i.overridden ?? 0), 0) : bulkItems.filter((i) => i.override).length;
   const byKey = new Map(items.map((i) => [i.key, i]));
   const menu = MENU.map((g) => ({
     ...g,
@@ -116,7 +122,7 @@ export function FeaturesPanel({ scope, items, trackQuantity }: { scope: FeatureS
   }
 
   function bulk(target: Target) {
-    const keys = switchable.map((i) => i.key);
+    const keys = bulkItems.map((i) => i.key);
     setChange({
       keys,
       target,
@@ -124,7 +130,7 @@ export function FeaturesPanel({ scope, items, trackQuantity }: { scope: FeatureS
       affected:
         target === "plan"
           ? `${plural(overrides, "override")} ${overrides === 1 ? "is" : "are"} removed; each garage gets what its plan includes.`
-          : `All ${switchable.length} switchable features. Overview, Garage Profile, Settings and Plan Details are always on.${target === "off" ? " Data is kept." : switchable.some(unbuilt) ? " Features under Later Releases are not built yet and stay hidden until released." : ""}`,
+          : `All ${bulkItems.length} switchable features. Overview, Garage Profile, Settings and Plan Details are always on.${target === "off" ? " Data is kept." : bulkItems.some(unbuilt) ? " Features under Later Releases are not built yet and stay hidden until released." : ""}`,
     });
   }
 
@@ -211,6 +217,7 @@ export function FeaturesPanel({ scope, items, trackQuantity }: { scope: FeatureS
             {note ? ` · ${note}` : ""}
           </p>
           {unbuilt(item) && <p className="mt-0.5 text-xs text-muted-foreground">{NOT_BUILT}</p>}
+          {locked(item) && <p className="mt-0.5 text-xs text-muted-foreground">Only a Super Admin can change this.</p>}
           {all && (item.overridden ?? 0) > 0 && <p className="mt-0.5 text-xs text-muted-foreground">{plural(item.overridden ?? 0, "garage")} set apart from their plan</p>}
           {!all && item.override?.reason && <p className="mt-0.5 text-xs text-muted-foreground">Reason: {item.override.reason}</p>}
         </div>
@@ -218,7 +225,7 @@ export function FeaturesPanel({ scope, items, trackQuantity }: { scope: FeatureS
           <AlwaysOn />
         ) : (
           <div className="flex items-center gap-3">
-            {(all ? (item.overridden ?? 0) > 0 : Boolean(item.override)) && (
+            {!locked(item) && (all ? (item.overridden ?? 0) > 0 : Boolean(item.override)) && (
               <Button size="sm" variant="ghost" onClick={() => resetOne(item)}>
                 <RotateCcw />
                 Reset to Plan
@@ -226,7 +233,7 @@ export function FeaturesPanel({ scope, items, trackQuantity }: { scope: FeatureS
             )}
             {mixed && <span className="text-xs text-muted-foreground">Mixed</span>}
             <Switch
-              disabled={item.productEnabled === false}
+              disabled={item.productEnabled === false || locked(item)}
               checked={item.on}
               onCheckedChange={(v) => toggle(item, v)}
               aria-label={`${item.label}: ${all ? `on for ${item.count ?? 0} of ${n} garages` : item.on ? "on" : "off"}`}
@@ -359,7 +366,7 @@ function ChangeDialog({ scope, change, open, onClose }: { scope: FeatureScope; c
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!reset && reason.trim().length < 3) {
-      setError(change.stock ? "Enter why, for the garage's activity log." : "Enter why, for the garages' activity logs.");
+      setError(change.stock ? "Choose a reason, for the garage's activity log." : "Choose a reason, for the garages' activity logs.");
       return;
     }
     startTransition(async () => {
@@ -392,7 +399,7 @@ function ChangeDialog({ scope, change, open, onClose }: { scope: FeatureScope; c
         <form id="feature-change-form" method="post" onSubmit={submit} className="flex flex-col gap-4" noValidate>
           {!reset ? (
             <FormField label="Reason" required error={error ?? undefined} help={change.stock ? "Saved in the garage's activity log." : "Saved in each garage's activity log."}>
-              {(p) => <Textarea {...p} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} rows={2} placeholder={change.stock ? "Owner asked to stop counting stock" : "Pilot of Workshop Monitor agreed with the owner"} />}
+              {(p) => <ReasonSelect {...p} value={reason} onChange={setReason} reasons={change.target === "off" ? REASONS.featureOff : REASONS.featureOn} />}
             </FormField>
           ) : (
             error && (

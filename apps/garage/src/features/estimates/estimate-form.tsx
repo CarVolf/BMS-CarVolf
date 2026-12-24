@@ -66,6 +66,7 @@ export function EstimateForm({
       <form method="post" onSubmit={handleSubmit((v) => submit(v, "draft"))} className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]" noValidate>
         <div className="flex min-w-0 flex-col gap-4">
           <LineCards
+            autoAddParts
             form={lines}
             options={options}
             keep={{ services: defaults.services.map((d) => d.garageServiceId).filter(Boolean), parts: defaults.parts.map((d) => d.partId).filter(Boolean) }}

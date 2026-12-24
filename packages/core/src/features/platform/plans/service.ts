@@ -1,11 +1,13 @@
 import "server-only";
 import { and, eq, inArray, isNull, ne, notInArray, sql } from "drizzle-orm";
-import { addon, garage, garageAddon, garageModuleOverride, garageSubscription, plan, planAddon, planModule } from "@bms-carvolf/database/schema";
+import { addon, garage, garageAddon, garageChangeRequest, garageModuleOverride, garageSubscription, plan, planAddon, planModule } from "@bms-carvolf/database/schema";
 import type { DbOrTx, Tx } from "../../../server/db/types";
 import { logPlatformActivity } from "../../../server/platform-audit";
 import type { PlatformContext } from "../../../server/auth/session";
 import { moduleDef, type ModuleKey } from "@bms-carvolf/config/modules";
-import { normalisePlanModules, type PlanValues } from "./schemas";
+import { CYCLE_LABELS, offersCycle, planCycles, type PlanBilling } from "../../subscription/rules";
+import { PLAN_REQUEST } from "../subscriptions";
+import { normalisePlanModules, normalisePlanCycle, type PlanValues } from "./schemas";
 
 /*
  * Plan catalogue, plan access and add-on writes. Callers check `assertPlatform("plans",
@@ -47,7 +49,36 @@ async function codeTaken(tx: Tx, table: typeof plan | typeof addon, code: string
   return Boolean(row);
 }
 
-export async function createPlan(tx: Tx, actor: PlatformActor, v: PlanValues) {
+/** Refuses to stop selling a cycle that garages on the plan pay by, or have asked for. */
+async function checkDroppedCycle(tx: Tx, planId: string, before: PlanBilling, next: PlanBilling) {
+  const dropped = planCycles(before).filter((c) => !offersCycle(next, c));
+  if (dropped.length === 0) return;
+  // tenant-scope: console checks every garage's subscriptions and requests for this plan
+  const live = await tx
+    .select({ id: garageSubscription.id })
+    .from(garageSubscription)
+    .where(and(eq(garageSubscription.planId, planId), inArray(garageSubscription.cycle, dropped), inArray(garageSubscription.status, [...LIVE_SUBSCRIPTION])));
+  const label = dropped.map((c) => CYCLE_LABELS[c].toLowerCase()).join(" or ");
+  if (live.length) throw new PlanError(`${live.length} ${live.length === 1 ? "garage is" : "garages are"} on this plan with ${label} billing. Move ${live.length === 1 ? "it" : "them"} first, or create a separate plan.`, "billingCycle");
+  // tenant-scope: same check across garages' waiting plan requests
+  const waiting = await tx
+    .select({ id: garageChangeRequest.id })
+    .from(garageChangeRequest)
+    .where(
+      and(
+        eq(garageChangeRequest.entityType, PLAN_REQUEST.entityType),
+        eq(garageChangeRequest.field, PLAN_REQUEST.field),
+        eq(garageChangeRequest.status, "pending"),
+        sql`${garageChangeRequest.requestedValue}->>'planId' = ${planId}`,
+        inArray(sql<string>`${garageChangeRequest.requestedValue}->>'cycle'`, dropped),
+      ),
+    );
+  if (waiting.length) throw new PlanError(`${waiting.length} ${waiting.length === 1 ? "garage has" : "garages have"} asked for this plan with ${label} billing. Approve or reject ${waiting.length === 1 ? "the request" : "the requests"} first.`, "billingCycle");
+}
+
+export async function createPlan(tx: Tx, actor: PlatformActor, input: PlanValues) {
+  const v = normalisePlanCycle(input);
+  if (!v.billingCycle) throw new PlanError("Choose a billing cycle.", "billingCycle");
   if (await codeTaken(tx, plan, v.code)) throw new PlanError("Another plan uses this code.", "code");
   const [row] = await tx.insert(plan).values(v).returning({ id: plan.id });
   // Always-on modules are recorded so the matrix and the garage side agree from day one.
@@ -59,7 +90,8 @@ export async function createPlan(tx: Tx, actor: PlatformActor, v: PlanValues) {
   return row!.id;
 }
 
-export async function updatePlan(tx: Tx, actor: PlatformActor, planId: string, v: PlanValues) {
+export async function updatePlan(tx: Tx, actor: PlatformActor, planId: string, input: PlanValues) {
+  const v = normalisePlanCycle(input);
   const [before] = await tx.select().from(plan).where(eq(plan.id, planId)).for("update");
   if (!before) throw new PlanError("This plan no longer exists.");
   if (v.code !== before.code) {
@@ -67,6 +99,10 @@ export async function updatePlan(tx: Tx, actor: PlatformActor, planId: string, v
     const [used] = await tx.select({ id: garageSubscription.id }).from(garageSubscription).where(eq(garageSubscription.planId, planId)).limit(1);
     if (used) throw new PlanError("Garages have used this plan, so its code can't change.", "code");
     if (await codeTaken(tx, plan, v.code, planId)) throw new PlanError("Another plan uses this code.", "code");
+  }
+  if (v.billingCycle !== before.billingCycle) {
+    if (!v.billingCycle) throw new PlanError("Choose a billing cycle.", "billingCycle");
+    await checkDroppedCycle(tx, planId, before, v);
   }
   const changed = Object.fromEntries(Object.entries(v).filter(([k, val]) => before[k as keyof typeof before] !== val));
   if (Object.keys(changed).length === 0) return false;

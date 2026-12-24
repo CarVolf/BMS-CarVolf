@@ -10,7 +10,8 @@ import { ALWAYS_ON, CURRENT_RELEASE, MODULES } from "@bms-carvolf/config/modules
 import { PayPlanButton } from "@/features/payments-to-carvolf/pay-plan-button";
 import { UpgradePlanButton } from "@/features/subscription/upgrade-plan";
 import { getSubscriptionOverview, type SubscriptionOverview } from "@bms-carvolf/core/features/subscription/queries";
-import { CYCLE_LABELS, daysUntil, periodPrice } from "@bms-carvolf/core/features/subscription/rules";
+import { CYCLE_LABELS, daysUntil, neverEnds, NO_EXPIRY, periodPrice } from "@bms-carvolf/core/features/subscription/rules";
+import { CycleLabel } from "@/features/subscription/cycle-label";
 import { UsageMeters } from "@/features/subscription/usage-meters";
 import { can } from "@bms-carvolf/authorization/access";
 import { formatDate, formatINR, formatNumber } from "@bms-carvolf/utils/format";
@@ -43,7 +44,8 @@ export default async function SubscriptionPage() {
   const data = await getSubscriptionOverview();
   const { live, usage, plans, addons, pendingRequest } = data;
   const canSwitch = can(ctx.access, "subscription", "settings");
-  const daysLeftInPeriod = live ? daysUntil(live.status === "trialing" && live.trialEndsAt ? live.trialEndsAt : live.currentPeriodEnd) : null;
+  const infinite = live?.cycle === "infinite";
+  const daysLeftInPeriod = live && !infinite ? daysUntil(live.status === "trialing" && live.trialEndsAt ? live.trialEndsAt : live.currentPeriodEnd) : null;
   // What the garage has switched on (plan plus CarVolf's overrides), in menu order.
   const included = MODULES.filter((m) => m.release <= CURRENT_RELEASE && !ALWAYS_ON.includes(m.key) && !("feature" in m && m.feature) && ctx.access.modules.includes(m.key));
   const tag = live ? subscriptionStatus[live.status]! : null;
@@ -82,7 +84,7 @@ export default async function SubscriptionPage() {
                 </CardTitle>
               </div>
             </div>
-            {live && periodAmount != null && (
+            {live && !infinite && periodAmount != null && (
               <CardAction className="text-right">
                 <span className="block text-xl font-semibold tabular-nums">{formatINR(periodAmount / 100)}</span>
                 <span className="text-xs text-muted-foreground">per {live.cycle === "yearly" ? "year" : "month"}</span>
@@ -95,8 +97,8 @@ export default async function SubscriptionPage() {
                 <DetailList
                   columns={3}
                   items={[
-                    ["Billing", CYCLE_LABELS[live.cycle]],
-                    [live.status === "trialing" ? "Trial Ends" : "Valid Till", formatDate(live.currentPeriodEnd)],
+                    ["Billing", <CycleLabel key="b" cycle={live.cycle} />],
+                    [live.status === "trialing" ? "Trial Ends" : "Valid Till", neverEnds(live.currentPeriodEnd) ? NO_EXPIRY : formatDate(live.currentPeriodEnd)],
                     ["Days Left", daysLeftInPeriod != null ? (daysLeftInPeriod > 0 ? `${daysLeftInPeriod} days` : "Ended") : null],
                     ["Branches", live.maxBranches == null ? "Unlimited" : formatNumber(live.maxBranches)],
                     ["Staff", live.maxStaff == null ? "Unlimited" : formatNumber(live.maxStaff)],

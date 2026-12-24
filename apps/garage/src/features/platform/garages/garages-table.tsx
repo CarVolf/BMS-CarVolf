@@ -7,7 +7,7 @@ import { StatusBadge } from "@/components/carvolf/status-badge";
 import { columnHelper, DataTable, type Columns } from "@/components/data-table/data-table";
 import { EmptyState } from "@/components/layout/empty-state";
 import { formatDate, formatNumber } from "@bms-carvolf/utils/format";
-import { CYCLE_LABELS } from "@bms-carvolf/core/features/subscription/rules";
+import { CycleLabel } from "@/features/subscription/cycle-label";
 import { GarageActionsMenu } from "./garage-actions";
 import type { ConsolePlan, GarageRow } from "@bms-carvolf/core/features/platform/garages/queries";
 import { archivedTag, garageStatus } from "@bms-carvolf/core/config/status";
@@ -62,7 +62,7 @@ export function GaragesTable({
           row.original.planName ? (
             <span>
               {row.original.planName}
-              {row.original.cycle && <span className="text-muted-foreground"> · {CYCLE_LABELS[row.original.cycle]}</span>}
+              {row.original.cycle && <span className="text-muted-foreground"> · <CycleLabel cycle={row.original.cycle} /></span>}
             </span>
           ) : (
             <span className="text-muted-foreground">No live plan</span>

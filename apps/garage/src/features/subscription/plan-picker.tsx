@@ -18,11 +18,13 @@ import {
   CYCLE_LABELS,
   limitBreaches,
   monthlyEquivalent,
+  offersCycle,
+  PAID_CYCLES,
   periodPrice,
   planLimitsText,
   yearlySavingPercent,
-  type BillingCycle,
   type CurrentPlan,
+  type PaidCycle,
   type Usage,
 } from "@bms-carvolf/core/features/subscription/rules";
 import { planBadge } from "@bms-carvolf/core/config/status";
@@ -44,7 +46,9 @@ export function PlanPicker({
   canSwitch: boolean;
 }) {
   const router = useRouter();
-  const [cycle, setCycle] = useState<BillingCycle>(current?.cycle ?? "monthly");
+  // Each plan is sold monthly, yearly or (older plans) both; a cycle no plan is sold on isn't offered.
+  const cycles = PAID_CYCLES.filter((c) => plans.some((p) => offersCycle(p, c)));
+  const [cycle, setCycle] = useState<PaidCycle>(() => cycles.find((c) => c === current?.cycle) ?? cycles[0] ?? "monthly");
   const [confirm, setConfirm] = useState<{ plan: PlanCard; kind: "immediate" | "request" } | null>(null);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -73,25 +77,27 @@ export function PlanPicker({
         <h2 id="plans-heading" className="text-lg font-semibold text-foreground">
           Plans
         </h2>
-        <div role="radiogroup" aria-label="Billing cycle" className={segmentedTrack}>
-          {(["monthly", "yearly"] as const).map((c) => (
-            <button
-              key={c}
-              type="button"
-              role="radio"
-              aria-checked={cycle === c}
-              onClick={() => setCycle(c)}
-              className={cn(segmentedItem, cycle === c && segmentedItemActive)}
-            >
-              {CYCLE_LABELS[c]}
-              {c === "yearly" && saving ? <span className="text-xs text-success-text">Save up to {saving}%</span> : null}
-            </button>
-          ))}
-        </div>
+        {cycles.length > 1 && (
+          <div role="radiogroup" aria-label="Billing cycle" className={segmentedTrack}>
+            {cycles.map((c) => (
+              <button
+                key={c}
+                type="button"
+                role="radio"
+                aria-checked={cycle === c}
+                onClick={() => setCycle(c)}
+                className={cn(segmentedItem, cycle === c && segmentedItemActive)}
+              >
+                {CYCLE_LABELS[c]}
+                {c === "yearly" && saving ? <span className="text-xs text-success-text">Save up to {saving}%</span> : null}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {plans.map((p) => {
+        {plans.filter((p) => offersCycle(p, cycle)).map((p) => {
           const month = monthlyEquivalent(p, cycle);
           const kind = classifySwitch(current, { planId: p.id, prices: p }, cycle);
           const breaches = kind === "immediate" ? limitBreaches(usage, p) : [];

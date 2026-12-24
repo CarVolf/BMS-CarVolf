@@ -221,6 +221,8 @@ export const subscriptionStatus = {
 export const planBadge = {
   popular: { label: "Popular", color: "neutral" },
   current: { label: "Current", color: "info" },
+  /** Internal plan with no expiry (billing cycle "infinite"). */
+  infinite: { label: "Infinite", color: "neutral" },
 } as const satisfies TagMap;
 
 /** Change requests a garage sends for CarVolf approval. */

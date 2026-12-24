@@ -64,6 +64,7 @@
     "./sonner": "./src/sonner.tsx",
     "./spinner": "./src/spinner.tsx",
     "./switch": "./src/switch.tsx",
+    "./symbol-label": "./src/symbol-label.tsx",
     "./table": "./src/table.tsx",
     "./tabs": "./src/tabs.tsx",
     "./textarea": "./src/textarea.tsx",

@@ -6,6 +6,7 @@ import { Controller, type Control, type FieldPath, type FieldValues } from "reac
 import { format, isValid, parseISO } from "date-fns";
 import { CalendarDays, X } from "lucide-react";
 import { Button } from "@bms-carvolf/ui/button";
+import { SymbolLabel } from "@bms-carvolf/ui/symbol-label";
 import { Calendar } from "@bms-carvolf/ui/calendar";
 import {
   Combobox,
@@ -26,8 +27,8 @@ import { cn } from "@bms-carvolf/ui/utils";
  * Pass the FormField render props ({ id, aria-* }) straight through for labels and errors.
  */
 
-/** `group` and `sub` switch a ComboboxInput to the grouped catalogue list (category headings, a detail line per item). */
-export type Option = { value: string; label: string; disabled?: boolean; group?: string; sub?: string };
+/** `symbol` is shown instead of the label in a SelectInput. `group` and `sub` switch a ComboboxInput to the grouped catalogue list (category headings, a detail line per item). */
+export type Option = { value: string; label: string; symbol?: string; disabled?: boolean; group?: string; sub?: string };
 
 const EMPTY_OPTION = "__empty__";
 const CREATE_OPTION = "__create__";
@@ -63,7 +64,11 @@ export function SelectInput({
   return (
     <Select
       value={value ? value : hasEmpty ? EMPTY_OPTION : ""}
-      onValueChange={(v) => onChange(v === EMPTY_OPTION ? "" : v)}
+      onValueChange={(v) => {
+        // Radix reports "" when the options change under the current value. Nobody chose that
+        // (an empty option travels as EMPTY_OPTION), and passing it on would clear the field.
+        if (v !== "") onChange(v === EMPTY_OPTION ? "" : v);
+      }}
       disabled={disabled}
     >
       <SelectTrigger
@@ -76,13 +81,13 @@ export function SelectInput({
       >
         {/* The label is rendered here, not by Radix's SelectValue, so server and client HTML match. */}
         <span data-slot="select-value" className={cn("truncate", !selected && "text-muted-foreground")}>
-          {selected?.label ?? placeholder}
+          {selected?.symbol ? <SymbolLabel symbol={selected.symbol} label={selected.label} /> : (selected?.label ?? placeholder)}
         </span>
       </SelectTrigger>
       <SelectContent>
         {options.map((o) => (
-          <SelectItem key={o.value || EMPTY_OPTION} value={toInner(o.value)} disabled={o.disabled}>
-            {o.label}
+          <SelectItem key={o.value || EMPTY_OPTION} value={toInner(o.value)} textValue={o.label} disabled={o.disabled}>
+            {o.symbol ? <SymbolLabel symbol={o.symbol} label={o.label} /> : o.label}
           </SelectItem>
         ))}
       </SelectContent>

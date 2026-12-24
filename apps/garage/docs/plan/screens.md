@@ -47,7 +47,7 @@ Header: page title area, branch switcher (when the user has more than one branch
 
 ### Platform console sidebar (`/admin`)
 
-Garages (Registered, Pending Approvals) · Plans (Catalogue, Plan Access) · Garage Features · Master Data (Vehicles, Services, Locations, Parts) · Admin Users · Branding.
+Garages (Registered, Pending Approvals) · Plans (Catalogue, Plan Access) · Garage Features · Master Data (Vehicles, Locations, Facilities, Parts) · Admin Users · Branding.
 
 ### Public pages (no login)
 
@@ -85,7 +85,7 @@ Garages (Registered, Pending Approvals) · Plans (Catalogue, Plan Access) · Gar
 | `garage-features.dc.html` | `/admin/features` | Overrides can switch on or off |
 | `admin-users.dc.html` | `/admin/users` | Invites by email; no default passwords |
 | `vehicle-master.dc.html` | `/admin/master/vehicles` | Model edit bug fixed; transmission on variants |
-| `service-master.dc.html` | `/admin/master/services` | Plan + garage overrides |
+| `service-master.dc.html` | Settings → Services (garage) | Each garage manages its own services since 24 Dec 2026; the console page was removed |
 | `location-master.dc.html` | `/admin/master/locations` | GST state codes added |
 | `Document-CVG.dc.html` | `src/components/documents/*` | Server-rendered A4; PDF generation |
 | `QRSticker-CVG.dc.html` | Vehicle → Print QR Sticker | Token URL, not plate URL |
@@ -152,11 +152,12 @@ Vehicle first (since 17 Dec 2026). Garage roles see one list, **Vehicles** (`/ve
 - **Tabs:**
   - **Company:** display/legal name, business type, GSTIN, PAN, logo for documents.
   - **Roles:** the garage's roles and what each can open and change (see 3.3); shown to people with the staff settings right.
+  - **Services** (since 24 Dec 2026; only while a CarVolf Super Admin has Services on for the garage, console → Garage Features): the garage's own services under their categories, with SAC, time, price before GST, GST rate and an on/off switch; search by name, category or SAC. Add Service, edit, delete, and rename or delete a category (its services move to Other Services). A service can carry parts from the inventory with quantities: picking it on a job card or estimate brings them in, and any of them can be left out or removed there. Off keeps a service in the list but out of the pickers on job cards, estimates and invoices. Deleting one that a document uses hides it and keeps the document as it is. Garage Admin edits; people who only view Settings, and CarVolf support mode, see the list read-only.
   - **Tax:** category rows with HSN/SAC and rate; place of supply defaults; reverse charge.
   - **Numbering:** read-only formats + next numbers.
   - **Documents:** invoice terms, estimate validity (default 15 days), footer line, signature.
   - **Alerts:** event × channel toggles, quiet hours (stored now, sent in R2).
-- **Data:** `garage`, `garage_setting`, `tax_rate`, `document_sequence`.
+- **Data:** `garage`, `garage_setting`, `garage_service`, `tax_rate`, `document_sequence`.
 
 ### 3.6 Garage Profile
 *`/garage` · `garage_profile` · owner*
@@ -359,10 +360,10 @@ Feed of staff events (checked in, sent to QC, invoice raised, payment received, 
 - **Wizard** (5 steps):
   1. Basic info: name, type, GSTIN, email, phone, address, logo.
   2. Owner & team: owner + members with roles; invites by email.
-  3. Plan & cycle: plus service availability.
+  3. Plan & cycle, with a trial where the plan has one. New garages start with no services.
   4. Preferences: require approval, welcome email, WhatsApp, custom memberships.
   5. Review & create.
-- **Detail tabs:** Overview · Subscription · Usage (vehicles, customers, job cards, branches, staff vs limits) · Services · Team.
+- **Detail tabs:** Overview · Subscription · Usage (vehicles, customers, job cards, branches, staff vs limits) · Services (read-only: the garage's own list) · Team.
 - **Open Garage** (Super Admin, header button): support mode. The `cv_support` cookie (session-length, re-checked against the live admin row on every request) makes the session resolve that garage with its own Garage Admin role and no staff record (`SUPPORT_STAFF_ID`; `actingStaffId()` stores null for "done by" columns). Works for any non-archived garage, including suspended or pending ones. Every page of the garage app is then usable and editable, actions are logged as "<name> (CarVolf Support)", a banner offers Exit Support Mode, and entering and leaving are logged too.
 - **Direct edits in the console:** Edit Details (profile and primary address), Team tab row edit (name, mobile, email, which is also the sign-in email when they have a login, role and active status; Super Admin only; one working Garage Admin must remain and the plan's staff limit applies), and Overview → Branches row edit (name, phone, email, GSTIN, address).
 - **Owner login (Team tab):** *New Owner Link* (one-time set-password link, while the owner has no password) and, for a Super Admin, *Set Temporary Password*. The temporary password is generated (three groups of four, no look-alike characters) and shown once. It replaces the owner's password, signs them out everywhere and voids unused links, and sets `user.must_change_password`. Until they choose their own password at `/change-password` (retyping the temporary one), every page guard redirects there and every action refuses. Refused for an owner who is also a CarVolf admin.
@@ -378,7 +379,7 @@ Feed of staff events (checked in, sent to QC, invoice raised, payment received, 
 ### 8.3 Plans and Plan Access
 *`/admin/plans`*
 
-- **Catalogue:** plan, monthly, yearly, limits, popular, visibility; edit dialog.
+- **Catalogue:** plan, monthly, yearly, limits, popular, visibility; edit dialog. A new plan is sold monthly or yearly, or is Infinite for internal use (Billing Cycle), shown as ∞ and always listed last; a cycle can't be dropped while a garage is on it or has asked for it.
 - **Plan Access:** module × plan matrix.
 - **Subscriptions:** garage, plan, MRR, renewal, seats used, status.
 - **Add-ons:** catalogue.
@@ -388,17 +389,16 @@ Feed of staff events (checked in, sent to QC, invoice raised, payment received, 
 *`/admin/features`*
 
 - **Layout:** garage list (with "All Garages") on the left; module toggles grouped Service Operations / Business / Customer on the right, showing the plan default and the override.
-- **Rule:** an override can turn a module on or off; a reason is required.
+- **Rule:** an override can turn a module on or off; a reason is required. **Services** (`job_services`, under Job Cards) is off by default and only a Super Admin changes it: on gives the garage Settings → Services and the Services section on job cards; off hides both and keeps the garage's list.
 - **Data:** `garage_module_override`.
 
 ### 8.5 Master Data
 *`/admin/master/*`*
 
 - **Vehicles:** Manufacturers · Models · Variants tabs; segment, country, body type, fuel, transmission, status (Active/Inactive/Upcoming); counts.
-- **Services:** categories (reorder) and services with default price and time; plan availability; garage overrides view; bulk reset.
 - **Locations:** states (code, GST code) and cities.
 - **Parts:** shared categories (HSN, default rate) and brands (OEM flag).
-- **Data:** `vehicle_make/model/variant`, `service_category`, `service_master`, `plan_service`, `state`, `city`, `part_category_master`, `part_brand_master`.
+- **Data:** `vehicle_make/model/variant`, `facility_master`, `state`, `city`, `part_category_master`, `part_brand_master`.
 
 ### 8.6 Admin Users and Branding
 *`/admin/users`, `/admin/settings/branding` (Settings → Platform Branding; `/admin/branding` redirects)*

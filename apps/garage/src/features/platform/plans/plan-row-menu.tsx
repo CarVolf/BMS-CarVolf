@@ -23,7 +23,7 @@ export function PlanRowMenu({ planId, planName, liveGarages, everUsed }: { planI
     : null;
   const what = everUsed
     ? "It leaves Plans and can't be chosen again. Garages that were on it keep it in their past subscriptions, so their history stays as it was. This can't be undone."
-    : "No garage has ever been on it. Its plan access and plan services are deleted with it. This can't be undone.";
+    : "No garage has ever been on it. Its plan access is deleted with it. This can't be undone.";
 
   return (
     <span className="flex justify-end gap-0.5">

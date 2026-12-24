@@ -2,38 +2,29 @@ import type { Metadata } from "next";
 import { Wrench } from "lucide-react";
 import { EmptyState } from "@/components/layout/empty-state";
 import { StatusBadge } from "@/components/carvolf/status-badge";
-import { Card, CardAction, CardDescription, CardHeader, CardTitle } from "@bms-carvolf/ui/card";
+import { Card, CardDescription, CardHeader, CardTitle } from "@bms-carvolf/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@bms-carvolf/ui/table";
-import { getGarageServiceCategories, getGarageServices } from "@/features/platform/garages/queries";
-import { EditServiceCategoriesButton } from "@/features/platform/garages/garage-editors";
+import { getGarageServices } from "@/features/platform/garages/queries";
 import { formatDuration, formatINR } from "@bms-carvolf/utils/format";
-import { visibilityState } from "@/config/status";
+import { switchState } from "@/config/status";
 
 export const metadata: Metadata = { title: "Garage Services" };
 
 export default async function GarageServicesPage({ params }: PageProps<"/admin/garages/[id]/services">) {
   const { id } = await params;
-  const [rows, categories] = await Promise.all([getGarageServices(id), getGarageServiceCategories(id)]);
-  const leftOut = categories.filter((c) => !c.offered).map((c) => c.name);
+  const rows = await getGarageServices(id);
   // Each service under its category (rows arrive sorted by category, then name); uncategorised last.
   const byCategory = new Map<string, typeof rows>();
   for (const r of rows) byCategory.set(r.category ?? "", [...(byCategory.get(r.category ?? "") ?? []), r]);
-  const groups = [...byCategory].sort(([a], [b]) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b))).map(([c, list]) => [c || "Other", list] as const);
+  const groups = [...byCategory].sort(([a], [b]) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b))).map(([c, list]) => [c || "Other Services", list] as const);
   return (
     <Card className="gap-0 py-0">
       <CardHeader className="py-4">
-        <CardTitle>Service Catalogue</CardTitle>
-        <CardDescription>
-          {leftOut.length ? `Left out: ${leftOut.join(", ")}. ` : ""}The garage edits prices and adds its own services from Settings.
-        </CardDescription>
-        {categories.length > 0 && (
-          <CardAction>
-            <EditServiceCategoriesButton garageId={id} categories={categories} />
-          </CardAction>
-        )}
+        <CardTitle>Services</CardTitle>
+        <CardDescription>The garage manages these in Settings → Services. A Super Admin turns Services on or off for it in Garage Features.</CardDescription>
       </CardHeader>
       {rows.length === 0 ? (
-        <EmptyState icon={Wrench} title="No services" description="This garage offers no services yet." />
+        <EmptyState icon={Wrench} title="No services" description="The garage hasn't added any services yet." />
       ) : (
         <Table label="Services">
           <TableHeader>
@@ -53,13 +44,10 @@ export default async function GarageServicesPage({ params }: PageProps<"/admin/g
               </TableRow>
               {services.map((s) => (
                 <TableRow key={s.id}>
-                  <TableCell>
-                    {s.name}
-                    {s.custom && <span className="text-xs text-muted-foreground"> · own service</span>}
-                  </TableCell>
+                  <TableCell>{s.name}</TableCell>
                   <TableCell className="text-right tabular-nums whitespace-nowrap">{formatDuration(s.minutes)}</TableCell>
                   <TableCell className="text-right tabular-nums whitespace-nowrap">{formatINR(s.price / 100)}</TableCell>
-                  <TableCell><StatusBadge tone={visibilityState[s.isActive ? "public" : "hidden"].color}>{visibilityState[s.isActive ? "public" : "hidden"].label}</StatusBadge></TableCell>
+                  <TableCell><StatusBadge tone={switchState[s.isActive ? "on" : "off"].color}>{switchState[s.isActive ? "on" : "off"].label}</StatusBadge></TableCell>
                 </TableRow>
               ))}
             </TableBody>

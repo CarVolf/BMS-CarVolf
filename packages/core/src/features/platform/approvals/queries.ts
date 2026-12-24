@@ -69,7 +69,7 @@ async function loadLookups(values: unknown[]): Promise<Lookups> {
   };
 }
 
-const CYCLE_LABELS: Record<string, string> = { monthly: "Monthly", yearly: "Yearly" };
+const CYCLE_LABELS: Record<string, string> = { monthly: "Monthly", yearly: "Yearly", infinite: "Infinite" };
 
 /** GSTIN as 27 AAPFU 0939F 1ZV, addresses as one line, plans by name. */
 export function formatValue(kind: ValueKind, value: unknown, lookups: Lookups): DisplayValue {

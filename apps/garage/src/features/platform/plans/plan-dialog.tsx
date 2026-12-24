@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { Button } from "@bms-carvolf/ui/button";
@@ -15,18 +15,23 @@ import { FormField } from "@/components/forms/form-field";
 import { SelectInput } from "@/components/forms/fields";
 import { PresenceFor } from "@bms-carvolf/ui/presence-for";
 import { savePlanAction } from "@bms-carvolf/core/features/platform/plans/actions";
-import { ADDON_UNIT_LABELS, discountedYearlyInput, matchingYearlyDiscount, paiseToInput, planFormSchema, YEARLY_DISCOUNTS, type PlanInput } from "@bms-carvolf/core/features/platform/plans/schemas";
+import { ADDON_UNIT_LABELS, discountedYearlyInput, inputToPaise, matchingYearlyDiscount, paiseToInput, planFormSchema, YEARLY_DISCOUNTS, type PlanInput } from "@bms-carvolf/core/features/platform/plans/schemas";
+import { BILLING_CYCLES, cycleOption, PAID_CYCLES } from "@bms-carvolf/core/features/subscription/rules";
 import type { PlanRow } from "@bms-carvolf/core/features/platform/plans/queries";
 
 export type EditablePlan = Pick<
   PlanRow,
-  "id" | "code" | "name" | "description" | "priceMonthly" | "priceYearly" | "maxBranches" | "maxStaff" | "maxVehiclesPerMonth" | "trialDays" | "sortOrder" | "isPopular" | "isPublic" | "isActive" | "everUsed" | "addonIds"
+  "id" | "code" | "name" | "description" | "billingCycle" | "priceMonthly" | "priceYearly" | "maxBranches" | "maxStaff" | "maxVehiclesPerMonth" | "trialDays" | "sortOrder" | "isPopular" | "isPublic" | "isActive" | "everUsed" | "addonIds"
 >;
 
 /** An add-on a plan can offer, for the Add-ons checkboxes. */
 export type PlanAddonOption = { id: string; name: string; unit: string; price: number; isActive: boolean };
 
 const num = (v: number | null) => (v == null ? "" : String(v));
+
+const CYCLE_OPTIONS = BILLING_CYCLES.map(cycleOption);
+/** For a plan still sold on both: that choice sits before Infinite, which is always last. */
+const OLDER_PLAN_OPTIONS = [...PAID_CYCLES.map(cycleOption), { value: "", label: "Monthly and Yearly" }, cycleOption("infinite")];
 
 /** "" = a custom yearly price; otherwise the percent off the monthly price. */
 const DISCOUNT_OPTIONS = [
@@ -58,6 +63,7 @@ function PlanDialog({ plan, nextSortOrder, addons, open }: { plan: EditablePlan 
           code: plan.code,
           name: plan.name,
           description: plan.description ?? "",
+          billingCycle: plan.billingCycle ?? "",
           priceMonthly: paiseToInput(plan.priceMonthly),
           priceYearly: paiseToInput(plan.priceYearly),
           maxBranches: num(plan.maxBranches),
@@ -70,9 +76,9 @@ function PlanDialog({ plan, nextSortOrder, addons, open }: { plan: EditablePlan 
           isActive: plan.isActive,
           addonIds: plan.addonIds,
         }
-      : { code: "", name: "", description: "", priceMonthly: "", priceYearly: "", maxBranches: "", maxStaff: "", maxVehiclesPerMonth: "", trialDays: "30", sortOrder: String(nextSortOrder), isPopular: false, isPublic: true, isActive: true, addonIds: addons.filter((a) => a.isActive).map((a) => a.id) },
+      : { code: "", name: "", description: "", billingCycle: "monthly", priceMonthly: "", priceYearly: "", maxBranches: "", maxStaff: "", maxVehiclesPerMonth: "", trialDays: "30", sortOrder: String(nextSortOrder), isPopular: false, isPublic: true, isActive: true, addonIds: addons.filter((a) => a.isActive).map((a) => a.id) },
   });
-  const { register, handleSubmit, setError, control, formState, getValues, setValue } = form;
+  const { register, handleSubmit, setError, control, formState, getValues, setValue, resetField } = form;
   const errors = formState.errors;
   // Not saved: the yearly price is. The choice fills it in and follows it when edited by hand.
   const [discount, setDiscount] = useState(() => {
@@ -83,6 +89,18 @@ function PlanDialog({ plan, nextSortOrder, addons, open }: { plan: EditablePlan 
     if (percent === "") return;
     const yearly = discountedYearlyInput(monthly, Number(percent));
     if (yearly != null) setValue("priceYearly", yearly, { shouldDirty: true, shouldValidate: formState.isSubmitted });
+  };
+  const billingCycle = useWatch({ control, name: "billingCycle" });
+  const infinite = billingCycle === "infinite";
+  const yearlyPaise = inputToPaise(useWatch({ control, name: "priceYearly" }));
+  /** A price that leaves the form goes back to its saved value, so a half-typed one can't block saving. */
+  const pickCycle = (next: PlanInput["billingCycle"]) => {
+    if (next === "monthly" || next === "infinite") resetField("priceYearly");
+    if (next === "yearly" || next === "infinite") resetField("priceMonthly");
+    if (next === "infinite") resetField("trialDays");
+    const match = matchingYearlyDiscount(getValues("priceMonthly"), getValues("priceYearly"));
+    setDiscount(match == null ? "" : String(match));
+    setValue("billingCycle", next, { shouldDirty: true, shouldValidate: formState.isSubmitted });
   };
   const close = () => {
     setClosing(true);
@@ -124,7 +142,7 @@ function PlanDialog({ plan, nextSortOrder, addons, open }: { plan: EditablePlan 
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{plan ? `Edit ${plan.name}` : "Create Plan"}</DialogTitle>
-          <DialogDescription>Prices in rupees, before GST. Leave a price blank for contact-sales plans and a limit blank for unlimited.</DialogDescription>
+          <DialogDescription>Prices in rupees, including GST. Leave a price blank for contact-sales plans and a limit blank for unlimited.</DialogDescription>
         </DialogHeader>
         <form id="plan-form" method="post" onSubmit={handleSubmit(submit)} className="flex max-h-[70vh] flex-col gap-5 overflow-y-auto px-0.5" noValidate>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -138,47 +156,67 @@ function PlanDialog({ plan, nextSortOrder, addons, open }: { plan: EditablePlan 
           <FormField label="Description" error={errors.description?.message}>
             {(p) => <Textarea {...p} {...register("description")} rows={2} maxLength={300} placeholder="For single-branch workshops with a parts store" />}
           </FormField>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <FormField label="Monthly Price (₹)" error={errors.priceMonthly?.message}>
-              {(p) => (
-                <Input
-                  {...p}
-                  {...register("priceMonthly", { onChange: (e) => fillYearly(discount, e.target.value) })}
-                  inputMode="decimal"
-                  className="tabular-nums"
-                  placeholder="2999"
-                />
-              )}
-            </FormField>
-            <FormField label="Yearly Discount" help="Fills in the yearly price.">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField label="Billing Cycle" required error={errors.billingCycle?.message} help={infinite ? "Internal use: free, never expires, and garages can't see it." : undefined}>
               {(p) => (
                 <SelectInput
                   {...p}
-                  value={discount}
-                  options={DISCOUNT_OPTIONS}
-                  onChange={(v) => {
-                    setDiscount(v);
-                    fillYearly(v, getValues("priceMonthly"));
-                  }}
+                  value={billingCycle}
+                  options={plan && !plan.billingCycle ? OLDER_PLAN_OPTIONS : CYCLE_OPTIONS}
+                  onChange={(v) => pickCycle(v as PlanInput["billingCycle"])}
                 />
               )}
             </FormField>
-            <FormField label="Yearly Price (₹ per month)" error={errors.priceYearly?.message} help="Monthly rate when billed yearly.">
-              {(p) => (
-                <Input
-                  {...p}
-                  {...register("priceYearly", {
-                    onChange: (e) => {
-                      const match = matchingYearlyDiscount(getValues("priceMonthly"), e.target.value);
-                      setDiscount(match == null ? "" : String(match));
-                    },
-                  })}
-                  inputMode="decimal"
-                  className="tabular-nums"
-                  placeholder="2490"
-                />
-              )}
-            </FormField>
+            {!infinite && billingCycle !== "yearly" && (
+              <FormField label="Monthly Price (₹)" error={errors.priceMonthly?.message}>
+                {(p) => (
+                  <Input
+                    {...p}
+                    {...register("priceMonthly", { onChange: (e) => !billingCycle && fillYearly(discount, e.target.value) })}
+                    inputMode="decimal"
+                    className="tabular-nums"
+                    placeholder="2999"
+                  />
+                )}
+              </FormField>
+            )}
+            {!billingCycle && (
+              <FormField label="Yearly Discount" help="Fills in the yearly price.">
+                {(p) => (
+                  <SelectInput
+                    {...p}
+                    value={discount}
+                    options={DISCOUNT_OPTIONS}
+                    onChange={(v) => {
+                      setDiscount(v);
+                      fillYearly(v, getValues("priceMonthly"));
+                    }}
+                  />
+                )}
+              </FormField>
+            )}
+            {!infinite && billingCycle !== "monthly" && (
+              <FormField
+                label="Yearly Price (₹ per month)"
+                error={errors.priceYearly?.message}
+                help={yearlyPaise ? `${formatINR((yearlyPaise * 12) / 100)} billed yearly.` : "Monthly rate; garages pay 12 months at once."}
+              >
+                {(p) => (
+                  <Input
+                    {...p}
+                    {...register("priceYearly", {
+                      onChange: (e) => {
+                        const match = matchingYearlyDiscount(getValues("priceMonthly"), e.target.value);
+                        setDiscount(match == null ? "" : String(match));
+                      },
+                    })}
+                    inputMode="decimal"
+                    className="tabular-nums"
+                    placeholder="2490"
+                  />
+                )}
+              </FormField>
+            )}
           </div>
           <div className="grid gap-4 sm:grid-cols-3">
             <FormField label="Branches" error={errors.maxBranches?.message}>
@@ -192,16 +230,18 @@ function PlanDialog({ plan, nextSortOrder, addons, open }: { plan: EditablePlan 
             </FormField>
           </div>
           <div className="grid gap-4 sm:grid-cols-3">
-            <FormField label="Trial Days" required error={errors.trialDays?.message}>
-              {(p) => <Input {...p} {...register("trialDays")} inputMode="numeric" className="tabular-nums" />}
-            </FormField>
+            {!infinite && (
+              <FormField label="Trial Days" required error={errors.trialDays?.message}>
+                {(p) => <Input {...p} {...register("trialDays")} inputMode="numeric" className="tabular-nums" />}
+              </FormField>
+            )}
             <FormField label="Display Order" required error={errors.sortOrder?.message}>
               {(p) => <Input {...p} {...register("sortOrder")} inputMode="numeric" className="tabular-nums" />}
             </FormField>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            {flag("isPopular", "Popular", "Highlighted on the plan cards.")}
-            {flag("isPublic", "Public", "Garages can pick it themselves.")}
+            {!infinite && flag("isPopular", "Popular", "Highlighted on the plan cards.")}
+            {!infinite && flag("isPublic", "Public", "Garages can pick it themselves.")}
             {flag("isActive", "Active", "Inactive plans can't be chosen; current garages keep them.")}
           </div>
           <div role="group" aria-labelledby="plan-addons-label" className="flex flex-col gap-3 border-t border-border pt-4">

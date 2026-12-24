@@ -11,11 +11,14 @@ import { PlanDialogHost } from "@/features/platform/plans/plan-dialog";
 import { PlanRowMenu } from "@/features/platform/plans/plan-row-menu";
 import { PlansHeader } from "@/features/platform/plans/plans-nav";
 import { listAddons, listPlans } from "@bms-carvolf/core/features/platform/plans/queries";
+import { offersCycle } from "@bms-carvolf/core/features/subscription/rules";
+import { CycleLabel } from "@/features/subscription/cycle-label";
 import { activeState, planBadge, visibilityState } from "@bms-carvolf/core/config/status";
 
 export const metadata: Metadata = { title: "Plans" };
 
 const price = (paise: number | null) => (paise == null ? <span className="text-muted-foreground">Contact sales</span> : formatINR(paise / 100));
+const notOffered = <span className="text-muted-foreground">Not offered</span>;
 const limit = (n: number | null) => (n == null ? <span className="text-muted-foreground">Unlimited</span> : formatNumber(n));
 
 export default async function PlansPage({ searchParams }: PageProps<"/admin/plans">) {
@@ -25,7 +28,8 @@ export default async function PlansPage({ searchParams }: PageProps<"/admin/plan
   const [plans, addons] = await Promise.all([listPlans(), canEdit ? listAddons() : Promise.resolve([])]);
   const edit = canEdit && typeof sp.edit === "string" ? sp.edit : null;
   const editing = edit && edit !== "new" ? (plans.find((p) => p.id === edit) ?? null) : null;
-  const nextSortOrder = Math.min(99, plans.reduce((m, p) => Math.max(m, p.sortOrder + 1), 0));
+  // Infinite plans are always listed last, so their order doesn't push a new plan's up.
+  const nextSortOrder = Math.min(99, plans.filter((p) => p.billingCycle !== "infinite").reduce((m, p) => Math.max(m, p.sortOrder + 1), 0));
 
   return (
     <>
@@ -76,12 +80,13 @@ export default async function PlansPage({ searchParams }: PageProps<"/admin/plan
                   <TableCell>
                     <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
                       {p.name}
+                      {p.billingCycle === "infinite" && <StatusBadge tone={planBadge.infinite.color}><CycleLabel cycle="infinite" /></StatusBadge>}
                       {p.isPopular && <StatusBadge tone={planBadge.popular.color}>{planBadge.popular.label}</StatusBadge>}
                     </span>
                     <span className="block font-mono text-xs text-muted-foreground">{p.code}</span>
                   </TableCell>
-                  <TableCell className="text-right tabular-nums whitespace-nowrap">{price(p.priceMonthly)}</TableCell>
-                  <TableCell className="text-right tabular-nums whitespace-nowrap">{price(p.priceYearly)}</TableCell>
+                  <TableCell className="text-right tabular-nums whitespace-nowrap">{offersCycle(p, "monthly") ? price(p.priceMonthly) : notOffered}</TableCell>
+                  <TableCell className="text-right tabular-nums whitespace-nowrap">{offersCycle(p, "yearly") ? price(p.priceYearly) : notOffered}</TableCell>
                   <TableCell className="text-right tabular-nums">{limit(p.maxBranches)}</TableCell>
                   <TableCell className="text-right tabular-nums">{limit(p.maxStaff)}</TableCell>
                   <TableCell className="text-right tabular-nums">{limit(p.maxVehiclesPerMonth)}</TableCell>

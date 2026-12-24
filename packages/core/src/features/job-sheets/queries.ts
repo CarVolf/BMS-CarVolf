@@ -389,7 +389,7 @@ export async function jobSheetEditOptions(branchId: string, jobId?: string) {
     getInventorySettings(g),
   ]);
   const track = inventory.trackQuantity;
-  // The parts each service brings onto the job card (Settings → Service Parts, else suggested).
+  // The parts each service brings onto the job card (Settings → Services, else suggested).
   const serviceParts = await resolveServiceParts(db, g, branchId, services.map((s) => s.id));
   // Every part goes to the picker, which lists the ones that fit (Show All Parts for the rest); each
   // service's own parts drop those recorded for other cars.

@@ -142,9 +142,9 @@ export function LineCards({
   options: EstimateFormOptions;
   keep?: { services: string[]; parts: string[] };
   partsHint: string;
-  /** Job cards: picking a service also adds the parts it uses (Settings → Service Parts). */
+  /** Picking a service also adds the parts that go with it (Settings → Services); each can be removed. */
   autoAddParts?: boolean;
-  /** Job cards in garages without Job Card Services (Garage Features): no Services section. */
+  /** Job cards in garages with Services off (Garage Features): no Services section. */
   showServices?: boolean;
 }) {
   const { register, control, setValue, formState } = form;

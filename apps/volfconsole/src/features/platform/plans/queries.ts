@@ -3,6 +3,7 @@ import { and, asc, count, desc, eq, ilike, inArray, isNull, or, sql, type SQL } 
 import { db } from "@/server/db";
 import { addon, garage, garageAddon, garageModuleOverride, garageSubscription, plan, planAddon, planModule, staff } from "@bms-carvolf/database/schema";
 import type { DbOrTx } from "@/server/db/types";
+import type { BillingCycle } from "@/features/subscription/rules";
 import { subscriptionMrr, type SubscriptionFilters, type SubscriptionStatus } from "./schemas";
 
 const LIVE_SUBSCRIPTION = ["trialing", "active", "past_due"] as const;
@@ -65,7 +66,7 @@ export type SubscriptionRow = {
   garage: { id: string; name: string; code: string };
   planId: string;
   planName: string;
-  cycle: "monthly" | "yearly";
+  cycle: BillingCycle;
   status: SubscriptionStatus;
   mrr: number | null;
   periodEnd: Date;

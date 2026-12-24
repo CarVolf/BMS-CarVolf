@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   bestYearlySaving,
+  cycleFor,
+  neverEnds,
+  offersCycle,
+  planCycles,
   classifySwitch,
   daysUntil,
   downgradeRefusal,
@@ -26,6 +30,23 @@ describe("plan prices", () => {
     expect(periodPrice(pro, "yearly")).toBe(29880_00);
     expect(periodPrice(pro, "monthly")).toBe(2999_00);
     expect(periodPrice(enterprise, "yearly")).toBeNull();
+  });
+
+  it("offers one cycle on a monthly or yearly plan and both on an older plan", () => {
+    expect(planCycles({ billingCycle: "yearly" })).toEqual(["yearly"]);
+    expect(planCycles({ billingCycle: null })).toEqual(["monthly", "yearly"]);
+    expect(offersCycle({ billingCycle: "monthly" }, "yearly")).toBe(false);
+    expect(offersCycle({ billingCycle: null }, "infinite")).toBe(false);
+    expect(cycleFor({ billingCycle: "yearly" }, "monthly")).toBe("yearly");
+    expect(cycleFor({ billingCycle: null }, "yearly")).toBe("yearly");
+  });
+
+  it("makes an infinite plan free, without an end, and left only through CarVolf", () => {
+    const none = { priceMonthly: null, priceYearly: null };
+    expect(periodPrice(none, "infinite")).toBe(0);
+    expect(neverEnds(periodEnd(new Date(), "infinite"))).toBe(true);
+    expect(neverEnds(periodEnd(new Date(), "yearly"))).toBe(false);
+    expect(classifySwitch({ planId: "internal", cycle: "infinite", prices: none }, { planId: "free", prices: free }, "monthly")).toBe("request");
   });
 
   it("computes the yearly saving from the prices, not a fixed 17%", () => {
@@ -105,7 +126,7 @@ const input = (over: Partial<ProvisionInput> = {}): ProvisionInput => ({
     pincode: "302015",
   },
   team: { owner: { name: "Mahesh Sharma", email: "Mahesh@Example.test", phone: "98290 12345" }, members: [] },
-  plan: { planId: "0190a1b2-0000-7000-8000-000000000002", cycle: "monthly", startTrial: true, serviceIds: [] },
+  plan: { planId: "0190a1b2-0000-7000-8000-000000000002", cycle: "monthly", startTrial: true },
   preferences: { requiresApproval: false },
   ...over,
 });

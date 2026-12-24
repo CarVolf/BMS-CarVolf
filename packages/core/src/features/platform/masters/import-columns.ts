@@ -89,21 +89,6 @@ export const IMPORT_LISTS: Record<MasterListKind, ImportList> = {
     matchOn: "Name",
     columns: [{ header: "Name", required: true, fields: ["name"] }],
   },
-  services: {
-    title: "services",
-    area: "service_master",
-    matchOn: "Category and Name. A category not in the Service Master is added",
-    columns: [
-      { header: "Category", required: true, fields: ["categoryId"] },
-      { header: "Name", required: true, fields: ["name"] },
-      { header: "Description", fields: ["description"] },
-      { header: "SAC Code", fields: ["sacCode"] },
-      { header: "Price", required: true, fields: ["price"], hint: "Rupees, GST extra" },
-      { header: "Minutes", required: true, fields: ["minutes"], hint: "Whole minutes, e.g. 90" },
-      { header: "GST %", required: true, fields: ["taxRate"], hint: "0, 5, 12, 18, 28 or 40" },
-      STATUS,
-    ],
-  },
   makes: {
     title: "manufacturers",
     area: "vehicle_master",

@@ -183,7 +183,7 @@ Scope: **G** global, **T** tenant root (has `garage_id`), **TB** tenant and bran
 | DB-007 | platform_setting | Platform | G | | Platform key/value settings (branding) |
 | DB-008 | plan | Platform | G | | Subscription plans and limits |
 | DB-009 | plan_module | Platform | G | | Modules included in a plan |
-| DB-010 | plan_service | Platform | G | | Master services included in a plan |
+| DB-010 | plan_service | Platform | G | | Not in use since 24 Dec 2026 (master services included in a plan) |
 | DB-011 | addon | Platform | G | | Add-on catalogue |
 | DB-011a | plan_addon | Platform | G | | Add-ons garages on a plan can buy |
 | DB-012 | state | Master | G | | Indian states with GST codes |
@@ -194,8 +194,8 @@ Scope: **G** global, **T** tenant root (has `garage_id`), **TB** tenant and bran
 | DB-016a | fuel_master | Master | G | | Fuel types (code, name, order, status); `vehicle.fuel` and `vehicle_variant.fuel` reference `code` |
 | DB-016b | transmission_master | Master | G | | Transmissions; `vehicle.transmission` and `vehicle_variant.transmission` reference `code` |
 | DB-016c | vehicle_segment_master | Master | G | | Make segments; `vehicle_make.segment` references `code` |
-| DB-017 | service_category | Master | G | | Service categories |
-| DB-018 | service_master | Master | G | | CarVolf service catalogue |
+| DB-017 | service_category | Master | G | | Not in use since 24 Dec 2026 (master service categories) |
+| DB-018 | service_master | Master | G | | Not in use since 24 Dec 2026 (CarVolf's service list); older garage_service rows link to it |
 | DB-019 | part_category_master | Master | G | | Shared part categories |
 | DB-020 | part_brand_master | Master | G | | Shared part brands |
 | DB-021 | garage | Tenancy | **Tenant** | SD | The tenant |
@@ -210,7 +210,7 @@ Scope: **G** global, **T** tenant root (has `garage_id`), **TB** tenant and bran
 | DB-030 | staff | Tenancy | T | SD | People in the garage; optional login |
 | DB-031 | staff_branch | Tenancy | C | | Staff ↔ branch, home branch flag |
 | DB-032 | staff_attendance | Tenancy | T | | Attendance (schema only; no screen yet) |
-| DB-033 | garage_service | Tenancy | T (+ optional branch) | | Garage service catalogue and prices |
+| DB-033 | garage_service | Tenancy | T (+ optional branch) | | The garage's own services and prices |
 | DB-034 | tax_rate | Tenancy | T | | GST categories |
 | DB-035 | customer | CRM | T | SD | Customers |
 | DB-036 | vehicle | CRM | T | SD | Vehicles |
@@ -796,7 +796,7 @@ Indexes: `(garage_id, created_at)`, `(entity_type, entity_id, created_at)`. Writ
 | DB-068 | attachment | id, garage_id (nullable), owner_type!, owner_id!, purpose, storage_key! (unique), file_name!, content_type!, size_bytes!, uploaded_by, created_at; index (owner_type, owner_id) |
 | DB-069 | document_sequence | PK (garage_id, kind, period); next_value bigint!=1. Locked and incremented inside the business transaction; `period = ''` (running numbers per garage per kind) |
 | DB-007 | platform_setting | key PK, value jsonb!, updated_by, updated_at |
-| DB-033 | garage_service | id, garage_id!, branch_id (nullable, branch-specific price), service_master_id, name!, category, sac_code, price!, price_includes_tax!, price_may_vary!, minutes!, tax_rate!=1800, warranty_days, flags, timestamps; partial uniques per master service per garage / per branch |
+| DB-033 | garage_service | id, garage_id!, branch_id (nullable, branch-specific price), service_master_id, name!, category, sac_code, price!, price_includes_tax!, price_may_vary!, minutes!, tax_rate!=1800, warranty_days, flags, deleted_at, timestamps; partial uniques per master service per garage / per branch |
 | DB-034 | tax_rate | id, garage_id!, category!, hsn_sac, rate!, is_default!, timestamps; unique (garage_id, category) |
 
 ## 9. Relationships and examples

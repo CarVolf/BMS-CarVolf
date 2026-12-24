@@ -106,7 +106,7 @@ export default async function PrintJobSheetPage({
           }}
         />
 
-        {/* Service Request, then parts, then labour charges. Services print only when the card has some (Job Card Services). */}
+        {/* Service Request, then parts, then labour charges. Services print only when the card has some. */}
         <div className="flex flex-col" style={{ gap: 16 }}>
           <section className="avoid-break">
             <DocumentSectionTitle>Service Request</DocumentSectionTitle>

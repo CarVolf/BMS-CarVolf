@@ -17,7 +17,6 @@ const count = async (tx: Tx, table: string, where = sql``) =>
 
 /** Tables each "Delete All" must leave empty; protected rows are counted separately. */
 const EMPTIES: Record<DeleteAllKind, string[]> = {
-  services: ["service_master", "service_category"],
   facilities: ["facility_master"],
   makes: ["vehicle_make", "vehicle_model", "vehicle_variant"],
   models: ["vehicle_model", "vehicle_variant"],
@@ -48,10 +47,6 @@ describe.skipIf(!url)("master Delete All (integration, rolled back)", () => {
   it.each(DELETE_ALL_KINDS)("%s: deletes what the preview said and leaves nothing to delete", async (kind) => {
     await inRollback(async (tx) => {
       // One row of our own, so the delete always has something to do.
-      if (kind === "services") {
-        const [c] = await tx.insert(schema.serviceCategory).values({ name: "ZZ Delete All" }).returning({ id: schema.serviceCategory.id });
-        await tx.insert(schema.serviceMaster).values({ name: "ZZ Delete All", categoryId: c!.id, defaultPrice: 50000, defaultMinutes: 30 } as never);
-      }
       if (kind === "partBrands") await tx.insert(schema.partBrandMaster).values({ name: "ZZ Delete All" } as never);
       const before = await previewDeleteAllIn(tx, kind);
       const r = await runDeleteAllIn(tx, kind);
