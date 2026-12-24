@@ -8,6 +8,7 @@ import { toMilli } from "@bms-carvolf/core/lib/quantity";
 import { INSPECTION_SECTIONS } from "@bms-carvolf/core/config/checklists";
 import { checkInVehicle, returnWithoutRepair, type ServiceActor } from "@bms-carvolf/core/features/jobs/service";
 import { completeInspection, InspectionError, saveInspectionDraft, startInspection } from "@bms-carvolf/core/features/inspections/service";
+import { inspectionStats } from "@bms-carvolf/core/features/inspections/queries";
 import { saveInspectionSchema, type InspectionItemInput } from "@bms-carvolf/core/features/inspections/schemas";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -140,6 +141,11 @@ describe.skipIf(!url)("check-in → inspection → job card (integration)", () =
     const [after] = await db.select().from(schema.inspection).where(eq(schema.inspection.id, ins!.id));
     expect(after!.status).toBe("completed");
     expect(after!.completedAt).not.toBeNull();
+    // The Inspections page's cards: finished today counts in the month too; last year's in neither.
+    expect(await inspectionStats(garageId, branchId)).toMatchObject({ completedToday: 1, completedThisMonth: 1 });
+    await db.update(schema.inspection).set({ completedAt: new Date("2025-01-05T06:00:00Z") }).where(eq(schema.inspection.id, ins!.id));
+    expect(await inspectionStats(garageId, branchId)).toMatchObject({ completedToday: 0, completedThisMonth: 0 });
+    await db.update(schema.inspection).set({ completedAt: after!.completedAt }).where(eq(schema.inspection.id, ins!.id));
     expect((await jobRow(ins!.jobId)).stage).toBe("in_service");
     const events = await db.select().from(schema.jobEvent).where(and(eq(schema.jobEvent.jobId, ins!.jobId), eq(schema.jobEvent.type, "inspection_completed")));
     expect(events).toHaveLength(1);

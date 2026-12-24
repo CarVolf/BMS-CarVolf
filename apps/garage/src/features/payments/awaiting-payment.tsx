@@ -24,6 +24,7 @@ export async function AwaitingPayment({ ctx }: { ctx: GarageContext }) {
   const rows = await listAwaitingPayment();
   const due = rows.reduce((sum, r) => sum + (r.invoice ? r.invoice.total - r.invoice.amountPaid : 0), 0);
   const notIssued = rows.filter((r) => !r.invoice || r.invoice.status === "draft").length;
+  const partlyPaid = rows.filter((r) => r.invoice && r.invoice.status !== "draft" && r.invoice.amountPaid > 0).length;
   const rights = {
     issueInvoice: can(ctx.access, "invoices", "edit") && can(ctx.access, "delivery", "view"),
     recordPayment: can(ctx.access, "payments", "create"),
@@ -38,6 +39,7 @@ export async function AwaitingPayment({ ctx }: { ctx: GarageContext }) {
         <StatCard label="Vehicles Held" value={formatNumber(rows.length)} hint="Completed, waiting for payment" />
         <StatCard label="Amount Due" value={formatINR(due / 100)} hint="On these vehicles, incl. GST" />
         <StatCard label="Invoices Not Issued" value={formatNumber(notIssued)} hint="Issue them to take payment" />
+        <StatCard label="Partly Paid" value={formatNumber(partlyPaid)} hint="Collect the balance to release them" />
       </div>
       <Card className="gap-0 pb-0">
         <CardHeader className="pb-3">

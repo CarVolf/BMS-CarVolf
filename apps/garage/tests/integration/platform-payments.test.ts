@@ -182,7 +182,14 @@ describe.skipIf(!url)("payments to CarVolf (integration)", () => {
     expect((await open.submitPaymentReference(b, { method: "upi", reference })).ok).toBe(true);
     const flagged = (await q.listPayments("submitted", reference, 1, 25)).rows;
     expect(flagged.map((r) => r.repeated)).toEqual([true, true]);
+    const before = await q.paymentTotals();
     expect((await admin.confirmPaymentAction((await byToken(a)).id)).ok).toBe(true);
+    const after = await q.paymentTotals();
+    const amount = (await byToken(a)).amount;
+    expect(after.confirmed - before.confirmed).toBe(amount);
+    expect(after.confirmedThisMonth - before.confirmedThisMonth).toBe(amount);
+    expect(before.toConfirm - after.toConfirm).toBe(amount);
+    expect(after.notPaidYet).toBe(before.notPaidYet);
     expect(await admin.confirmPaymentAction((await byToken(b)).id)).toMatchObject({ ok: false, message: expect.stringContaining(reference) });
     expect(await open.submitPaymentReference(await buy(), { method: "upi", reference })).toMatchObject({ ok: false, fieldErrors: { reference: expect.any(Array) } });
     // The database refuses it too.

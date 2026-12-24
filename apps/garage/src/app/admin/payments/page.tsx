@@ -26,7 +26,7 @@ import { formatMobile } from "@bms-carvolf/core/lib/validation";
 import { requirePlatform } from "@bms-carvolf/core/server/auth/session";
 import { db } from "@bms-carvolf/core/server/db";
 import { garage } from "@bms-carvolf/database/schema";
-import { formatDateTime, formatINR } from "@bms-carvolf/utils/format";
+import { formatDateTime, formatINR, formatNumber } from "@bms-carvolf/utils/format";
 
 export const metadata: Metadata = { title: "Payments" };
 
@@ -74,10 +74,11 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/admin/p
           to start.
         </p>
       )}
-      <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-3">
+      <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="To Confirm" value={totals.counts.submitted} hint={totals.counts.submitted ? inr(totals.toConfirm) : undefined} />
         <StatCard label="Confirmed This Month" value={inr(totals.confirmedThisMonth)} />
-        <StatCard label="Not Paid Yet" value={totals.counts.awaiting} />
+        <StatCard label="Not Paid Yet" value={totals.counts.awaiting} hint={totals.counts.awaiting ? inr(totals.notPaidYet) : undefined} />
+        <StatCard label="Total Confirmed" value={inr(totals.confirmed)} hint={`${formatNumber(totals.counts.confirmed)} ${totals.counts.confirmed === 1 ? "payment" : "payments"}`} />
       </div>
       <TabsRow filters={<TableToolbar inline placeholder="Search payer, reference or code" />}>
         <QueryTabs
