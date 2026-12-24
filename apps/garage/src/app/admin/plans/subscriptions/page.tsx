@@ -17,6 +17,7 @@ import { requirePlatform } from "@bms-carvolf/core/server/auth/session";
 import { PlansHeader } from "@/features/platform/plans/plans-nav";
 import { listPlans, listSubscriptions, subscriptionTotals } from "@bms-carvolf/core/features/platform/plans/queries";
 import { parseSubscriptionFilters, SUBSCRIPTION_FILTERS, type SubscriptionFilters } from "@bms-carvolf/core/features/platform/plans/schemas";
+import { BILLING_CYCLES, CYCLE_LABELS, neverEnds, NO_EXPIRY } from "@bms-carvolf/core/features/subscription/rules";
 import { subscriptionStatus } from "@bms-carvolf/core/config/status";
 import { ClearFiltersButton } from "@/components/data-table/clear-filters";
 
@@ -66,7 +67,7 @@ export default async function SubscriptionsPage({ searchParams }: PageProps<"/ad
       <div className="overflow-hidden rounded-xl border border-border bg-card">
         <TableToolbar placeholder="Search garage or code">
           <UrlSelectFilter param="plan" label="Plan" options={plans.map((p) => ({ value: p.id, label: p.name }))} />
-          <UrlSelectFilter param="cycle" label="Cycle" options={[{ value: "monthly", label: "Monthly" }, { value: "yearly", label: "Yearly" }]} />
+          <UrlSelectFilter param="cycle" label="Cycle" options={BILLING_CYCLES.map((c) => ({ value: c, label: CYCLE_LABELS[c] }))} />
         </TableToolbar>
         {rows.length === 0 ? (
           <EmptyState
@@ -103,11 +104,10 @@ export default async function SubscriptionsPage({ searchParams }: PageProps<"/ad
                       <span className="block font-mono text-xs text-muted-foreground">{r.garage.code}</span>
                     </TableCell>
                     <TableCell>{r.planName}</TableCell>
-                    <TableCell>{r.cycle === "yearly" ? "Yearly" : "Monthly"}</TableCell>
+                    <TableCell>{CYCLE_LABELS[r.cycle]}</TableCell>
                     <TableCell className="text-right tabular-nums whitespace-nowrap">{r.mrr == null ? <span className="text-muted-foreground">No price</span> : inr(r.mrr)}</TableCell>
                     <TableCell className="whitespace-nowrap">
-                      {r.status === "trialing" ? "Trial ends " : live ? "Renews " : "Ended "}
-                      {formatDate(ends)}
+                      {live && neverEnds(ends) ? NO_EXPIRY : `${r.status === "trialing" ? "Trial ends" : live ? "Renews" : "Ended"} ${neverEnds(ends) ? "" : formatDate(ends)}`}
                       {r.lapsed && <span className="block text-xs text-destructive">Past the period end</span>}
                     </TableCell>
                     <TableCell className={cn("text-right tabular-nums whitespace-nowrap", overSeats && "text-destructive")}>

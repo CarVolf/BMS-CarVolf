@@ -11,11 +11,13 @@ import { PlanDialogHost } from "@/features/platform/plans/plan-dialog";
 import { PlanRowMenu } from "@/features/platform/plans/plan-row-menu";
 import { PlansHeader } from "@/features/platform/plans/plans-nav";
 import { listAddons, listPlans } from "@bms-carvolf/core/features/platform/plans/queries";
+import { offersCycle } from "@bms-carvolf/core/features/subscription/rules";
 import { activeState, planBadge, visibilityState } from "@bms-carvolf/core/config/status";
 
 export const metadata: Metadata = { title: "Plans" };
 
 const price = (paise: number | null) => (paise == null ? <span className="text-muted-foreground">Contact sales</span> : formatINR(paise / 100));
+const notOffered = <span className="text-muted-foreground">Not offered</span>;
 const limit = (n: number | null) => (n == null ? <span className="text-muted-foreground">Unlimited</span> : formatNumber(n));
 
 export default async function PlansPage({ searchParams }: PageProps<"/admin/plans">) {
@@ -76,12 +78,13 @@ export default async function PlansPage({ searchParams }: PageProps<"/admin/plan
                   <TableCell>
                     <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
                       {p.name}
+                      {p.billingCycle === "infinite" && <StatusBadge tone={planBadge.infinite.color}>{planBadge.infinite.label}</StatusBadge>}
                       {p.isPopular && <StatusBadge tone={planBadge.popular.color}>{planBadge.popular.label}</StatusBadge>}
                     </span>
                     <span className="block font-mono text-xs text-muted-foreground">{p.code}</span>
                   </TableCell>
-                  <TableCell className="text-right tabular-nums whitespace-nowrap">{price(p.priceMonthly)}</TableCell>
-                  <TableCell className="text-right tabular-nums whitespace-nowrap">{price(p.priceYearly)}</TableCell>
+                  <TableCell className="text-right tabular-nums whitespace-nowrap">{offersCycle(p, "monthly") ? price(p.priceMonthly) : notOffered}</TableCell>
+                  <TableCell className="text-right tabular-nums whitespace-nowrap">{offersCycle(p, "yearly") ? price(p.priceYearly) : notOffered}</TableCell>
                   <TableCell className="text-right tabular-nums">{limit(p.maxBranches)}</TableCell>
                   <TableCell className="text-right tabular-nums">{limit(p.maxStaff)}</TableCell>
                   <TableCell className="text-right tabular-nums">{limit(p.maxVehiclesPerMonth)}</TableCell>

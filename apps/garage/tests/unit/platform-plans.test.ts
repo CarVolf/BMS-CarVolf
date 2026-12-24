@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { ALWAYS_ON } from "@bms-carvolf/config/modules";
-import { addonSchema, discountedYearlyInput, matchingYearlyDiscount, normalisePlanModules, paiseToInput, parseSubscriptionFilters, planFormSchema, planSchema, subscriptionMrr, type PlanInput } from "@bms-carvolf/core/features/platform/plans/schemas";
+import { addonSchema, discountedYearlyInput, matchingYearlyDiscount, normalisePlanModules, paiseToInput, parseSubscriptionFilters, planFormSchema, planSchema, subscriptionMrr, normalisePlanCycle, type PlanInput } from "@bms-carvolf/core/features/platform/plans/schemas";
 
 const form = (over: Partial<PlanInput> = {}): PlanInput => ({
   code: "Growth",
   name: "Growth",
   description: "",
+  billingCycle: "",
   priceMonthly: "2,999",
   priceYearly: "2490.50",
   maxBranches: "",
@@ -32,6 +33,16 @@ describe("plan form", () => {
       trialDays: 14,
     });
     expect(planSchema.parse(form({ priceMonthly: "", priceYearly: "" }))).toMatchObject({ priceMonthly: null, priceYearly: null });
+  });
+
+  it("keeps only the price of the cycle the plan is sold on", () => {
+    const saved = (billingCycle: PlanInput["billingCycle"]) => normalisePlanCycle(planSchema.parse(form({ billingCycle })));
+    expect(saved("monthly")).toMatchObject({ billingCycle: "monthly", priceMonthly: 2999_00, priceYearly: null });
+    expect(saved("yearly")).toMatchObject({ billingCycle: "yearly", priceMonthly: null, priceYearly: 2490_50 });
+    expect(saved("")).toMatchObject({ billingCycle: null, priceMonthly: 2999_00, priceYearly: 2490_50 });
+    // Infinite plans are internal whatever the form sent.
+    expect(saved("infinite")).toMatchObject({ billingCycle: "infinite", priceMonthly: null, priceYearly: null, trialDays: 0, isPublic: false, isPopular: false });
+    expect(planSchema.safeParse(form({ billingCycle: "weekly" as never })).success).toBe(false);
   });
 
   it("rejects bad codes, prices and limits", () => {
@@ -94,6 +105,10 @@ describe("MRR", () => {
     expect(subscriptionMrr({ status: "active", cycle: "monthly", price: 2999_00 }, prices)).toBe(2999_00);
     expect(subscriptionMrr({ status: "active", cycle: "yearly", price: 2490_00 * 12 }, prices)).toBe(2490_00);
     expect(subscriptionMrr({ status: "past_due", cycle: "yearly", price: 1_00_000_00 }, prices)).toBe(Math.round(1_00_000_00 / 12));
+  });
+
+  it("counts an infinite subscription as no revenue", () => {
+    expect(subscriptionMrr({ status: "active", cycle: "infinite", price: null }, { priceMonthly: null, priceYearly: null })).toBe(0);
   });
 
   it("falls back to the plan's list price (yearly is already per month)", () => {

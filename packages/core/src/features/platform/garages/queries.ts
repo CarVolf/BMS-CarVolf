@@ -19,7 +19,7 @@ import {
 } from "@bms-carvolf/database/schema";
 import { requirePlatform } from "../../../server/auth/session";
 import { offsetOf, type ListParams } from "../../../lib/list-params";
-import { LIVE_SUBSCRIPTION_STATUSES } from "../../subscription/rules";
+import { LIVE_SUBSCRIPTION_STATUSES, type BillingCycle } from "../../subscription/rules";
 import { garageUsage, liveSubscription } from "../../subscription/usage";
 import { readBrandColor } from "../../garage-profile/brand-color-store";
 import { activeMasterServices } from "../provision";
@@ -49,7 +49,7 @@ export type GarageRow = {
   state: string | null;
   planId: string | null;
   planName: string | null;
-  cycle: "monthly" | "yearly" | null;
+  cycle: BillingCycle | null;
   vehicles: number;
   createdAt: Date;
   /** Set when the garage is archived (soft-deleted). */
@@ -162,6 +162,7 @@ export async function plansForConsole() {
       id: plan.id,
       code: plan.code,
       name: plan.name,
+      billingCycle: plan.billingCycle,
       priceMonthly: plan.priceMonthly,
       priceYearly: plan.priceYearly,
       trialDays: plan.trialDays,

@@ -7,10 +7,12 @@ import { logPlatformActivity } from "../../server/platform-audit";
 import type { GarageContext, PlatformContext } from "../../server/auth/session";
 import {
   classifySwitch,
+  cycleRefusal,
   CYCLE_LABELS,
   downgradeRefusal,
   garageStatusFor,
   limitBreaches,
+  offersCycle,
   periodEnd,
   periodPrice,
   trialEnd,
@@ -82,6 +84,7 @@ export async function changePlan(
   const g = await lockGarage(tx, actor, garageId);
   const [target] = await tx.select().from(plan).where(and(eq(plan.id, planId), eq(plan.isActive, true)));
   if (!target) throw new SubscriptionError("This plan is no longer available.");
+  if (!offersCycle(target, cycle)) throw new SubscriptionError(cycleRefusal(target.name, target));
   const live = await liveSubscription(tx, garageId);
   if (live && live.planId === planId && live.cycle === cycle) throw new SubscriptionError(`The garage is already on ${label(target.name, cycle)}.`);
 
@@ -92,7 +95,7 @@ export async function changePlan(
   if (live) {
     await tx.update(garageSubscription).set({ status: "expired", currentPeriodEnd: now }).where(and(eq(garageSubscription.id, live.id), eq(garageSubscription.garageId, garageId)));
   }
-  const keepTrial = !opts.paid && live?.status === "trialing" && live.trialEndsAt != null && live.trialEndsAt > now;
+  const keepTrial = cycle !== "infinite" && !opts.paid && live?.status === "trialing" && live.trialEndsAt != null && live.trialEndsAt > now;
   const status = keepTrial ? ("trialing" as const) : ("active" as const);
   const [row] = await tx
     .insert(garageSubscription)
@@ -184,6 +187,7 @@ export async function switchPlanFromGarage(
   await lockGarage(tx, actor, garageId);
   const [target] = await tx.select().from(plan).where(and(eq(plan.id, planId), eq(plan.isActive, true), eq(plan.isPublic, true)));
   if (!target) throw new SubscriptionError("This plan is no longer available.");
+  if (!offersCycle(target, cycle)) throw new SubscriptionError(cycleRefusal(target.name, target));
   const live = await liveSubscription(tx, garageId);
   const kind = classifySwitch(
     live ? { planId: live.planId, cycle: live.cycle, prices: { priceMonthly: live.priceMonthly, priceYearly: live.priceYearly } } : null,

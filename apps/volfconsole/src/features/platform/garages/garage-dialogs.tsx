@@ -170,7 +170,7 @@ export function ChangePlanDialog({
   onOpenChange,
 }: DialogProps & { plans: ConsolePlan[]; current: { planId: string | null; cycle: BillingCycle | null } }) {
   const { pending, error, run } = useAction();
-  const defaults: ChangePlanInput = { planId: current.planId ?? "", cycle: current.cycle ?? "monthly", note: "" };
+  const defaults: ChangePlanInput = { planId: current.planId ?? "", cycle: current.cycle === "yearly" ? "yearly" : "monthly", note: "" };
   const form = useForm<ChangePlanInput>({ resolver: zodResolver(changePlanSchema, undefined, { raw: true }) as never, defaultValues: defaults });
   const planId = useWatch({ control: form.control, name: "planId" });
   const cycle = useWatch({ control: form.control, name: "cycle" }) as BillingCycle;

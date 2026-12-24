@@ -3,11 +3,14 @@ import { ALWAYS_ON, isModuleKey, type ModuleKey } from "@bms-carvolf/config/modu
 import { rupeesToPaise } from "../../../lib/money";
 import { optionalText, requiredText } from "../../../lib/validation";
 import { subscriptionStatus } from "../../../config/status";
+import { BILLING_CYCLES, offersCycle, type BillingCycle } from "../../subscription/rules";
 
 /*
  * Plans console: catalogue, plan access (plan_module), subscriptions and add-ons.
  * Money is stored in paise and entered in rupees. `priceYearly` is the per-month price when
  * billed yearly (₹2,490 against ₹2,999 monthly), matching src/features/subscription/rules.ts.
+ * A plan is sold on one cycle (`billingCycle`); null means monthly and yearly, which
+ * only older plans have. An `infinite` plan is internal: no price, trial or expiry, never public.
  */
 
 const code = (label: string) =>
@@ -59,6 +62,8 @@ export const planSchema = z.object({
   code: code("plan"),
   name: requiredText("the plan name", 60),
   description: optionalText(300).transform((v) => v ?? null),
+  /** "" = both cycles: kept for older plans, refused for new ones (service). */
+  billingCycle: z.enum([...BILLING_CYCLES, ""], "Choose a billing cycle.").transform((v) => v || null),
   priceMonthly: optionalRupees("monthly price"),
   priceYearly: optionalRupees("yearly price per month"),
   maxBranches: optionalCount("branches", 1000),
@@ -71,6 +76,19 @@ export const planSchema = z.object({
   isActive: z.boolean(),
 });
 export type PlanValues = z.output<typeof planSchema>;
+
+/**
+ * Drops the price of a cycle the plan isn't sold on, so nothing can charge or list it, and keeps
+ * infinite plans internal: no trial, and never shown to garages.
+ */
+export function normalisePlanCycle(v: PlanValues): PlanValues {
+  return {
+    ...v,
+    priceMonthly: offersCycle(v, "monthly") ? v.priceMonthly : null,
+    priceYearly: offersCycle(v, "yearly") ? v.priceYearly : null,
+    ...(v.billingCycle === "infinite" ? { trialDays: 0, isPublic: false, isPopular: false } : {}),
+  };
+}
 /**
  * The plan form: the plan's own fields plus the add-ons its garages can buy (saved to plan_addon).
  * Left out, an edit keeps the plan's add-ons and a new plan gets every active one.
@@ -124,17 +142,17 @@ const PAYING = new Set(["active", "past_due"]);
  * per month). null = contact-sales plan with no agreed price.
  */
 export function subscriptionMrr(
-  sub: { status: string; cycle: "monthly" | "yearly"; price: number | null },
+  sub: { status: string; cycle: BillingCycle; price: number | null },
   planPrices: { priceMonthly: number | null; priceYearly: number | null },
 ): number | null {
-  if (!PAYING.has(sub.status)) return 0;
+  if (!PAYING.has(sub.status) || sub.cycle === "infinite") return 0;
   if (sub.price != null) return sub.cycle === "yearly" ? Math.round(sub.price / 12) : sub.price;
   return sub.cycle === "yearly" ? planPrices.priceYearly : planPrices.priceMonthly;
 }
 
 export const SUBSCRIPTION_FILTERS = {
   status: ["live", "trialing", "active", "past_due", "cancelled", "expired", "all"] as const,
-  cycle: ["monthly", "yearly"] as const,
+  cycle: BILLING_CYCLES,
 };
 
 export function parseSubscriptionFilters(sp: Record<string, string | string[] | undefined>) {
@@ -144,7 +162,7 @@ export function parseSubscriptionFilters(sp: Record<string, string | string[] | 
   const planId = one(sp.plan);
   return {
     status: (SUBSCRIPTION_FILTERS.status as readonly string[]).includes(status ?? "") ? (status as (typeof SUBSCRIPTION_FILTERS.status)[number]) : "all",
-    cycle: (SUBSCRIPTION_FILTERS.cycle as readonly string[]).includes(cycle ?? "") ? (cycle as "monthly" | "yearly") : undefined,
+    cycle: (SUBSCRIPTION_FILTERS.cycle as readonly string[]).includes(cycle ?? "") ? (cycle as BillingCycle) : undefined,
     planId: planId && /^[0-9a-f-]{36}$/i.test(planId) ? planId : undefined,
   };
 }
@@ -160,7 +178,7 @@ export function paiseToInput(paise: number | null): string {
 export const YEARLY_DISCOUNTS = [5, 10, 15, 20, 25, 30, 40, 50] as const;
 
 /** Paise from a rupee form field, or null when blank or not an amount. */
-function inputToPaise(value: string): number | null {
+export function inputToPaise(value: string): number | null {
   const clean = value.replace(/[₹,\s]/g, "");
   return /^\d{1,9}(\.\d{1,2})?$/.test(clean) ? rupeesToPaise(clean) : null;
 }

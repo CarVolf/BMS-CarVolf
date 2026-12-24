@@ -18,7 +18,7 @@ import { ComboboxInput, FormSelect } from "@/components/forms/fields";
 import { gstinChecksumValid } from "@bms-carvolf/core/lib/validation";
 import { cn } from "@bms-carvolf/ui/utils";
 import type { LocationOptions } from "@bms-carvolf/core/features/master/locations";
-import { BILLING_CYCLES, CYCLE_LABELS, planLimitsText, yearlySavingPercent, type BillingCycle } from "@bms-carvolf/core/features/subscription/rules";
+import { BILLING_CYCLES, CYCLE_LABELS, cycleFor, planCycles, planLimitsText, yearlySavingPercent, type BillingCycle } from "@bms-carvolf/core/features/subscription/rules";
 import { createGarageAction, type InviteLink } from "@bms-carvolf/core/features/platform/garages/actions";
 import { InviteLinkList, planPriceText } from "./garage-dialogs";
 import { GARAGE_TYPE_LABELS, GARAGE_TYPES, provisionSchema, ROLE_OPTIONS, WIZARD_STEPS, type ProvisionInput } from "@bms-carvolf/core/features/platform/garages/schemas";
@@ -55,7 +55,7 @@ export function GarageWizard({ plans, services, locations }: Props) {
     defaultValues: {
       basic: { name: "", code: "", type: "independent", gstin: "", email: "", phone: "", addressLine1: "", addressLine2: "", stateId: "", cityId: "", pincode: "" },
       team: { owner: { name: "", email: "", phone: "" }, members: [] },
-      plan: { planId: firstPlan?.id ?? "", cycle: "monthly", startTrial: true, categoryIds: firstPlan ? planCategoryIds(firstPlan.id) : [] },
+      plan: { planId: firstPlan?.id ?? "", cycle: firstPlan ? cycleFor(firstPlan, "monthly") : "monthly", startTrial: true, categoryIds: firstPlan ? planCategoryIds(firstPlan.id) : [] },
       preferences: { requiresApproval: false },
     },
   });
@@ -153,6 +153,8 @@ export function GarageWizard({ plans, services, locations }: Props) {
 
   function pickPlan(id: string) {
     setValue("plan.planId", id, { shouldDirty: true, shouldValidate: true });
+    const next = plans.find((p) => p.id === id);
+    if (next) setValue("plan.cycle", cycleFor(next, getValues("plan.cycle") as BillingCycle), { shouldDirty: true });
     setValue("plan.categoryIds", planCategoryIds(id), { shouldDirty: true });
   }
 
@@ -389,13 +391,15 @@ export function GarageWizard({ plans, services, locations }: Props) {
                   {errors.plan?.planId?.message && <p className="text-sm text-destructive">{errors.plan.planId.message}</p>}
                 </div>
                 <div className="w-44">
-                  <FormSelect aria-label="Billing cycle" control={control} name="plan.cycle" options={BILLING_CYCLES.map((c) => ({ value: c, label: CYCLE_LABELS[c] }))} />
+                  <FormSelect aria-label="Billing cycle" control={control} name="plan.cycle" options={(selectedPlan ? planCycles(selectedPlan) : BILLING_CYCLES).map((c) => ({ value: c, label: CYCLE_LABELS[c] }))} />
                 </div>
               </div>
               <div role="radiogroup" aria-label="Plan" className="grid gap-3 sm:grid-cols-2">
                 {plans.map((p) => {
                   const active = p.id === planId;
-                  const saving = cycle === "yearly" ? yearlySavingPercent(p) : null;
+                  // A plan sold on one cycle shows that price whatever is chosen above.
+                  const shown = cycleFor(p, cycle);
+                  const saving = shown === "yearly" ? yearlySavingPercent(p) : null;
                   return (
                     <button
                       key={p.id}
@@ -413,7 +417,7 @@ export function GarageWizard({ plans, services, locations }: Props) {
                         {!p.isPublic && <span className="text-sm text-muted-foreground"> · private</span>}
                       </span>
                       <span className="text-sm text-muted-foreground">
-                        {planPriceText(p, cycle)}
+                        {planPriceText(p, shown)}
                         {saving ? ` · saves ${saving}%` : ""}
                       </span>
                       <span className="text-xs text-muted-foreground">

@@ -172,6 +172,42 @@ describe.skipIf(!url)("subscriptions (integration)", () => {
     );
   });
 
+  it("refuses a cycle the plan isn't sold on, from the console and the garage", async () => {
+    await db.update(schema.plan).set({ billingCycle: "yearly", priceMonthly: null }).where(eq(schema.plan.id, big));
+    try {
+      const message = /Test Business is billed yearly only/;
+      await expect(db.transaction((tx) => subs.changePlan(tx, { kind: "platform", ctx }, garageId, big, "monthly"))).rejects.toThrow(message);
+      await expect(db.transaction((tx) => subs.switchPlanFromGarage(tx, garageCtx, big, "monthly"))).rejects.toThrow(message);
+      expect((await live()).live[0]!.planId).toBe(small);
+      expect((await db.transaction((tx) => subs.switchPlanFromGarage(tx, garageCtx, big, "yearly"))).kind).toBe("requested");
+    } finally {
+      await db.update(schema.plan).set({ billingCycle: null, priceMonthly: 4999_00 }).where(eq(schema.plan.id, big));
+    }
+  });
+
+  it("puts a garage on an infinite plan from the console only, with no price, trial or end", async () => {
+    const [internal] = await db
+      .insert(schema.plan)
+      .values({ code: `sub-inf-${stamp}`, name: "Test Internal", billingCycle: "infinite", trialDays: 0, isPublic: false })
+      .returning();
+    try {
+      await expect(db.transaction((tx) => subs.switchPlanFromGarage(tx, garageCtx, internal!.id, "infinite"))).rejects.toThrow(/no longer available/);
+      await expect(db.transaction((tx) => subs.changePlan(tx, { kind: "platform", ctx }, garageId, internal!.id, "monthly"))).rejects.toThrow(/is an infinite plan/);
+      // A running trial isn't carried over.
+      const { live: [before] } = await live();
+      const ends = new Date(Date.now() + 3 * 864e5);
+      await db.update(schema.garageSubscription).set({ status: "trialing", trialEndsAt: ends, currentPeriodEnd: ends }).where(eq(schema.garageSubscription.id, before!.id));
+      expect((await db.transaction((tx) => subs.changePlan(tx, { kind: "platform", ctx }, garageId, internal!.id, "infinite"))).status).toBe("active");
+      const now = (await live()).live[0]!;
+      expect(now).toMatchObject({ planId: internal!.id, cycle: "infinite", price: 0, trialEndsAt: null });
+      expect(now.currentPeriodEnd.getUTCFullYear()).toBe(9999);
+      await db.transaction((tx) => subs.changePlan(tx, { kind: "platform", ctx }, garageId, small, "monthly"));
+    } finally {
+      await db.delete(schema.garageSubscription).where(eq(schema.garageSubscription.planId, internal!.id));
+      await db.delete(schema.plan).where(eq(schema.plan.id, internal!.id));
+    }
+  });
+
   it("extends a trial and cancels a subscription", async () => {
     await expect(db.transaction((tx) => subs.extendTrial(tx, { kind: "platform", ctx }, garageId, 7))).rejects.toThrow(/Only a running trial/);
     // Start a trial row directly to exercise the extension.

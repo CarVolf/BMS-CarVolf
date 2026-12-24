@@ -48,7 +48,7 @@ export type GarageRow = {
   state: string | null;
   planId: string | null;
   planName: string | null;
-  cycle: "monthly" | "yearly" | null;
+  cycle: "monthly" | "yearly" | "infinite" | null;
   vehicles: number;
   createdAt: Date;
   /** Set when the garage is archived (soft-deleted). */

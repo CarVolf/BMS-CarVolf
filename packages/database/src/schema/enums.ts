@@ -16,7 +16,7 @@ export const garageType = pgEnum("garage_type", [
   "multi_brand",
   "detailing_studio",
 ]);
-export const billingCycle = pgEnum("billing_cycle", ["monthly", "yearly"]);
+export const billingCycle = pgEnum("billing_cycle", ["monthly", "yearly", "infinite"]);
 export const subscriptionStatus = pgEnum("subscription_status", ["trialing", "active", "past_due", "cancelled", "expired"]);
 export const changeRequestStatus = pgEnum("change_request_status", ["pending", "approved", "rejected"]);
 export const masterStatus = pgEnum("master_status", ["active", "inactive", "upcoming"]);

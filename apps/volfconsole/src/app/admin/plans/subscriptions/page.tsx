@@ -17,6 +17,7 @@ import { requirePlatform } from "@/server/auth/session";
 import { PlansHeader } from "@/features/platform/plans/plans-nav";
 import { listPlans, listSubscriptions, subscriptionTotals } from "@/features/platform/plans/queries";
 import { parseSubscriptionFilters, SUBSCRIPTION_FILTERS, type SubscriptionFilters } from "@/features/platform/plans/schemas";
+import { CYCLE_LABELS } from "@/features/subscription/rules";
 import { subscriptionStatus } from "@/config/status";
 import { ClearFiltersButton } from "@/components/data-table/clear-filters";
 
@@ -103,7 +104,7 @@ export default async function SubscriptionsPage({ searchParams }: PageProps<"/ad
                       <span className="block font-mono text-xs text-muted-foreground">{r.garage.code}</span>
                     </TableCell>
                     <TableCell>{r.planName}</TableCell>
-                    <TableCell>{r.cycle === "yearly" ? "Yearly" : "Monthly"}</TableCell>
+                    <TableCell>{CYCLE_LABELS[r.cycle]}</TableCell>
                     <TableCell className="text-right tabular-nums whitespace-nowrap">{r.mrr == null ? <span className="text-muted-foreground">No price</span> : inr(r.mrr)}</TableCell>
                     <TableCell className="whitespace-nowrap">
                       {r.status === "trialing" ? "Trial ends " : live ? "Renews " : "Ended "}

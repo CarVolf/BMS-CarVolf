@@ -9,14 +9,25 @@ import { formatNumber } from "@bms-carvolf/utils/format";
  * ₹2,490 against ₹2,999 monthly), so a yearly period costs priceYearly × 12.
  */
 
-export const BILLING_CYCLES = ["monthly", "yearly"] as const;
+/** Cycles a garage pays by. */
+export const PAID_CYCLES = ["monthly", "yearly"] as const;
+export type PaidCycle = (typeof PAID_CYCLES)[number];
+/** `infinite` is for CarVolf's own use: free, never expires or renews, and garages can't pick it. */
+export const BILLING_CYCLES = [...PAID_CYCLES, "infinite"] as const;
 export type BillingCycle = (typeof BILLING_CYCLES)[number];
-export const CYCLE_LABELS: Record<BillingCycle, string> = { monthly: "Monthly", yearly: "Yearly" };
+export const CYCLE_LABELS: Record<BillingCycle, string> = { monthly: "Monthly", yearly: "Yearly", infinite: "Infinite" };
+
+/** Period end stored for an infinite subscription (the column is required). Show it with `neverEnds`. */
+export const INFINITE_END = new Date("9999-12-31T00:00:00Z");
+export const neverEnds = (end: Date) => end.getTime() >= INFINITE_END.getTime();
+export const NO_EXPIRY = "No expiry";
 
 export const LIVE_SUBSCRIPTION_STATUSES = ["trialing", "active", "past_due"] as const;
 export type SubscriptionStatus = "trialing" | "active" | "past_due" | "cancelled" | "expired";
 
 export type PlanPrices = { priceMonthly: number | null; priceYearly: number | null };
+/** The one cycle a plan is sold on; null = monthly and yearly. */
+export type PlanBilling = { billingCycle: BillingCycle | null };
 export type PlanLimits = { maxBranches: number | null; maxStaff: number | null; maxVehiclesPerMonth: number | null };
 export type Usage = {
   branches: number;
@@ -28,13 +39,34 @@ export type Usage = {
   jobSheetsThisMonth: number;
 };
 
+/** The cycles a garage can choose on this plan. */
+export function planCycles(plan: PlanBilling): readonly BillingCycle[] {
+  return plan.billingCycle ? [plan.billingCycle] : PAID_CYCLES;
+}
+
+export function offersCycle(plan: PlanBilling, cycle: BillingCycle): boolean {
+  return planCycles(plan).includes(cycle);
+}
+
+/** `cycle` if the plan is sold on it, else the plan's own cycle. */
+export function cycleFor(plan: PlanBilling, cycle: BillingCycle): BillingCycle {
+  return offersCycle(plan, cycle) ? cycle : planCycles(plan)[0]!;
+}
+
+export function cycleRefusal(planName: string, plan: PlanBilling): string {
+  if (plan.billingCycle === "infinite") return `${planName} is an infinite plan. Choose the Infinite billing cycle or another plan.`;
+  return `${planName} is billed ${planCycles(plan).map((c) => CYCLE_LABELS[c].toLowerCase()).join(" or ")} only. Choose that billing cycle or another plan.`;
+}
+
 /** Per-month price for a cycle; null = contact sales. */
 export function monthlyEquivalent(plan: PlanPrices, cycle: BillingCycle): number | null {
+  if (cycle === "infinite") return 0;
   return cycle === "monthly" ? plan.priceMonthly : plan.priceYearly;
 }
 
 /** Price of one billing period; null = contact sales. */
 export function periodPrice(plan: PlanPrices, cycle: BillingCycle): number | null {
+  if (cycle === "infinite") return 0;
   if (cycle === "monthly") return plan.priceMonthly;
   return plan.priceYearly == null ? null : plan.priceYearly * 12;
 }
@@ -54,6 +86,7 @@ export function bestYearlySaving(plans: readonly PlanPrices[]): number | null {
 }
 
 export function periodEnd(start: Date, cycle: BillingCycle): Date {
+  if (cycle === "infinite") return INFINITE_END;
   return cycle === "monthly" ? addMonths(start, 1) : addYears(start, 1);
 }
 
@@ -91,6 +124,7 @@ export type SwitchKind = "same" | "immediate" | "request";
  */
 export function classifySwitch(current: CurrentPlan, target: { planId: string; prices: PlanPrices }, cycle: BillingCycle): SwitchKind {
   if (current && current.planId === target.planId && current.cycle === cycle) return "same";
+  if (current?.cycle === "infinite") return "request"; // CarVolf set this plan up; leaving it is CarVolf's call
   const next = monthlyEquivalent(target.prices, cycle);
   if (next == null) return "request"; // contact sales
   if (next === 0) return "immediate"; // free plans never need payment

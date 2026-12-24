@@ -22,6 +22,7 @@ export async function getSubscriptionOverview() {
         code: plan.code,
         name: plan.name,
         description: plan.description,
+        billingCycle: plan.billingCycle,
         priceMonthly: plan.priceMonthly,
         priceYearly: plan.priceYearly,
         maxBranches: plan.maxBranches,

@@ -52,7 +52,8 @@ describe.skipIf(!url)("platform plans and garage features (integration)", () => 
     code,
     name: `Test Plan ${stamp}`,
     description: "",
-    priceMonthly: "2999",
+    billingCycle: "yearly" as "monthly" | "yearly" | "",
+    priceMonthly: "",
     priceYearly: "2490",
     maxBranches: "1",
     maxStaff: "3",
@@ -100,14 +101,14 @@ describe.skipIf(!url)("platform plans and garage features (integration)", () => 
     const created = await plans.savePlanAction(null, planForm());
     expect(created).toMatchObject({ ok: true });
     planId = created.ok ? created.data.id : "";
-    expect(await planRow()).toMatchObject({ code, priceMonthly: 2999_00, priceYearly: 2490_00, maxStaff: 3, maxVehiclesPerMonth: null, isPublic: false });
+    expect(await planRow()).toMatchObject({ code, billingCycle: "yearly", priceMonthly: null, priceYearly: 2490_00, maxStaff: 3, maxVehiclesPerMonth: null, isPublic: false });
     expect(await planKeys()).toEqual([...ALWAYS_ON].sort());
 
     asAdmin();
     expect(await plans.savePlanAction(planId, planForm({ priceMonthly: "1" }))).toMatchObject({ ok: false, message: "Only a Super Admin can do that." });
     expect(await plans.savePlanAccessAction({ planId, modules: ["inventory"] })).toMatchObject({ ok: false });
     expect(await plans.saveAddonAction(null, { code: `a${stamp}`, name: "Extra Branch", unit: "branch", price: "999", isActive: true })).toMatchObject({ ok: false });
-    expect((await planRow()).priceMonthly).toBe(2999_00);
+    expect((await planRow()).priceYearly).toBe(2490_00);
 
     auth.ctx = { user: { id: staffUserId, name: "Imran Khan", email: "x@example.test" }, platform: null };
     expect(await plans.savePlanAction(planId, planForm({ priceMonthly: "1" }))).toMatchObject({ ok: false });
@@ -172,10 +173,32 @@ describe.skipIf(!url)("platform plans and garage features (integration)", () => 
 
   it("keeps the code once garages use the plan", async () => {
     asSuper();
-    const r = await plans.savePlanAction(planId, planForm({ code: `x${stamp}`, priceMonthly: "3199" }));
+    const r = await plans.savePlanAction(planId, planForm({ code: `x${stamp}`, priceYearly: "2590" }));
     expect(r).toMatchObject({ ok: false, fieldErrors: { code: [expect.any(String)] } });
-    expect(await plans.savePlanAction(planId, planForm({ priceMonthly: "3199" }))).toMatchObject({ ok: true });
-    expect((await planRow()).priceMonthly).toBe(3199_00);
+    expect(await plans.savePlanAction(planId, planForm({ priceYearly: "2590" }))).toMatchObject({ ok: true });
+    expect((await planRow()).priceYearly).toBe(2590_00);
+  });
+
+  it("asks for one cycle on a new plan and keeps a cycle garages are on or waiting for", async () => {
+    asSuper();
+    const refused = { ok: false, fieldErrors: { billingCycle: [expect.any(String)] } };
+    expect(await plans.savePlanAction(null, planForm({ code: `b${stamp}`, billingCycle: "" }))).toMatchObject(refused);
+    // A garage is on this plan yearly.
+    expect(await plans.savePlanAction(planId, planForm({ billingCycle: "monthly", priceMonthly: "2999" }))).toMatchObject(refused);
+    expect(await plans.savePlanAction(planId, planForm({ billingCycle: "" }))).toMatchObject(refused);
+    expect(await planRow()).toMatchObject({ billingCycle: "yearly", priceYearly: 2590_00 });
+
+    // An older plan sells both until it's edited; a waiting monthly request keeps monthly on it.
+    await db.update(schema.plan).set({ billingCycle: null, priceMonthly: 2999_00 }).where(eq(schema.plan.id, planId));
+    expect(await plans.savePlanAction(planId, planForm({ billingCycle: "", priceMonthly: "2999", priceYearly: "2590" }))).toMatchObject({ ok: true });
+    const [req] = await db
+      .insert(schema.garageChangeRequest)
+      .values({ garageId, entityType: "subscription", entityId: garageId, field: "plan", requestedValue: { planId, planName: "Test Plan", cycle: "monthly" } })
+      .returning();
+    expect(await plans.savePlanAction(planId, planForm({ priceYearly: "2590" }))).toMatchObject(refused);
+    await db.delete(schema.garageChangeRequest).where(eq(schema.garageChangeRequest.id, req!.id));
+    expect(await plans.savePlanAction(planId, planForm({ priceYearly: "2590" }))).toMatchObject({ ok: true });
+    expect(await planRow()).toMatchObject({ billingCycle: "yearly", priceMonthly: null, priceYearly: 2590_00 });
   });
 
   it("reports MRR (yearly ÷ 12) and seats used against the plan's staff limit, Garage Admins not counted", async () => {

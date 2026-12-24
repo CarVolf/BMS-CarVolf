@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ALWAYS_ON, isModuleKey, type ModuleKey } from "@bms-carvolf/config/modules";
 import { rupeesToPaise } from "@/lib/money";
 import { optionalText, requiredText } from "@/lib/validation";
+import type { BillingCycle } from "@/features/subscription/rules";
 import { subscriptionStatus } from "@/config/status";
 
 /*
@@ -124,10 +125,10 @@ const PAYING = new Set(["active", "past_due"]);
  * per month). null = contact-sales plan with no agreed price.
  */
 export function subscriptionMrr(
-  sub: { status: string; cycle: "monthly" | "yearly"; price: number | null },
+  sub: { status: string; cycle: BillingCycle; price: number | null },
   planPrices: { priceMonthly: number | null; priceYearly: number | null },
 ): number | null {
-  if (!PAYING.has(sub.status)) return 0;
+  if (!PAYING.has(sub.status) || sub.cycle === "infinite") return 0;
   if (sub.price != null) return sub.cycle === "yearly" ? Math.round(sub.price / 12) : sub.price;
   return sub.cycle === "yearly" ? planPrices.priceYearly : planPrices.priceMonthly;
 }

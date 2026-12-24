@@ -63,7 +63,11 @@ export function SelectInput({
   return (
     <Select
       value={value ? value : hasEmpty ? EMPTY_OPTION : ""}
-      onValueChange={(v) => onChange(v === EMPTY_OPTION ? "" : v)}
+      onValueChange={(v) => {
+        // Radix reports "" when the options change under the current value. Nobody chose that
+        // (an empty option travels as EMPTY_OPTION), and passing it on would clear the field.
+        if (v !== "") onChange(v === EMPTY_OPTION ? "" : v);
+      }}
       disabled={disabled}
     >
       <SelectTrigger

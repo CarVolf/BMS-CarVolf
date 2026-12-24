@@ -7,7 +7,7 @@ import { assertCan, ForbiddenError } from "../../../server/auth/session";
 import { logActivity } from "../../../server/audit";
 import type { ActionResult } from "../../../lib/action";
 import { formatINR } from "@bms-carvolf/utils/format";
-import { CYCLE_LABELS, periodPrice } from "../../subscription/rules";
+import { CYCLE_LABELS, cycleRefusal, offersCycle, periodPrice } from "../../subscription/rules";
 import { PLAN_REQUEST, type PlanRequestValue } from "../subscriptions";
 import { acceptedMethods, type PlanPaymentDetails } from "./schemas";
 import { insertPayment, NOT_ACCEPTING, PaymentError, receivingAccount } from "./service";
@@ -46,6 +46,7 @@ export async function payForPlanRequest(): Promise<ActionResult<{ token: string 
       const { planId, cycle } = request.value as PlanRequestValue;
       const [target] = await tx.select().from(plan).where(and(eq(plan.id, planId), eq(plan.isActive, true)));
       if (!target) throw new PaymentError("This plan is no longer available. Choose another plan.");
+      if (!offersCycle(target, cycle)) throw new PaymentError(cycleRefusal(target.name, target));
       const amount = periodPrice(target, cycle);
       if (!amount) throw new PaymentError("CarVolf will contact you with the price of this plan.");
 

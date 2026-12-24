@@ -31,7 +31,7 @@ import type { PlatformContext } from "../../server/auth/session";
 import { defaultGarageCode } from "../../lib/numbering";
 import { ROLE_TEMPLATES } from "@bms-carvolf/config/role-templates";
 import { hashInviteToken, INVITE_TTL_MS, inviteIdentifier, newInviteToken } from "../staff/invite-token";
-import { limitBreaches, periodEnd, periodPrice, trialEnd } from "../subscription/rules";
+import { cycleRefusal, limitBreaches, offersCycle, periodEnd, periodPrice, trialEnd } from "../subscription/rules";
 import type { ProvisionValues } from "./garages/schemas";
 
 /*
@@ -201,6 +201,7 @@ export async function provisionGarage(tx: Tx, ctx: PlatformContext, input: Provi
 
   const [p] = await tx.select().from(plan).where(and(eq(plan.id, planStep.planId), eq(plan.isActive, true)));
   if (!p) errors["plan.planId"] = ["This plan is no longer available. Choose another."];
+  else if (!offersCycle(p, planStep.cycle)) errors["plan.planId"] = [cycleRefusal(p.name, p)];
   // The owner and other Garage Admins don't count toward the plan's staff limit.
   const headcount = team.members.filter((m) => countsTowardStaffLimit(m.roleKey)).length;
   if (p && limitBreaches({ branches: 1, staff: headcount, vehicles: 0, customers: 0, vehiclesThisMonth: 0, jobSheetsThisMonth: 0 }, p).length) {
@@ -223,7 +224,7 @@ export async function provisionGarage(tx: Tx, ctx: PlatformContext, input: Provi
   if (Object.keys(errors).length) throw new ProvisionError("Check the highlighted fields.", errors);
 
   const now = new Date();
-  const trial = planStep.startTrial && p!.trialDays > 0;
+  const trial = planStep.cycle !== "infinite" && planStep.startTrial && p!.trialDays > 0;
   const status = preferences.requiresApproval ? "pending" : trial ? "trial" : "active";
 
   const [g] = await tx

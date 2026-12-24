@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { boolean, index, integer, jsonb, pgTable, primaryKey, smallint, text, uniqueIndex, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
-import { masterStatus, partType, platformAdminRole, recordStatus } from "./enums";
+import { billingCycle, masterStatus, partType, platformAdminRole, recordStatus } from "./enums";
 import { money, pk, qty, rateBp, timestamps, tstz } from "./_columns";
 import { user } from "./auth";
 
@@ -50,7 +50,9 @@ export const plan = pgTable("plan", {
   code: text().notNull().unique(), // free, professional, business, enterprise
   name: text().notNull(),
   description: text(),
-  priceMonthly: money(), // null = contact sales
+  /** The one cycle this plan is sold on; null = monthly and yearly (plans made before 24 Dec 2026). infinite = internal, never expires. */
+  billingCycle: billingCycle(),
+  priceMonthly: money(), // null = contact sales, or not sold monthly (billingCycle)
   priceYearly: money(),
   maxBranches: integer(), // null = unlimited
   maxStaff: integer(),

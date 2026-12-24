@@ -192,6 +192,15 @@ describe.skipIf(!url)("platform garages (integration)", () => {
     await real.db.$client.end();
   });
 
+  it("refuses to create a garage on a cycle its plan isn't sold on", async () => {
+    await db.update(schema.plan).set({ billingCycle: "yearly" }).where(eq(schema.plan.id, planId));
+    try {
+      expect(await create(input())).toMatchObject({ ok: false, fieldErrors: { "plan.planId": [expect.stringMatching(/billed yearly only/)] } });
+    } finally {
+      await db.update(schema.plan).set({ billingCycle: null }).where(eq(schema.plan.id, planId));
+    }
+  });
+
   it("provisions a complete garage whose owner resolves to full access", async () => {
     const r = await create(input({ members: [{ name: "Ravi Kumar", email: "", phone: "", roleKey: "technician" }] }));
     if (!r.ok) throw new Error(JSON.stringify(r));

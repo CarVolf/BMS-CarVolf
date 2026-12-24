@@ -12,6 +12,7 @@ import { can } from "@bms-carvolf/authorization/access";
 import { formatMobile } from "@bms-carvolf/core/lib/validation";
 import { requireModule } from "@bms-carvolf/core/server/auth/session";
 import { garageRatingStats } from "@bms-carvolf/core/features/ratings/service";
+import { neverEnds } from "@bms-carvolf/core/features/subscription/rules";
 
 export const metadata: Metadata = { title: "Garage Profile" };
 
@@ -24,7 +25,7 @@ export default async function GarageProfilePage({ searchParams }: PageProps<"/ga
   const p = data.profile;
   const sub = data.subscription;
   const nameReq = data.pending.name;
-  const validTill = sub ? (sub.status === "trialing" && sub.trialEndsAt ? sub.trialEndsAt : sub.currentPeriodEnd) : null;
+  const validTill = sub ? (sub.status === "trialing" && sub.trialEndsAt ? sub.trialEndsAt : neverEnds(sub.currentPeriodEnd) ? null : sub.currentPeriodEnd) : null;
   const pb = data.primaryBranch;
   const canEdit = can(ctx.access, "garage_profile", "edit");
   const pendingName = nameReq ? { requested: String(nameReq.requestedValue ?? ""), since: nameReq.createdAt } : null;

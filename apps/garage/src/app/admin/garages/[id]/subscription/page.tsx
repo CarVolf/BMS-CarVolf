@@ -7,12 +7,13 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@bms-carvo
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@bms-carvolf/ui/table";
 import { getGarageHeader, getGarageSubscription, plansForConsole } from "@bms-carvolf/core/features/platform/garages/queries";
 import { SubscriptionActions } from "@/features/platform/garages/subscription-actions";
-import { CYCLE_LABELS, daysUntil } from "@bms-carvolf/core/features/subscription/rules";
+import { CYCLE_LABELS, daysUntil, neverEnds, NO_EXPIRY } from "@bms-carvolf/core/features/subscription/rules";
 import { formatDate, formatINR } from "@bms-carvolf/utils/format";
 import { subscriptionStatus } from "@bms-carvolf/core/config/status";
 
 export const metadata: Metadata = { title: "Garage Subscription" };
 
+const endDate = (end: Date) => (neverEnds(end) ? NO_EXPIRY : formatDate(end));
 const price = (paise: number | null) => (paise == null ? "Custom" : formatINR(paise / 100));
 
 export default async function GarageSubscriptionPage({ params }: PageProps<"/admin/garages/[id]/subscription">) {
@@ -43,7 +44,7 @@ export default async function GarageSubscriptionPage({ params }: PageProps<"/adm
                 ["Plan", live.planName],
                 ["Cycle", CYCLE_LABELS[live.cycle]],
                 ["Status", <StatusBadge key="s" tone={subscriptionStatus[live.status]!.color}>{subscriptionStatus[live.status]!.label}</StatusBadge>],
-                ["Period", `${formatDate(live.currentPeriodStart)} – ${formatDate(live.currentPeriodEnd)}`],
+                ["Period", `${formatDate(live.currentPeriodStart)} – ${endDate(live.currentPeriodEnd)}`],
                 ["Price This Period", <span key="p" className="tabular-nums">{price(live.price)}</span>],
                 ["Trial Ends", live.trialEndsAt ? `${formatDate(live.trialEndsAt)}${daysLeft != null ? (daysLeft > 0 ? ` · ${daysLeft} days left` : " · ended") : ""}` : null],
               ]}
@@ -81,7 +82,7 @@ export default async function GarageSubscriptionPage({ params }: PageProps<"/adm
                     <StatusBadge tone={tag.color}>{tag.label}</StatusBadge>
                   </TableCell>
                   <TableCell className="whitespace-nowrap">{formatDate(h.start)}</TableCell>
-                  <TableCell className="whitespace-nowrap">{h.cancelledAt ? `Cancelled ${formatDate(h.cancelledAt)}` : formatDate(h.end)}</TableCell>
+                  <TableCell className="whitespace-nowrap">{h.cancelledAt ? `Cancelled ${formatDate(h.cancelledAt)}` : endDate(h.end)}</TableCell>
                   <TableCell className="text-right tabular-nums whitespace-nowrap">{price(h.price)}</TableCell>
                 </TableRow>
               );

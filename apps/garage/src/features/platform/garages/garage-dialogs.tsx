@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { useForm, useWatch } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { Copy } from "lucide-react";
@@ -11,9 +11,9 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { Input } from "@bms-carvolf/ui/input";
 import { Textarea } from "@bms-carvolf/ui/textarea";
 import { FormField } from "@/components/forms/form-field";
-import { FormSelect } from "@/components/forms/fields";
+import { FormSelect, SelectInput } from "@/components/forms/fields";
 import { formatINR } from "@bms-carvolf/utils/format";
-import { CYCLE_LABELS, BILLING_CYCLES, monthlyEquivalent, periodPrice, type BillingCycle } from "@bms-carvolf/core/features/subscription/rules";
+import { CYCLE_LABELS, BILLING_CYCLES, cycleFor, monthlyEquivalent, periodPrice, planCycles, type BillingCycle } from "@bms-carvolf/core/features/subscription/rules";
 import {
   approveGarage,
   archiveGarageAction,
@@ -50,6 +50,7 @@ const rupees = (paise: number | null) => (paise == null ? "Custom price" : forma
 
 /** Price line for a plan and cycle: "₹2,490.00 a month, billed yearly (₹29,880.00)". */
 export function planPriceText(plan: Pick<ConsolePlan, "priceMonthly" | "priceYearly">, cycle: BillingCycle): string {
+  if (cycle === "infinite") return "Internal plan, free with no expiry";
   const month = monthlyEquivalent(plan, cycle);
   if (month == null) return "Custom price (contact sales)";
   if (month === 0) return "Free";
@@ -205,17 +206,28 @@ export function ChangePlanDialog({
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField label="Plan" required error={errors.planId?.message}>
               {(p) => (
-                <FormSelect
-                  {...p}
+                <Controller
                   control={form.control}
                   name="planId"
-                  options={plans.map((pl) => ({ value: pl.id, label: pl.isPublic ? pl.name : `${pl.name} (private)` }))}
-                  placeholder="Choose a plan"
+                  render={({ field }) => (
+                    <SelectInput
+                      {...p}
+                      value={field.value}
+                      onBlur={field.onBlur}
+                      onChange={(id) => {
+                        field.onChange(id);
+                        const next = plans.find((pl) => pl.id === id);
+                        if (next) form.setValue("cycle", cycleFor(next, form.getValues("cycle") as BillingCycle), { shouldDirty: true });
+                      }}
+                      options={plans.map((pl) => ({ value: pl.id, label: pl.isPublic ? pl.name : `${pl.name} (private)` }))}
+                      placeholder="Choose a plan"
+                    />
+                  )}
                 />
               )}
             </FormField>
             <FormField label="Billing Cycle" required error={errors.cycle?.message}>
-              {(p) => <FormSelect {...p} control={form.control} name="cycle" options={BILLING_CYCLES.map((c) => ({ value: c, label: CYCLE_LABELS[c] }))} />}
+              {(p) => <FormSelect {...p} control={form.control} name="cycle" options={(selected ? planCycles(selected) : BILLING_CYCLES).map((c) => ({ value: c, label: CYCLE_LABELS[c] }))} />}
             </FormField>
           </div>
           {selected && <p className="text-sm text-muted-foreground">{planPriceText(selected, cycle)}</p>}

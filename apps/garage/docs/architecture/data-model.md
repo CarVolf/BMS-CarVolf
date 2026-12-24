@@ -76,7 +76,7 @@ verification                     │       │       │              ├─ wor
 
 ### Plans and feature gating
 
-- `plan` holds prices and limits (`max_branches`, `max_staff`, `max_vehicles_per_month`; null = unlimited); `plan_module` lists the module keys it unlocks; `plan_addon` lists the add-ons its garages can buy (a new plan starts with every active add-on, a new add-on is offered on every plan).
+- `plan` holds prices and limits (`max_branches`, `max_staff`, `max_vehicles_per_month`; null = unlimited). `billing_cycle` is the one cycle it is sold on, `monthly`, `yearly` or `infinite`; null means monthly and yearly, which only plans made before 24 Dec 2026 have. An `infinite` plan is for CarVolf's own use: free, no trial, never public, and its subscriptions end on 9999-12-31, shown as No expiry. `price_yearly` is per month and billed for 12. `plan_module` lists the module keys it unlocks; `plan_addon` lists the add-ons its garages can buy (a new plan starts with every active add-on, a new add-on is offered on every plan).
 - `garage_module_override` is the platform's per-garage switch. **It can switch a module on or off regardless of plan** (the prototype could only switch off; the product document asks for both).
 - Module keys live in code (`packages/config/src/modules.ts`, phase 1) so routes, navigation, gating and the role matrix share one list.
 - `garage_subscription` keeps history; a partial unique index allows one live row (`trialing`, `active`, `past_due`) per garage.
