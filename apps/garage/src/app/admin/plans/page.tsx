@@ -28,7 +28,8 @@ export default async function PlansPage({ searchParams }: PageProps<"/admin/plan
   const [plans, addons] = await Promise.all([listPlans(), canEdit ? listAddons() : Promise.resolve([])]);
   const edit = canEdit && typeof sp.edit === "string" ? sp.edit : null;
   const editing = edit && edit !== "new" ? (plans.find((p) => p.id === edit) ?? null) : null;
-  const nextSortOrder = Math.min(99, plans.reduce((m, p) => Math.max(m, p.sortOrder + 1), 0));
+  // Infinite plans are always listed last, so their order doesn't push a new plan's up.
+  const nextSortOrder = Math.min(99, plans.filter((p) => p.billingCycle !== "infinite").reduce((m, p) => Math.max(m, p.sortOrder + 1), 0));
 
   return (
     <>

@@ -201,6 +201,22 @@ describe.skipIf(!url)("platform plans and garage features (integration)", () => 
     expect(await planRow()).toMatchObject({ billingCycle: "yearly", priceMonthly: null, priceYearly: 2590_00 });
   });
 
+  it("lists infinite plans last whatever their display order", async () => {
+    asSuper();
+    // planForm's plan has display order 50.
+    const r = await plans.savePlanAction(null, planForm({ code: `i${stamp}`, name: `Internal ${stamp}`, billingCycle: "infinite", sortOrder: "0" }));
+    const id = r.ok ? r.data.id : "";
+    try {
+      for (const list of [await planQueries.listPlans(), (await planQueries.planAccessData()).plans]) {
+        const ids = list.map((p) => p.id);
+        expect(ids.indexOf(id)).toBeGreaterThan(ids.indexOf(planId));
+      }
+    } finally {
+      await db.delete(schema.activityLog).where(and(eq(schema.activityLog.entityType, "plan"), eq(schema.activityLog.entityId, id)));
+      await db.delete(schema.plan).where(eq(schema.plan.id, id));
+    }
+  });
+
   it("reports MRR (yearly ÷ 12) and seats used against the plan's staff limit, Garage Admins not counted", async () => {
     const [adminRole, advisorRole] = await db
       .insert(schema.role)

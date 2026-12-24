@@ -378,7 +378,7 @@ Feed of staff events (checked in, sent to QC, invoice raised, payment received, 
 ### 8.3 Plans and Plan Access
 *`/admin/plans`*
 
-- **Catalogue:** plan, monthly, yearly, limits, popular, visibility; edit dialog. A new plan is sold monthly or yearly, or is Infinite for internal use (Billing Cycle); a cycle can't be dropped while a garage is on it or has asked for it.
+- **Catalogue:** plan, monthly, yearly, limits, popular, visibility; edit dialog. A new plan is sold monthly or yearly, or is Infinite for internal use (Billing Cycle), shown as ∞ and always listed last; a cycle can't be dropped while a garage is on it or has asked for it.
 - **Plan Access:** module × plan matrix.
 - **Subscriptions:** garage, plan, MRR, renewal, seats used, status.
 - **Add-ons:** catalogue.

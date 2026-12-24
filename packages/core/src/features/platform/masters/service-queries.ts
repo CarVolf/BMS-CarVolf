@@ -7,6 +7,7 @@ import type { PlatformArea } from "@bms-carvolf/config/modules";
 import { offsetOf, type ListParams } from "../../../lib/list-params";
 import { likePattern, UUID_RE, uuidOrUndefined } from "./server";
 import { MASTER_STATUSES, type MasterStatus } from "./schemas";
+import { planOrder } from "../../subscription/plan-order";
 
 export const SERVICE_SORT = ["name", "category", "price", "minutes", "garages", "overrides", "status"] as const;
 export const OVERRIDE_SORT = ["garage", "price", "minutes"] as const;
@@ -44,7 +45,7 @@ export async function listPlanColumns(area: PlatformArea = "service_master"): Pr
     })
     .from(plan)
     .where(isNull(plan.archivedAt))
-    .orderBy(asc(plan.sortOrder), asc(plan.name));
+    .orderBy(...planOrder);
 }
 
 // Garages offering the service, and those whose own price or time differs from the master.
