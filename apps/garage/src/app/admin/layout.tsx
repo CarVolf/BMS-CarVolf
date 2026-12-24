@@ -6,6 +6,7 @@ import { PLATFORM_AREAS, type PlatformArea } from "@bms-carvolf/config/modules";
 import { requirePlatform } from "@bms-carvolf/core/server/auth/session";
 import { directoryEnabled } from "@bms-carvolf/core/env";
 import { MASTER_TABS, PART_INVENTORY_TABS } from "@/features/platform/masters/master-tabs";
+import { orderPlatformItems } from "@/features/platform/platform-menu";
 import { settingsTabsFor } from "@/features/platform/settings/settings-tabs";
 import { SuperAdminProvider } from "@/features/platform/console-role";
 
@@ -67,16 +68,18 @@ async function ConsoleShell({ children }: { children: React.ReactNode }) {
     const garagesGroup = groups.find((g) => g.label === "Garages");
     garagesGroup?.items.unshift({ key: "directory", label: "Vehicles & Customers", href: "/admin/directory", icon: <BookUser /> });
   }
-  // Payments (first in its group) and Emails: Super Admins only. Settings: anyone who can open one of its tabs.
+  // Platform: Payments, Emails, then always Admin Users second last and Settings last (orderPlatformItems).
+  // Payments and Emails: Super Admins only. Settings: anyone who can open one of its tabs.
   const platformGroup = groups.find((g) => g.label === "Platform")!;
-  const platformItems: NavGroup["items"] = [];
   if (ctx.platform.role === "super_admin") {
-    platformGroup.items.unshift({ key: "platform_payments", label: "Payments", href: "/admin/payments", icon: <IndianRupee /> });
-    platformItems.push({ key: "owner_emails", label: "Emails", href: "/admin/emails", icon: <Mail /> });
+    platformGroup.items.push(
+      { key: "platform_payments", label: "Payments", href: "/admin/payments", icon: <IndianRupee /> },
+      { key: "owner_emails", label: "Emails", href: "/admin/emails", icon: <Mail /> },
+    );
   }
   const settings = settingsTabsFor(ctx.platform);
-  if (settings.length) platformItems.push({ key: "console_settings", label: "Settings", href: settings[0]!.href, icon: <Settings />, match: ["/admin/settings"] });
-  platformGroup.items.push(...platformItems);
+  if (settings.length) platformGroup.items.push({ key: "console_settings", label: "Settings", href: settings[0]!.href, icon: <Settings />, match: ["/admin/settings"] });
+  platformGroup.items = orderPlatformItems(platformGroup.items);
   const visible = groups.filter((g) => g.items.length > 0);
 
   return (
