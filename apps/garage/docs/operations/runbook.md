@@ -35,7 +35,7 @@ The garage app (`garage.carvolf.com`) and the CarVolf console are separate Verce
 | Pages | Garage pages. `/admin` returns 404 | `/admin`. Garage pages open only in support mode (Open Garage) |
 | Who can sign in | Garage staff. Console admins (active or invited) are refused | Active console admins only. Garage staff are refused |
 | `BETTER_AUTH_URL` | `https://garage.carvolf.com` | The console's own address |
-| `GARAGE_APP_URL` | Not needed | `https://garage.carvolf.com`: used for links that open in the garage app (staff and owner invites, vehicle QR codes, gate passes) |
+| `GARAGE_APP_URL` | Not needed | `https://garage.carvolf.com`: used for links that open in the garage app (staff and owner invites, vehicle QR codes, gate passes) and for the pictures in email previews (allowed in the CSP at build time, so redeploy after changing it) |
 
 - The refusal runs after the password check, so it never tells anyone which emails are admin accounts. The refused session is deleted on the spot, and the page guards in `src/server/auth/session.ts` enforce the same rule on every request.
 - Session cookies are host-only, so a sign-in on one app is not a sign-in on the other.

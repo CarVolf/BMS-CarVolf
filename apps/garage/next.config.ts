@@ -16,16 +16,17 @@ import { withSentryConfig } from "@sentry/nextjs/config";
 const isDev = process.env.NODE_ENV === "development";
 const isProd = process.env.NODE_ENV === "production";
 
-function sentryOrigin(dsn: string | undefined): string | null {
+function originOf(url: string | undefined): string | null {
   try {
-    return dsn ? new URL(dsn).origin : null;
+    return url ? new URL(url).origin : null;
   } catch {
     return null;
   }
 }
 
-export function contentSecurityPolicy(opts: { dev: boolean; https: boolean; sentryDsn?: string }): string {
-  const sentry = sentryOrigin(opts.sentryDsn);
+export function contentSecurityPolicy(opts: { dev: boolean; https: boolean; sentryDsn?: string; garageAppUrl?: string }): string {
+  const sentry = originOf(opts.sentryDsn);
+  const garage = originOf(opts.garageAppUrl);
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
     // Dev only: React rebuilds server error stacks with eval; Fast Refresh uses a websocket.
@@ -33,8 +34,9 @@ export function contentSecurityPolicy(opts: { dev: boolean; https: boolean; sent
     // Inline style attributes come from Recharts, Base UI positioning and next/font.
     "style-src": ["'self'", "'unsafe-inline'"],
     // data: for QR codes and chart exports; blob: for downloads and previews; Vercel Blob for
-    // uploaded logos and covers (src/server/storage.ts).
-    "img-src": ["'self'", "data:", "blob:", "https://*.public.blob.vercel-storage.com"],
+    // uploaded logos and covers (src/server/storage.ts). The garage app's origin (console only,
+    // GARAGE_APP_URL): emails load their pictures from there, and the console previews them.
+    "img-src": ["'self'", "data:", "blob:", "https://*.public.blob.vercel-storage.com", ...(garage ? [garage] : [])],
     // next/font self-hosts Google Sans; nothing is fetched from Google at runtime.
     "font-src": ["'self'", "data:"],
     "connect-src": ["'self'", ...(sentry ? [sentry] : []), ...(opts.dev ? ["ws:", "wss:"] : [])],
@@ -52,7 +54,7 @@ export function contentSecurityPolicy(opts: { dev: boolean; https: boolean; sent
   return policy.join("; ");
 }
 
-export function securityHeaders(opts: { dev: boolean; prod: boolean; https: boolean; sentryDsn?: string }): { key: string; value: string }[] {
+export function securityHeaders(opts: { dev: boolean; prod: boolean; https: boolean; sentryDsn?: string; garageAppUrl?: string }): { key: string; value: string }[] {
   return [
     { key: "Content-Security-Policy", value: contentSecurityPolicy(opts) },
     { key: "X-Content-Type-Options", value: "nosniff" },
@@ -136,7 +138,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/:path*",
-        headers: securityHeaders({ dev: isDev, prod: isProd, https, sentryDsn: process.env.NEXT_PUBLIC_SENTRY_DSN }),
+        headers: securityHeaders({ dev: isDev, prod: isProd, https, sentryDsn: process.env.NEXT_PUBLIC_SENTRY_DSN, garageAppUrl: process.env.GARAGE_APP_URL }),
       },
     ];
   },
