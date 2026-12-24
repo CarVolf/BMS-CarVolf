@@ -71,7 +71,7 @@ describe.skipIf(!url)("service parts (integration)", () => {
       user: { id: userId, name: "Owner", email: `${userId}@example.test` },
       garage: { id: garageId, name: g!.name, code: g!.code, status: "active" },
       staff: { id: "00000000-0000-7000-8000-000000000003", name: "Owner", roleKey: "garage_admin", roleName: "Garage Admin" },
-      access: { modules: ["settings"], permissions: { settings: ["view", "edit", "settings"] } },
+      access: { modules: ["settings", "job_services"], permissions: { settings: ["view", "edit", "settings"] } },
     };
   });
 
@@ -103,8 +103,11 @@ describe.skipIf(!url)("service parts (integration)", () => {
   });
 
   it("uses the garage's own parts when set, and its extra parts", async () => {
-    const { saveServiceParts } = await import("@bms-carvolf/core/features/service-parts/actions");
-    expect(await saveServiceParts(serviceId, { rows: [{ partId: ids.oilA, quantity: "3.5", masterPartId: ids.oilTypeRow }, { partId: ids.filter, quantity: "1", masterPartId: null }] })).toMatchObject({ ok: true });
+    // As Settings → Services saves them (services.test.ts checks the form's action).
+    await db.insert(schema.garageServicePart).values([
+      { garageId, garageServiceId: serviceId, partId: ids.oilA, quantity: "3.5", masterPartId: ids.oilTypeRow, sortOrder: 0 },
+      { garageId, garageServiceId: serviceId, partId: ids.filter, quantity: "1", sortOrder: 1 },
+    ]);
     const r = await resolve();
     expect(r.parts.map((p) => [p.name, p.quantity, p.source])).toEqual([
       ["Engine Oil A (out of stock)", "3.500", "garage"], // the garage's choice, even out of stock
@@ -112,20 +115,5 @@ describe.skipIf(!url)("service parts (integration)", () => {
     ]);
     // Its own filter covers the Oil Filter type: nothing more suggested, nothing reported.
     expect(r.missing.map((m) => m.typeName)).toEqual([T("Coolant")]);
-
-    // Validation: duplicates, a type left on automatic is fine, someone else's type isn't.
-    expect(await saveServiceParts(serviceId, { rows: [{ partId: ids.oilA, quantity: "1", masterPartId: null }, { partId: ids.oilA, quantity: "1", masterPartId: null }] })).toMatchObject({ ok: false });
-    expect(await saveServiceParts(serviceId, { rows: [{ partId: "", quantity: "4", masterPartId: ids.oilTypeRow }] })).toMatchObject({ ok: true });
-    expect(await db.select().from(schema.garageServicePart).where(eq(schema.garageServicePart.garageServiceId, serviceId))).toHaveLength(0);
-    const trail = await db.select().from(schema.activityLog).where(eq(schema.activityLog.entityType, "garage_service"));
-    expect(trail.filter((t) => t.garageId === garageId).length).toBeGreaterThanOrEqual(2);
-  });
-
-  it("refuses people without the Settings configure right", async () => {
-    const { saveServiceParts } = await import("@bms-carvolf/core/features/service-parts/actions");
-    const saved = auth.ctx;
-    auth.ctx = { ...(saved as object), access: { modules: ["settings"], permissions: { settings: ["view", "edit"] } } };
-    expect(await saveServiceParts(serviceId, { rows: [] })).toMatchObject({ ok: false });
-    auth.ctx = saved;
   });
 });

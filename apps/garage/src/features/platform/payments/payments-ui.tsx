@@ -8,12 +8,13 @@ import { toast } from "sonner";
 import { Plus } from "lucide-react";
 import { FormCombobox, FormSelect } from "@/components/forms/fields";
 import { FormField } from "@/components/forms/form-field";
+import { ReasonSelect } from "@/components/forms/reason-select";
+import { REASONS } from "@bms-carvolf/core/config/reasons";
 import { CopyButton } from "@/features/garage-profile/copy-button";
 import { Button } from "@bms-carvolf/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@bms-carvolf/ui/dialog";
 import { Input } from "@bms-carvolf/ui/input";
 import { Presence } from "@bms-carvolf/ui/presence";
-import { Textarea } from "@bms-carvolf/ui/textarea";
 import type { ActionResult } from "@bms-carvolf/core/lib/action";
 import { cancelPaymentAction, confirmPaymentAction, rejectPaymentAction, requestPayment } from "@bms-carvolf/core/features/platform/payments/actions";
 import { PAYER_TYPE_LABELS, PAYER_TYPES, paymentRequestSchema, type PaymentRequestInput, type PlatformPaymentStatus } from "@bms-carvolf/core/features/platform/payments/schemas";
@@ -211,7 +212,7 @@ export function PaymentActions({ payment }: { payment: RowPayment }) {
                 }}
               >
                 <FormField label="Reason" required error={noteError}>
-                  {(p) => <Textarea {...p} value={note} onChange={(ev) => setNote(ev.target.value)} rows={3} maxLength={300} placeholder="No transfer with this reference number has arrived." />}
+                  {(p) => <ReasonSelect {...p} value={note} onChange={setNote} reasons={REASONS.rejectPayment} />}
                 </FormField>
               </form>
               <DialogFooter>

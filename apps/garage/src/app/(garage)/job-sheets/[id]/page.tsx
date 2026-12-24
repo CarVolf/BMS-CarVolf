@@ -304,7 +304,7 @@ export default async function JobSheetPage({ params }: PageProps<"/job-sheets/[i
               hint={wo.status === "paused" ? "Paused. Resume to tick off the requested service." : wo.status === "received" && canEdit ? "Ticking the first item done starts the work." : null}
             />
           </Card>
-          {/* Off unless the garage has Job Card Services (Garage Features); a card that already has services keeps showing them. */}
+          {/* Off unless the garage has Services on (Garage Features); a card that already has services keeps showing them. */}
           {showServices && (
           <Card className="gap-0 py-0">
             <CardHeader className="py-4">

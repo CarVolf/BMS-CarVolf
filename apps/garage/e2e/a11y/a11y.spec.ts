@@ -191,7 +191,7 @@ test.describe("Super Admin", () => {
     ["feature access", "/admin/features"],
     ["plans", "/admin/plans"],
     ["subscriptions", "/admin/plans/subscriptions"],
-    ["service master", "/admin/master/services"],
+    ["facility master", "/admin/master/facilities"],
   ] as const) {
     test(name, async ({ page }) => {
       await page.goto(path);

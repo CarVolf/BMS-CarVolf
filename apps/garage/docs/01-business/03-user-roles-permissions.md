@@ -74,9 +74,9 @@ The hierarchy is one of **scope**, not of inherited rights: no role automaticall
 | `garages` | Garages list and export, add-garage wizard, garage detail (overview, subscription, usage, services, team) | Full | View, add, approve, edit details and branches, change status and plan, extend trial, cancel subscription, resend owner invite |
 | `approvals` | Pending Approvals | Full | Approve or reject garage change requests |
 | `plans` | Plans catalogue, Plan Access, Subscriptions, Add-ons | Full | View only |
-| `features` | Garage Features (module switches per garage) | Full | Full |
+| `features` | Garage Features (module switches per garage) | Full | Full, except Services, which only a Super Admin turns on or off |
 | `vehicle_master` | Vehicle Master | Full | Full |
-| `service_master` | Service Master | Full | Full |
+| `service_master` | Facility Master (the key is kept from Service Master, removed 24 Dec 2026) | Full | View only |
 | `locations` | Locations | Full | Full |
 | `parts_master` | Parts Master | Full | Full |
 | `admins` | Admin Users | Full | View only |

@@ -28,8 +28,6 @@ const NOT_INVALIDATED: Record<string, string> = {
   "packages/core/src/features/attendance/actions.ts": "writes the attendance setting, which is not cached: the QR token must always be read fresh",
   "packages/core/src/features/platform/owner-emails/unsubscribe-actions.ts": "writes the marketing opt-out setting, which is not cached",
   "packages/core/src/features/platform/provision.ts": "creates a new garage: nothing is cached for it yet",
-  "packages/core/src/features/platform/masters/garage-sync.ts":
-    "console-only bulk sync across every garage inside the caller's transaction; garage_service entries expire on CONSOLE_CACHE_LIFE",
 };
 
 function writesCachedTable(src: string): string[] {

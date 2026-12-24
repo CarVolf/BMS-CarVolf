@@ -32,9 +32,9 @@ export const garageAreaTag = (garageId: string, area: GarageCacheArea) => `garag
  * revalidates. Garage writes clear their tags straight away, so these only bound console staleness.
  * `stale` matches the session's client stale time (src/server/auth/session.ts).
  */
-/** Data the garage itself edits (settings, tax rates, bays, roles). */
+/** Data the garage itself edits (settings, tax rates, services, bays, roles). */
 export const GARAGE_CACHE_LIFE = { stale: 60, revalidate: 600, expire: 3600 };
-/** Data only the console edits (service catalogue, own part lists): at most a few minutes stale. */
+/** Data only the console edits (own part lists): at most a few minutes stale. */
 export const CONSOLE_CACHE_LIFE = { stale: 60, revalidate: 60, expire: 300 };
 
 /** Both tags for a cached reader: `cacheTag(...garageCacheTags(id, "tax"))`. */

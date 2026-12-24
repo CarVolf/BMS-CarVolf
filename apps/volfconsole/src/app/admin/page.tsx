@@ -12,7 +12,7 @@ import { TrendChart } from "@bms-carvolf/ui/trend-chart";
 import { PLATFORM_AREAS, type PlatformArea } from "@bms-carvolf/config/modules";
 import { garageStatus } from "@/config/status";
 import { db } from "@/server/db";
-import { garage, garageChangeRequest, garageSubscription, plan, serviceMaster, vehicleMake } from "@bms-carvolf/database/schema";
+import { facilityMaster, garage, garageChangeRequest, garageSubscription, plan, vehicleMake } from "@bms-carvolf/database/schema";
 import { requirePlatform } from "@/server/auth/session";
 import { formatINR, formatNumber } from "@bms-carvolf/utils/format";
 import { GARAGE_STATUSES, type GarageStatus } from "@/features/platform/garages/schemas";
@@ -42,7 +42,7 @@ export default async function AdminHome() {
   const now = new Date();
   const liveGarage = isNull(garage.deletedAt);
 
-  const [garages, jobs, plans, approvals, pendingGarages, trialsEnding, planCount, makes, services] = await Promise.all([
+  const [garages, jobs, plans, approvals, pendingGarages, trialsEnding, planCount, makes, facilities] = await Promise.all([
     can("garages") ? garageOverview(now) : null,
     can("garages") ? jobOverview(now) : null,
     can("garages") || can("plans") ? planOverview() : null,
@@ -59,7 +59,7 @@ export default async function AdminHome() {
       : null,
     can("plans") ? db.select({ n: count() }).from(plan).then(n) : null,
     can("vehicle_master") ? db.select({ n: count() }).from(vehicleMake).then(n) : null,
-    can("service_master") ? db.select({ n: count() }).from(serviceMaster).then(n) : null,
+    can("service_master") ? db.select({ n: count() }).from(facilityMaster).then(n) : null,
   ]);
 
   const statusCount = (s: GarageStatus) => garages?.byStatus.find((r) => r.status === s)?.n ?? 0;
@@ -99,7 +99,7 @@ export default async function AdminHome() {
   const masters = [
     { label: "Plans", value: planCount, href: "/admin/plans" },
     { label: "Vehicle Makes", value: makes, href: "/admin/master/vehicles" },
-    { label: "Master Services", value: services, href: "/admin/master/services" },
+    { label: "Facilities", value: facilities, href: "/admin/master/facilities" },
   ].filter((m): m is { label: string; value: number; href: string } => m.value !== null);
 
   // At least four cards (design system → Stat cards). An Admin limited to a few areas gets more from

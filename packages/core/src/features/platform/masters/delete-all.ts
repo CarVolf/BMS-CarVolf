@@ -96,28 +96,6 @@ function optionSpec(kind: "fuel" | "transmission" | "segment"): Spec {
 const ON_INVOICE = sql`exists (select 1 from invoice i where i.place_of_supply_state_id = state.id)`;
 
 const SPECS: Record<DeleteAllKind, Spec> = {
-  services: {
-    area: "service_master",
-    entityType: "service_master",
-    locks: ["service_category", "service_master"],
-    title: "all service categories and services",
-    effects: [
-      "Garages keep their copies of these services (old estimates, job cards and invoices point at them), but the copies no longer follow the master.",
-      "Plans lose their service lists, and services lose their part types.",
-    ],
-    preview: async (tx) => ({
-      deletes: nonZero([
-        [await n(tx, sql`select count(*) as n from service_category`), "category", "categories"],
-        [await n(tx, sql`select count(*) as n from service_master`), "service"],
-      ]),
-      keeps: [],
-    }),
-    run: async (tx) => {
-      const services = await del(tx, sql`delete from service_master`);
-      const categories = await del(tx, sql`delete from service_category`);
-      return { deleted: nonZero([[categories, "category", "categories"], [services, "service"]]), kept: [] };
-    },
-  },
   facilities: {
     area: "service_master",
     entityType: "facility_master",
@@ -188,7 +166,6 @@ const SPECS: Record<DeleteAllKind, Spec> = {
     title: "all part categories",
     effects: [
       "Garage parts and Inventory Master items keep their details but lose their category.",
-      "Services in the Service Master lose the part types they need.",
     ],
     preview: async (tx) => ({ deletes: nonZero([[await n(tx, sql`select count(*) as n from part_category_master`), "part category", "part categories"]]), keeps: [] }),
     run: async (tx) => ({ deleted: nonZero([[await del(tx, sql`delete from part_category_master`), "part category", "part categories"]]), kept: [] }),

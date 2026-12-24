@@ -187,7 +187,8 @@ export const garageModuleOverride = pgTable(
 /**
  * Service categories left unticked for a garage in the Add Garage wizard. Their services are never
  * added to the garage's catalogue (garage-sync.ts). No row means the garage offers the category, so
- * categories added to Service Master later reach every garage.
+ * categories added to Service Master later reach every garage. Not in use since garages manage
+ * their own services (Dec 2026).
  */
 export const garageServiceCategoryExclusion = pgTable(
   "garage_service_category_exclusion",
@@ -472,8 +473,10 @@ export const bay = pgTable(
 );
 
 /**
- * The garage's service catalogue: master services it offers (with price/time overrides)
- * plus its own custom services (service_master_id null). branch_id null = all branches.
+ * The garage's own services (Settings → Services). branch_id null = all branches.
+ * Rows with a service_master_id are copies CarVolf gave garages before Dec 2026: no list or picker
+ * offers them (core features/services/scope.ts), but older estimates, job cards and invoices point
+ * at them, so they are never deleted.
  */
 export const garageService = pgTable(
   "garage_service",
@@ -497,6 +500,8 @@ export const garageService = pgTable(
     isVisibleToCustomers: boolean().notNull().default(true),
     isFeatured: boolean().notNull().default(false),
     isActive: boolean().notNull().default(true),
+    /** Deleted by the garage but used on an estimate, job card or invoice: hidden everywhere, kept for those documents. */
+    deletedAt: tstz(),
     ...timestamps,
   },
   (t) => [

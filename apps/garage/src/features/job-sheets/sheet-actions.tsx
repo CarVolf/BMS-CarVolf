@@ -8,6 +8,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { CheckCheck, Pause, Play, Printer, RotateCcw, Undo2 } from "lucide-react";
 import { FormField } from "@/components/forms/form-field";
+import { FormReasonSelect } from "@/components/forms/reason-select";
+import { REASONS } from "@bms-carvolf/core/config/reasons";
 import { FormSelect } from "@/components/forms/fields";
 import { Button } from "@bms-carvolf/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@bms-carvolf/ui/dialog";
@@ -285,7 +287,7 @@ function ForceCloseDialog({
           onSubmit={form.handleSubmit((v) => run(() => forceCloseSheet(woId, v), () => onOpenChange(false), { workOrderId: woId }))}
         >
           <FormField label="Reason" required error={form.formState.errors.reason?.message}>
-            {(p) => <Textarea {...p} {...form.register("reason")} rows={3} placeholder="Fitted from the shelf; the supplier bill isn't entered yet" />}
+            {(p) => <FormReasonSelect {...p} control={form.control} name="reason" reasons={REASONS.forceClose} maxLength={500} />}
           </FormField>
         </form>
         <DialogFooter>

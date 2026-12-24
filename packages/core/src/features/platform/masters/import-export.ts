@@ -48,13 +48,6 @@ const BUILDERS: Record<MasterListKind, (x: DbOrTx) => Promise<Cell[][]>> = {
     ]),
   partBrands: async (x) => (await rows<{ name: string; is_oem: boolean }>(x, sql`select name, is_oem from part_brand_master order by name`)).map((r) => [r.name, yn(r.is_oem)]),
   facilities: async (x) => (await rows<{ name: string }>(x, sql`select name from facility_master order by sort_order, name`)).map((r) => [r.name]),
-  services: async (x) =>
-    (
-      await rows<{ category: string; name: string; description: string | null; sac_code: string | null; default_price: string; default_minutes: number; tax_rate: number; status: string }>(x, sql`
-        select c.name as category, s.name, s.description, s.sac_code, s.default_price, s.default_minutes, s.tax_rate, s.status
-        from service_master s join service_category c on c.id = s.category_id
-        order by c.sort_order, c.name, s.sort_order, s.name`)
-    ).map((r) => [r.category, r.name, r.description, r.sac_code, rupees(Number(r.default_price)), r.default_minutes, bpToGst(r.tax_rate), cap(r.status)]),
   makes: async (x) =>
     (
       await rows<{ name: string; segment: string; country: string | null; status: string }>(x, sql`

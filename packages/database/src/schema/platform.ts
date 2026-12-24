@@ -223,6 +223,9 @@ export const vehicleVariant = pgTable(
 );
 
 // ---------- Service master ----------
+// Not in use since garages manage their own services (Dec 2026): nothing in the apps reads or writes
+// service_category, service_master, plan_service or service_master_part except the links old
+// garage_service rows still have. Kept so those rows and a rollback keep working.
 
 export const serviceCategory = pgTable("service_category", {
   id: pk(),

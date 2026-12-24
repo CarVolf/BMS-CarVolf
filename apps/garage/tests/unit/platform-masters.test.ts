@@ -1,15 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   bodyTypeLabel,
-  bulkResetSchema,
   makeSchema,
   modelSchema,
   optionCodeFrom,
   paiseToRupeesInput,
   partCategorySchema,
   rupeesInputToPaise,
-  serviceSchema,
-  timeForForm,
   stateSchema,
   variantSchema,
 } from "@bms-carvolf/core/features/platform/masters/schemas";
@@ -25,29 +22,6 @@ describe("master schemas", () => {
     expect(rupeesInputToPaise("1234567.89")).toBe(123456789);
     expect(paiseToRupeesInput(149950)).toBe("1499.50");
     expect(paiseToRupeesInput(100000)).toBe("1000");
-  });
-
-  it("validates a service", () => {
-    const ok = serviceSchema.safeParse({ categoryId: ID, name: "  Wheel   alignment ", description: "", sacCode: "9987", price: "799", minutes: "45", taxRate: "1800", status: "active" });
-    expect(ok.success && ok.data).toMatchObject({ name: "Wheel alignment", description: null, sacCode: "9987", taxRate: 1800 });
-    const bad = serviceSchema.safeParse({ categoryId: "x", name: "", sacCode: "99", price: "12.345", minutes: "", taxRate: "1700", status: "gone" });
-    expect(bad.success).toBe(false);
-    if (!bad.success) expect(new Set(bad.error.issues.map((i) => i.path[0]))).toEqual(new Set(["categoryId", "name", "sacCode", "price", "minutes", "taxRate", "status"]));
-  });
-
-  it("takes the service time in minutes or hours and stores minutes", () => {
-    const base = { categoryId: ID, name: "Wheel alignment", description: "", sacCode: "9987", price: "799", taxRate: "1800", status: "active" };
-    expect(serviceSchema.parse({ ...base, minutes: "45" }).minutes).toBe(45); // minutes by default
-    expect(serviceSchema.parse({ ...base, minutes: "2", timeUnit: "hr" }).minutes).toBe(120);
-    expect(serviceSchema.parse({ ...base, minutes: "1.5", timeUnit: "hr" }).minutes).toBe(90);
-    expect(serviceSchema.parse({ ...base, minutes: "0.25", timeUnit: "hr" }).minutes).toBe(15);
-    const short = serviceSchema.safeParse({ ...base, minutes: "2" });
-    expect(!short.success && short.error.issues[0]).toMatchObject({ path: ["minutes"], message: expect.stringMatching(/between 5 minutes and 240 hours/) });
-    expect(serviceSchema.safeParse({ ...base, minutes: "241", timeUnit: "hr" }).success).toBe(false);
-    expect(serviceSchema.safeParse({ ...base, minutes: "1.5", timeUnit: "min" }).success).toBe(false); // whole minutes only
-    expect(timeForForm(120)).toEqual({ minutes: "2", timeUnit: "hr" });
-    expect(timeForForm(90)).toEqual({ minutes: "90", timeUnit: "min" });
-    expect(timeForForm(45)).toEqual({ minutes: "45", timeUnit: "min" });
   });
 
   it("normalises state codes and checks the GST code", () => {
@@ -73,11 +47,5 @@ describe("master schemas", () => {
   it("accepts an empty part category rate and rejects short HSN codes", () => {
     expect(partCategorySchema.parse({ name: "Filters", hsnCode: "", defaultTaxRate: "" })).toEqual({ name: "Filters", hsnCode: null, defaultTaxRate: null });
     expect(partCategorySchema.safeParse({ name: "Filters", hsnCode: "84", defaultTaxRate: "1800" }).success).toBe(false);
-  });
-
-  it("needs garages and a field for a bulk reset", () => {
-    expect(bulkResetSchema.safeParse({ serviceId: ID, garageIds: [], fields: ["price"] }).success).toBe(false);
-    expect(bulkResetSchema.safeParse({ serviceId: ID, garageIds: [ID], fields: [] }).success).toBe(false);
-    expect(bulkResetSchema.safeParse({ serviceId: ID, garageIds: [ID], fields: ["price", "minutes"] }).success).toBe(true);
   });
 });

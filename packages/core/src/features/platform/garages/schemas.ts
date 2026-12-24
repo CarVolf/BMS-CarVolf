@@ -86,10 +86,6 @@ export const planStepSchema = z.object({
   planId: z.uuid("Choose a plan."),
   cycle: z.enum(BILLING_CYCLES),
   startTrial: z.boolean(),
-  /** Unused since every service of a ticked category is copied; kept so older clients still validate. */
-  serviceIds: z.array(z.uuid()).max(2000).default([]),
-  /** Service categories ticked in the wizard. Absent means every category the plan offers. */
-  categoryIds: z.array(z.uuid()).max(500).optional(),
 });
 
 export const preferencesSchema = z.object({
@@ -209,9 +205,3 @@ export const garageBranchSchema = z.object({
 });
 export type GarageBranchInput = z.input<typeof garageBranchSchema>;
 export type GarageBranchValues = z.output<typeof garageBranchSchema>;
-
-/** Services tab: the service categories the garage offers (the rest stay out of its catalogue). */
-export const garageServiceCategoriesSchema = z.object({
-  categoryIds: z.array(z.uuid()).min(1, "Tick at least one service category.").max(500),
-});
-export type GarageServiceCategoriesInput = z.input<typeof garageServiceCategoriesSchema>;

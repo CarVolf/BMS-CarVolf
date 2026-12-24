@@ -126,7 +126,7 @@ const input = (over: Partial<ProvisionInput> = {}): ProvisionInput => ({
     pincode: "302015",
   },
   team: { owner: { name: "Mahesh Sharma", email: "Mahesh@Example.test", phone: "98290 12345" }, members: [] },
-  plan: { planId: "0190a1b2-0000-7000-8000-000000000002", cycle: "monthly", startTrial: true, serviceIds: [] },
+  plan: { planId: "0190a1b2-0000-7000-8000-000000000002", cycle: "monthly", startTrial: true },
   preferences: { requiresApproval: false },
   ...over,
 });

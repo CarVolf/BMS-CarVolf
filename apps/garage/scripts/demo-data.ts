@@ -286,7 +286,7 @@ async function main() {
   const svcRows = await db
     .select({ id: s.garageService.id, name: s.garageService.name, price: s.garageService.price, minutes: s.garageService.minutes })
     .from(s.garageService)
-    .where(eq(s.garageService.garageId, garageId));
+    .where(and(eq(s.garageService.garageId, garageId), isNull(s.garageService.serviceMasterId)));
   const services = new Map(svcRows.map((r) => [r.name, r]));
   const bays = await db.select({ id: s.bay.id, name: s.bay.name }).from(s.bay).where(eq(s.bay.garageId, garageId));
   const suppliers = await db.select({ id: s.supplier.id, name: s.supplier.name }).from(s.supplier).where(eq(s.supplier.garageId, garageId));

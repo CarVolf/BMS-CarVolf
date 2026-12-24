@@ -63,8 +63,7 @@ export async function previewImport(raw: Input): Promise<ActionResult<ImportRepo
   }
   try {
     await db.transaction(async (tx) => {
-      // Garages' copies of services are left alone in a preview.
-      throw new Rollback(await runImportIn(tx, ctx, p.data.kind, p.data.grid, { sync: false }));
+      throw new Rollback(await runImportIn(tx, ctx, p.data.kind, p.data.grid));
     });
   } catch (err) {
     if (err instanceof Rollback) return { ok: true, data: err.report };
@@ -93,7 +92,7 @@ export async function runImport(raw: Input): Promise<ActionResult<{ imported: bo
   let report: ImportReport;
   try {
     report = await db.transaction(async (tx) => {
-      const r = await runImportIn(tx, ctx, kind, grid, { sync: true });
+      const r = await runImportIn(tx, ctx, kind, grid);
       if (r.fileError || r.errors.length) throw new Rollback(r);
       if (r.added || r.updated) {
         await logPlatformActivity(tx, ctx, null, {

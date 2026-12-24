@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@bms-carvolf/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@bms-carvolf/ui/dialog";
-import { Textarea } from "@bms-carvolf/ui/textarea";
 import { FormField } from "@/components/forms/form-field";
+import { ReasonSelect } from "@/components/forms/reason-select";
+import { REASONS } from "@bms-carvolf/core/config/reasons";
 import { resetAdminMfa } from "@bms-carvolf/core/features/platform/admins/actions";
 
 /** Admin Users: reset someone's two-step sign-in after a lost phone (Super Admins; the server checks too). */
@@ -48,7 +49,7 @@ export function ResetMfaDialog({ row, open, onClose }: { row: { id: string; name
         </DialogHeader>
         <form id="reset-mfa-form" method="post" noValidate onSubmit={submit} className="flex flex-col gap-4">
           <FormField label="Reason" required error={error ?? undefined} help="Saved in the console activity log.">
-            {(p) => <Textarea {...p} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lost phone, confirmed on a video call" />}
+            {(p) => <ReasonSelect {...p} value={reason} onChange={setReason} reasons={REASONS.resetMfa} />}
           </FormField>
         </form>
         <DialogFooter>

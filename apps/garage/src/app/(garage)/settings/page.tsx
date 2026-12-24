@@ -10,13 +10,16 @@ import { getSettingsData } from "@bms-carvolf/core/features/settings/queries";
 import { AddTaxRateButton, TaxRatesTable } from "@/features/settings/tax-rates";
 import { AlertsForm } from "@/features/settings/alerts-form";
 import { WorkflowForm } from "@/features/settings/workflow-form";
-import { can } from "@bms-carvolf/authorization/access";
+import { can, hasFeature } from "@bms-carvolf/authorization/access";
 import { requireModule } from "@bms-carvolf/core/server/auth/session";
 import { listRoles } from "@bms-carvolf/core/features/staff/queries";
 import { NewRoleButton, RolesTable } from "@/features/staff/roles-table";
 import { BackupsPanel } from "@/features/backup/backups-panel";
 import { getBackupsData } from "@bms-carvolf/core/features/backup/queries";
 import { DRIVE_RESULTS } from "@bms-carvolf/core/features/backup/constants";
+import { AddServiceButton, ServicesTable } from "@/features/settings/services";
+import { listOwnServices, servicePartOptions } from "@bms-carvolf/core/features/services/queries";
+import { TableToolbar } from "@/components/data-table/table-toolbar";
 import { SupportCodeCard } from "@/features/settings/support-code-card";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -24,7 +27,7 @@ export const metadata: Metadata = { title: "Settings" };
 // Backups → Back Up Now and Restore run as server actions of this page and can take minutes.
 export const maxDuration = 300;
 
-type Tab = "workflow" | "roles" | "tax" | "numbering" | "alerts" | "backups" | "support";
+type Tab = "workflow" | "roles" | "services" | "tax" | "numbering" | "alerts" | "backups" | "support";
 
 /*
  * Settings sub-tabs are links (?tab=), so the open tab's button sits in the same row as the tabs
@@ -41,6 +44,9 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
   // Support Access: the garage's own admin issues the code CarVolf support needs; never in support mode.
   const canSupportCode = can(ctx.access, "settings", "settings") && !ctx.support;
   const canConfigure = can(ctx.access, "settings", "settings");
+  // Services: only while a Super Admin has them on (Garage Features). CarVolf support looks, the garage edits.
+  const servicesOn = hasFeature(ctx.access, "job_services");
+  const canEditServices = canConfigure && !ctx.support;
 
   const sp = await searchParams;
   if (sp.tab === "sync") redirect(sp.section === "roles" || sp.section === "tax" ? `/settings?tab=${sp.section}` : "/settings");
@@ -49,6 +55,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
     // Service workflow (Check-In, Inspections, QC) and numbering are set by CarVolf, in support mode only.
     ...(ctx.support ? [{ value: "workflow" as const, label: "Workflow" }] : []),
     ...(canManageRoles ? [{ value: "roles" as const, label: "Roles" }] : []),
+    ...(servicesOn ? [{ value: "services" as const, label: "Services" }] : []),
     { value: "tax", label: "Tax" },
     ...(ctx.support ? [{ value: "numbering" as const, label: "Numbering" }] : []),
     // Alerts: CarVolf's defaults apply; support mode can still change a garage's own choices.
@@ -59,20 +66,28 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
   // ?tab= opens a tab directly; otherwise the first one.
   const tab = visible.find((t) => t.value === sp.tab)?.value ?? visible[0]!.value;
 
-  const [data, roles, backups] = await Promise.all([
+  const [data, roles, backups, services, partOptions] = await Promise.all([
     tab === "workflow" || tab === "tax" || tab === "numbering" || tab === "alerts" ? getSettingsData() : Promise.resolve(null),
     tab === "roles" ? listRoles() : Promise.resolve([]),
     tab === "backups" ? getBackupsData(ctx.garage.id) : Promise.resolve(null),
+    tab === "services" ? listOwnServices() : Promise.resolve([]),
+    tab === "services" && canEditServices ? servicePartOptions() : Promise.resolve([]),
   ]);
 
+  const q = tab === "services" && typeof sp.q === "string" ? sp.q.trim().toLowerCase() : "";
+  const shownServices = q ? services.filter((s) => [s.name, s.category, s.sacCode].some((x) => x?.toLowerCase().includes(q))) : services;
+  const serviceCategories = [...new Set(services.flatMap((s) => (s.category ? [s.category] : [])))];
+
   const action =
-    tab === "roles" ? <NewRoleButton roles={roles.map((r) => ({ id: r.id, name: r.name }))} /> : tab === "tax" && canConfigure ? <AddTaxRateButton /> : undefined;
+    tab === "roles" ? <NewRoleButton roles={roles.map((r) => ({ id: r.id, name: r.name }))} /> : tab === "services" && canEditServices && services.length > 0 ? (
+      <AddServiceButton categories={serviceCategories} parts={partOptions} />
+    ) : tab === "tax" && canConfigure ? <AddTaxRateButton /> : undefined;
 
   return (
     <>
-      <PageHeader title="Settings" description="Roles, GST rates and backups." />
+      <PageHeader title="Settings" description={servicesOn ? "Roles, services, GST rates and backups." : "Roles, GST rates and backups."} />
       <PageTabs section="settings" access={ctx.access} label="Settings" />
-      <TabsRow actions={action}>
+      <TabsRow actions={action} filters={services.length > 0 ? <TableToolbar inline placeholder="Service, category or SAC" /> : undefined}>
         <QueryTabs param="tab" label="Settings sections" value={tab} tabs={visible} className="mb-0" />
       </TabsRow>
 
@@ -81,6 +96,12 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
       {tab === "roles" && (
         <Card className="gap-0 py-0">
           <RolesTable rows={roles} />
+        </Card>
+      )}
+
+      {tab === "services" && (
+        <Card className="gap-0 py-0">
+          <ServicesTable rows={shownServices} all={services} parts={partOptions} canEdit={canEditServices} />
         </Card>
       )}
 

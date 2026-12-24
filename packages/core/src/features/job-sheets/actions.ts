@@ -18,6 +18,7 @@ import { addJobEvent, checkInVehicle, findOpenJob, JobError, lockJob, setJobStag
 import { lockVehicleOwner, OwnershipError, transferOwnership } from "../vehicles/ownership";
 import { formLines, priceEstimate, resolveDiscount, subtotalOf } from "../estimates/schemas";
 import { createServiceOrderSchema, type CreateServiceOrderInput, type CreateServiceOrderValues, type Party } from "./create-schema";
+import { isOwnService } from "../services/scope";
 import { PurchaseOrderError } from "../inventory/purchase-orders/service";
 import { createWorkOrder, WorkOrderError, type PricedLineDraft } from "./service";
 import {
@@ -412,7 +413,7 @@ export async function addLine(id: string, input: AddLineInput): Promise<ActionRe
         const [s] = await tx
           .select({ id: garageService.id, name: garageService.name, taxRate: garageService.taxRate })
           .from(garageService)
-          .where(and(eq(garageService.id, v.garageServiceId), eq(garageService.garageId, garageId), eq(garageService.isActive, true)));
+          .where(liveInGarage(garageService, garageId, isOwnService, eq(garageService.id, v.garageServiceId), eq(garageService.isActive, true)));
         if (!s) throw new WorkOrderError("That service isn't in the catalogue.");
         line = { kind: "service", garageServiceId: s.id, description: s.name, quantity: v.quantity, unitPrice: v.unitPrice, discount: v.discount, taxRate: s.taxRate };
       } else if (v.kind === "part" && !v.partId) {

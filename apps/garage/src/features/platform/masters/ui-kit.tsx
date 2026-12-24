@@ -51,7 +51,7 @@ export function DeleteDialog({
   noun: string;
   description: string;
   onClose: () => void;
-  action: (id: string, force?: boolean) => Promise<ActionResult>;
+  action: (id: string, force?: boolean) => Promise<ActionResult<unknown>>;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
