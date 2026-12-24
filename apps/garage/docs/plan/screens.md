@@ -220,7 +220,7 @@ One sidebar entry, **Job Cards**, with tabs in flow order: Check-In* · Inspecti
   - One row per component: Result (OK / Attention / Issue, segmented), Condition (picking a condition preselects the action: Worn → Replace), Action, Part (from inventory when Replace), Photo, Remarks. Add item.
   - Live side panel: **"Will create job card: 2 tasks · 1 part"** with the list.
 - **Type:** Pre-Service / Insurance Survey / Pre-Delivery / Diagnostics / Full. **Priority:** Low / Medium / High.
-- **Complete:** creates the job card (tasks from actioned items, parts from Replace) and reserves stock; job → in_service.
+- **Complete:** creates the job card (tasks from actioned items, parts from Replace) and reserves stock; job → in_service. While the visit has a draft or sent estimate it creates none: job → estimate, and approving the estimate opens the job card.
 - **Tablet-first:** 40px controls, large segmented results, camera capture.
 - **Data:** `inspection`, `inspection_item`, `attachment`, `work_order*`.
 
@@ -228,6 +228,7 @@ One sidebar entry, **Job Cards**, with tabs in flow order: Check-In* · Inspecti
 *`/estimates`, `/estimates/new`, `/estimates/[id]` · `estimates` · service advisor*
 
 - **List stats:** Open · Awaiting Approval · Approved (30 days) · Avg. Value.
+- **Tabs:** Open (default: draft, awaiting approval and expired, on open visits) · Draft · Awaiting Approval · Expired · Approved · Rejected · All. An estimate stays under Open until the customer decides; approval moves the work to its job card and the estimate to Approved.
 - **Table:** Estimate No. (+ version) · Job ID · Customer & Vehicle · Labour · Parts · Total · Status · Valid Until; search.
 - **Builder:**
   - Customer & vehicle block (add vehicle inline).

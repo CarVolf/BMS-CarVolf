@@ -7,6 +7,7 @@ import { adjustStock, readLevel } from "@bms-carvolf/core/server/inventory/stock
 import { toMilli } from "@bms-carvolf/core/lib/quantity";
 import { INSPECTION_SECTIONS } from "@bms-carvolf/core/config/checklists";
 import { checkInVehicle, returnWithoutRepair, type ServiceActor } from "@bms-carvolf/core/features/jobs/service";
+import { approveEstimate, createEstimate, sendEstimate } from "@bms-carvolf/core/features/estimates/service";
 import { completeInspection, InspectionError, saveInspectionDraft, startInspection } from "@bms-carvolf/core/features/inspections/service";
 import { inspectionStats } from "@bms-carvolf/core/features/inspections/queries";
 import { saveInspectionSchema, type InspectionItemInput } from "@bms-carvolf/core/features/inspections/schemas";
@@ -158,6 +159,35 @@ describe.skipIf(!url)("check-in → inspection → job card (integration)", () =
     // Completed inspections are read-only.
     await expect(db.transaction((tx) => saveInspectionDraft(tx, ctx, ins!.id, parse(filled)))).rejects.toThrow(InspectionError);
     await expect(db.transaction((tx) => completeInspection(tx, ctx, ins!.id, parse(filled)))).rejects.toThrow(InspectionError);
+  });
+
+  it("holds the job card while the visit's estimate waits for the customer; approval opens it", async () => {
+    for (const [i, send] of [false, true].entries()) {
+      const [v] = await db
+        .insert(schema.vehicle)
+        .values({ garageId, customerId, make: "Tata", model: "Nexon", registrationNo: `MH-14-EF-770${i}`, registrationKey: `MH14EF770${i}`, qrToken: `qe-${stamp}-${i}` })
+        .returning();
+      const j = await checkIn(v!.id);
+      const ins = await db.transaction((tx) => startInspection(tx, ctx, j.id, { type: "pre_service", priority: "medium" }));
+      const quote = { discountMode: "amount" as const, discountValue: "", withGst: true, notes: null, lines: [{ kind: "labour" as const, garageServiceId: null, partId: null, description: "Brake service labour", quantity: "1", unitPrice: 600_00, taxRate: 1800, minutes: 60 }] };
+      const e = await db.transaction((tx) => createEstimate(tx, { ...ctx, staff: null } as never, j.id, quote, send));
+      const rows = asInput(await items(ins.id)).map((r) => ({ ...r, result: "ok" as const, condition: "good" as const, action: "no_action" as const }));
+      const worn = rows.findIndex((r) => r.component === "Front Brake Pads");
+      const filled: InspectionItemInput[] = rows.map((r, n) => (n === worn ? { ...r, result: "issue", condition: "worn", action: "replace", partId: pads } : r));
+      const before = await level(pads);
+
+      const done = await db.transaction((tx) => completeInspection(tx, ctx, ins.id, parse(filled)));
+      expect(done).toMatchObject({ workOrder: null, existingWorkOrder: null, awaitingEstimate: { id: e.id } });
+      expect((await jobRow(j.id)).stage).toBe("estimate");
+      expect(await level(pads)).toEqual(before);
+      const cards = () => db.select().from(schema.workOrder).where(eq(schema.workOrder.jobId, j.id));
+      expect(await cards()).toHaveLength(0);
+
+      if (!send) await db.transaction((tx) => sendEstimate(tx, ctx, e.id));
+      await db.transaction((tx) => approveEstimate(tx, ctx, e.id));
+      expect(await cards()).toMatchObject([{ source: "estimate", sourceEstimateId: e.id }]);
+      expect((await jobRow(j.id)).stage).toBe("in_service");
+    }
   });
 
   it("RWR from check-in and from inspection; the return visit links back", async () => {

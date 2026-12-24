@@ -27,7 +27,7 @@ export default async function InspectionsPage({ searchParams }: { searchParams: 
 
   return (
     <>
-      <PageHeader title="Inspections" description="Checklists; completing one opens the job card." />
+      <PageHeader title="Inspections" description="Checklists; completing one opens the job card unless an estimate awaits approval." />
       <PageTabs
 section="service_order" access={ctx.access} label="Job Cards" />
       <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">

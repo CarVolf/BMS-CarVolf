@@ -104,7 +104,7 @@ function StartInspectionDialog({
         <form method="post" onSubmit={submit} className="flex flex-col gap-5" noValidate>
           <DialogHeader>
             <DialogTitle>Send {jobNumber} to Inspection</DialogTitle>
-            <DialogDescription>Opens the standard checklist. Completing it creates the job card.</DialogDescription>
+            <DialogDescription>Opens the standard checklist. Completing it creates the job card, unless an estimate is waiting for approval.</DialogDescription>
           </DialogHeader>
           <div className="grid gap-5 sm:grid-cols-2">
             <FormField label="Type" required>

@@ -5,6 +5,7 @@ import { db } from "../../server/db";
 import { inspection } from "@bms-carvolf/database/schema";
 import { assertCan, ForbiddenError } from "../../server/auth/session";
 import { StockError } from "../../server/inventory/stock";
+import { can } from "@bms-carvolf/authorization/access";
 import { fieldErrorsFrom, type ActionResult } from "../../lib/action";
 import { JobError, returnWithoutRepair } from "../jobs/service";
 import { WorkOrderError } from "../job-sheets/service";
@@ -40,7 +41,7 @@ export async function saveInspection(id: string, input: SaveInspectionInput): Pr
   }
 }
 
-export async function finishInspection(id: string, input: SaveInspectionInput): Promise<ActionResult<{ workOrderId: string | null }>> {
+export async function finishInspection(id: string, input: SaveInspectionInput): Promise<ActionResult<{ workOrderId: string | null; estimateId: string | null }>> {
   try {
     const ctx = await assertCan("inspections", "edit");
     if (!isUuid(id)) return { ok: false, message: GONE };
@@ -49,8 +50,10 @@ export async function finishInspection(id: string, input: SaveInspectionInput): 
     const r = await db.transaction((tx) => completeInspection(tx, ctx, id, parsed.data.items));
     const message = r.workOrder
       ? `${r.number} completed. Job card ${r.workOrder.number} opened${r.workOrder.pending ? `; ${r.workOrder.pending} ${r.workOrder.pending === 1 ? "part is" : "parts are"} short` : ""}.`
-      : `${r.number} completed.${r.existingWorkOrder ? ` Job card ${r.existingWorkOrder.number} is unchanged.` : ""}`;
-    return { ok: true, data: { workOrderId: r.workOrder?.id ?? r.existingWorkOrder?.id ?? null }, message };
+      : r.awaitingEstimate
+        ? `${r.number} completed. Add its findings to estimate ${r.awaitingEstimate.label}; the job card opens when the customer approves.`
+        : `${r.number} completed.${r.existingWorkOrder ? ` Job card ${r.existingWorkOrder.number} is unchanged.` : ""}`;
+    return { ok: true, data: { workOrderId: r.workOrder?.id ?? r.existingWorkOrder?.id ?? null, estimateId: r.awaitingEstimate && can(ctx.access, "estimates", "view") ? r.awaitingEstimate.id : null }, message };
   } catch (err) {
     return known(err);
   }

@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/layout/empty-state";
 import { formatDate, formatINR } from "@bms-carvolf/utils/format";
 import { EstimateStatusBadge } from "./status-badge";
 import type { EstimateListRow } from "@bms-carvolf/core/features/estimates/queries";
+import type { EstimateView } from "@bms-carvolf/core/features/estimates/schemas";
 import { ClearFiltersButton } from "@/components/data-table/clear-filters";
 import Link from "next/link";
 import { Button } from "@bms-carvolf/ui/button";
@@ -45,7 +46,7 @@ const columns: Columns<EstimateListRow> = [
   }),
 ];
 
-export function EstimatesTable({ rows, filtered, canCreate }: { rows: EstimateListRow[]; filtered: boolean; canCreate: boolean }) {
+export function EstimatesTable({ rows, view, searching, canCreate }: { rows: EstimateListRow[]; view: EstimateView; searching: boolean; canCreate: boolean }) {
   const router = useRouter();
   return (
     <DataTable
@@ -62,13 +63,21 @@ export function EstimatesTable({ rows, filtered, canCreate }: { rows: EstimateLi
         validUntil: { sortKey: "valid" },
       }}
       empty={
-        filtered ? (
-          <EmptyState icon={FileText} title="No estimates match" description="Try an estimate number, Job ID, customer, mobile or registration, or clear the status filter." action={<ClearFiltersButton />} />
+        searching ? (
+          <EmptyState icon={FileText} title="No estimates match" description="Try an estimate number, Job ID, customer, mobile or registration, or look under All." action={<ClearFiltersButton keep={["status"]} />} />
+        ) : view !== "open" && view !== "all" ? (
+          <EmptyState icon={FileText} title="No estimates with this status" description="Choose another tab to see the rest." />
         ) : (
           <EmptyState
             icon={FileText}
-            title="No estimates yet"
-            description={canCreate ? "Create one for a checked-in vehicle, or use Send to Estimate on the check-in." : "Estimates appear here once service advisors raise them."}
+            title={view === "open" ? "No open estimates" : "No estimates yet"}
+            description={
+              view === "open"
+                ? "Estimates stay here until the customer decides. Approved ones are on Job Cards and under Approved."
+                : canCreate
+                  ? "Create one for a checked-in vehicle, or use Send to Estimate on the check-in."
+                  : "Estimates appear here once service advisors raise them."
+            }
             action={
               canCreate ? (
                 <Button variant="outline" asChild><Link href="/estimates/new">Create Estimate</Link></Button>

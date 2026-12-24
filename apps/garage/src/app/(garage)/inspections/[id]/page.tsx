@@ -60,6 +60,7 @@ export default async function InspectionPage({ params }: { params: Promise<{ id:
       parts={parts}
       car={car}
       workOrder={data.workOrder}
+      awaitingEstimate={data.awaitingEstimate}
       readOnlyReason={readOnlyReason}
       can={{ edit: canEdit, rwr: canEdit && can(ctx.access, "rwr", "create") }}
       strip={<JobStrip job={data.job} />}
