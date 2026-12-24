@@ -23,7 +23,7 @@ const C = {
 };
 
 /**
- * Colour per kind of email: the button, links, label and the tinted band behind the illustration.
+ * Colour per kind of email: the button, links, label and the illustration's sky (its tint).
  * Accents pass AA (4.5:1) with white button text. scripts/email-art.mjs draws with the same colours.
  */
 export const EMAIL_THEMES = {
@@ -35,9 +35,13 @@ export const EMAIL_THEMES = {
 } as const;
 export type EmailTheme = (typeof EMAIL_THEMES)[keyof typeof EMAIL_THEMES];
 
-/** Illustrations in public/email (drawn by scripts/email-art.mjs) and the colour each one sets. */
+/**
+ * Illustrations in the garage app's public/email (drawn by its scripts/email-art.mjs: 600 × 240, edge to
+ * edge across the card) and the colour each one sets.
+ */
 export const EMAIL_ART = {
   invite: "teal",
+  console: "teal",
   password: "blue",
   update: "blue",
   approved: "green",
@@ -46,6 +50,7 @@ export const EMAIL_ART = {
   invoice: "blue",
   receipt: "green",
   checkin: "orange",
+  inspected: "blue",
   ready: "green",
   rating: "amber",
 } as const satisfies Record<string, keyof typeof EMAIL_THEMES>;
@@ -189,7 +194,7 @@ export function renderEmail(brand: EmailBrand, c: EmailContent): RenderedEmail {
 <tr><td style="background:${C.card};border:1px solid ${C.line};border-radius:16px;overflow:hidden">
 ${
   c.art
-    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="background:${t.tint};padding:24px 16px 8px"><img src="${esc(c.art.url)}" alt="" width="280" height="154" style="display:block;width:280px;max-width:100%;height:auto;border:0"></td></tr></table>${stripe}`
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="background:${t.tint};padding:0;line-height:0;font-size:0;border-radius:16px 16px 0 0"><img src="${esc(c.art.url)}" alt="" width="598" style="display:block;width:100%;height:auto;border:0;border-radius:16px 16px 0 0"></td></tr></table>${stripe}`
     : stripe
 }
 <div style="padding:28px 28px 32px">
