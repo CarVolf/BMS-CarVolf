@@ -10,19 +10,18 @@ import {
   garageService,
   garageSubscription,
   plan,
-  planService,
   role,
-  serviceCategory,
   staff,
   state,
   vehicle,
 } from "@bms-carvolf/database/schema";
+import { liveInGarage } from "@bms-carvolf/database/scope";
 import { requirePlatform } from "../../../server/auth/session";
 import { offsetOf, type ListParams } from "../../../lib/list-params";
 import { LIVE_SUBSCRIPTION_STATUSES, type BillingCycle } from "../../subscription/rules";
 import { garageUsage, liveSubscription } from "../../subscription/usage";
 import { readBrandColor } from "../../garage-profile/brand-color-store";
-import { activeMasterServices } from "../provision";
+import { isOwnService } from "../../services/scope";
 import type { GarageFilters, GarageStatus } from "./schemas";
 import { planOrder } from "../../subscription/plan-order";
 
@@ -178,24 +177,6 @@ export async function plansForConsole() {
 }
 export type ConsolePlan = Awaited<ReturnType<typeof plansForConsole>>[number];
 
-/** Master services each active plan may offer, for the wizard's service step. */
-export async function wizardServiceOptions() {
-  await requirePlatform("garages");
-  const [all, plans, restricted] = await Promise.all([
-    activeMasterServices(db),
-    db.select({ id: plan.id }).from(plan).where(eq(plan.isActive, true)),
-    db.select({ planId: planService.planId, serviceId: planService.serviceId }).from(planService),
-  ]);
-  const activeIds = new Set(all.map((s) => s.id));
-  const byPlan: Record<string, string[]> = {};
-  for (const p of plans) {
-    const rows = restricted.filter((r) => r.planId === p.id);
-    byPlan[p.id] = rows.length ? rows.map((r) => r.serviceId).filter((id) => activeIds.has(id)) : all.map((s) => s.id);
-  }
-  return { services: all.map((s) => ({ id: s.id, name: s.name, categoryId: s.categoryId, category: s.category, price: s.price })), byPlan };
-}
-export type WizardServiceOptions = Awaited<ReturnType<typeof wizardServiceOptions>>;
-
 // ---------- Detail ----------
 
 export async function getGarageHeader(id: string) {
@@ -287,6 +268,7 @@ export async function getGarageUsage(id: string) {
   return { usage, live };
 }
 
+/** Services tab: the services the garage set up for itself, read-only here. */
 export async function getGarageServices(id: string) {
   await requirePlatform("garages");
   return db
@@ -297,27 +279,10 @@ export async function getGarageServices(id: string) {
       price: garageService.price,
       minutes: garageService.minutes,
       isActive: garageService.isActive,
-      custom: sql<boolean>`${garageService.serviceMasterId} is null`,
     })
     .from(garageService)
-    .where(eq(garageService.garageId, id))
+    .where(liveInGarage(garageService, id, isOwnService))
     .orderBy(asc(garageService.category), asc(garageService.name));
-}
-
-/** Services tab: every Service Master category, its active services, and whether the garage offers it. */
-export async function getGarageServiceCategories(id: string) {
-  await requirePlatform("garages");
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return [];
-  return db
-    .select({
-      id: serviceCategory.id,
-      name: serviceCategory.name,
-      services: sql<number>`(select count(*) from service_master sm where sm.category_id = "service_category"."id" and sm.status = 'active')`.mapWith(Number),
-      // tenant-scope: this garage's exclusions only
-      offered: sql<boolean>`not exists (select 1 from garage_service_category_exclusion e where e.category_id = "service_category"."id" and e.garage_id = ${id}::uuid)`,
-    })
-    .from(serviceCategory)
-    .orderBy(asc(serviceCategory.sortOrder), asc(serviceCategory.name));
 }
 
 const hasPassword = sql<boolean>`exists (select 1 from ${account} where ${account.userId} = ${staff.userId} and ${account.providerId} = 'credential' and ${account.password} is not null)`;

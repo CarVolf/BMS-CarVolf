@@ -91,7 +91,7 @@ describe.skipIf(!url)("master import (integration, rolled back)", () => {
       for (const kind of kinds) {
         const { grid, rows } = await exported(tx, kind);
         expect(rows, kind).toBeGreaterThan(0);
-        const r = await engine.runImportIn(tx, ctx, kind, grid, { sync: false });
+        const r = await engine.runImportIn(tx, ctx, kind, grid);
         expect({ kind, fileError: r.fileError, errors: r.errors.slice(0, 3) }).toEqual({ kind, fileError: undefined, errors: [] });
         expect({ kind, added: r.added, updated: r.updated, unchanged: r.unchanged }).toEqual({ kind, added: 0, updated: 0, unchanged: rows });
       }
@@ -115,7 +115,7 @@ describe.skipIf(!url)("master import (integration, rolled back)", () => {
       };
       const wrong = blank("ZZ Wrong");
       wrong[col("Category")] = "No Such Category";
-      const r = await engine.runImportIn(tx, ctx, "inventory", [head!, changed, blank("ZZ New One"), blank("ZZ New Two"), wrong], { sync: false });
+      const r = await engine.runImportIn(tx, ctx, "inventory", [head!, changed, blank("ZZ New One"), blank("ZZ New Two"), wrong]);
       expect(r).toMatchObject({ updated: 1, added: 2, errors: [{ row: 5, column: "Category", message: "No Such Category isn't a part category in the Parts Master." }] });
       expect(r.notes.join(" ")).toMatch(/blank Part Number/);
       const numbers = (await tx.execute<{ n: string }>(sql`select part_number as n from inventory_master where name like 'ZZ New %' order by name`)).rows.map((x) => x.n);
@@ -133,7 +133,7 @@ describe.skipIf(!url)("master import (integration, rolled back)", () => {
         return head.map((h) => values[h] ?? "");
       };
       queries.length = 0;
-      const r = await engine.runImportIn(tx, ctx, "inventory", [head, row("ZZ Fit A"), row("ZZ Fit B"), row("ZZ Fit C")], { sync: false });
+      const r = await engine.runImportIn(tx, ctx, "inventory", [head, row("ZZ Fit A"), row("ZZ Fit B"), row("ZZ Fit C")]);
       expect(r).toMatchObject({ added: 3, errors: [] });
       expect(queries.filter((q) => /from "vehicle_model" left join "vehicle_make"/.test(q))).toHaveLength(1);
       const names = (await tx.execute<{ name: string }>(sql`select name from inventory_master where name like 'ZZ Fit %' order by name`)).rows.map((x) => x.name);
@@ -158,7 +158,7 @@ describe.skipIf(!url)("master import (integration, rolled back)", () => {
       // Read back the way the Import dialog reads an .xlsx: the first sheet, numbers as text.
       const cells = await readSheet<string>(Buffer.from(buildXlsx(book)), { parseNumber: (v: string) => v });
       const grid = format.trimGrid(cells.map((r) => r.map((v) => (v == null ? "" : String(v)))));
-      const ok = await engine.runImportIn(tx, ctx, "inventory", grid, { sync: false });
+      const ok = await engine.runImportIn(tx, ctx, "inventory", grid);
       expect({ fileError: ok.fileError, errors: ok.errors }).toEqual({ fileError: undefined, errors: [] });
       expect({ added: ok.added, updated: ok.updated }).toEqual({ added: 1, updated: 1 });
       const [saved] = (await tx.execute<{ c: string; b: string }>(sql`
@@ -171,11 +171,11 @@ describe.skipIf(!url)("master import (integration, rolled back)", () => {
       const fullCells = await readSheet<string>(Buffer.from(full.bytes), { parseNumber: (v: string) => v });
       const fullGrid = format.trimGrid(fullCells.map((r) => r.map((v) => (v == null ? "" : String(v)))));
       expect(fullGrid).toHaveLength(full.items + 1);
-      const same = await engine.runImportIn(tx, ctx, "inventory", fullGrid, { sync: false });
+      const same = await engine.runImportIn(tx, ctx, "inventory", fullGrid);
       expect({ errors: same.errors, added: same.added, updated: same.updated, unchanged: same.unchanged }).toEqual({ errors: [], added: 0, updated: 0, unchanged: full.items });
       const at = (h: string) => head.indexOf(h);
       const edited = fullGrid.map((r) => (r[at("Part Number")] === "ZZ-FIL-001" ? Object.assign([...r], { [at("MRP")]: "1300" }) : r));
-      const one = await engine.runImportIn(tx, ctx, "inventory", edited, { sync: false });
+      const one = await engine.runImportIn(tx, ctx, "inventory", edited);
       expect({ errors: one.errors, added: one.added, updated: one.updated }).toEqual({ errors: [], added: 0, updated: 1 });
       const [kept] = (await tx.execute<{ mrp: string; c: string; b: string; fits: number }>(sql`
         select i.mrp, c.name as c, b.name as b, (select count(*)::int from inventory_master_fit f where f.item_id = i.id) as fits
@@ -184,7 +184,7 @@ describe.skipIf(!url)("master import (integration, rolled back)", () => {
 
       // A name typed past the dropdown (or deleted from the master since the download) is refused on its row.
       const stale = [grid[0]!, row({ ...pick, Name: "ZZ Stale", Brand: "No Such Brand" }), row({ ...pick, Name: "ZZ Stale 2", Category: "No Such Category" })];
-      const bad = await engine.runImportIn(tx, ctx, "inventory", stale, { sync: false });
+      const bad = await engine.runImportIn(tx, ctx, "inventory", stale);
       expect(bad.errors).toEqual([
         { row: 2, column: "Brand", message: "No Such Brand isn't a brand in the Parts Master." },
         { row: 3, column: "Category", message: "No Such Category isn't a part category in the Parts Master." },
@@ -194,11 +194,11 @@ describe.skipIf(!url)("master import (integration, rolled back)", () => {
 
   it("refuses a file missing any column, so updates never blank fields it didn't carry", async () => {
     await inRollback(async (tx) => {
-      const partial = await engine.runImportIn(tx, ctx, "inventory", [["Part Number", "Name", "Type", "Unit", "GST %"], ["ZZ-FIL-001", "ZZ Oil Filter", "Part", "nos", "18"]], { sync: false });
+      const partial = await engine.runImportIn(tx, ctx, "inventory", [["Part Number", "Name", "Type", "Unit", "GST %"], ["ZZ-FIL-001", "ZZ Oil Filter", "Part", "nos", "18"]]);
       expect(partial.fileError).toMatch(/Category/);
       const [item] = (await tx.execute<{ c: string | null }>(sql`select category_id as c from inventory_master where part_number = 'ZZ-FIL-001'`)).rows;
       expect(item!.c).not.toBeNull();
-      const cities = await engine.runImportIn(tx, ctx, "cities", [["Name"], ["ZZ Town"]], { sync: false });
+      const cities = await engine.runImportIn(tx, ctx, "cities", [["Name"], ["ZZ Town"]]);
       expect(cities.fileError).toMatch(/State/);
     });
   });
@@ -206,10 +206,10 @@ describe.skipIf(!url)("master import (integration, rolled back)", () => {
   it("reads Excel-style cells: GST 0.18, a one-digit GST code, Yes/No, and the export's ' prefix", async () => {
     await inRollback(async (tx) => {
       await tx.execute(sql`insert into state (id, name, code, gst_code) select gen_random_uuid(), 'ZZ Five', 'ZF', '05' where not exists (select 1 from state where gst_code = '05')`);
-      const r = await engine.runImportIn(tx, ctx, "states", [header("states").map((h) => h.toLowerCase()), ["ZZ Test State", "ZW", "5", "no"]], { sync: false });
+      const r = await engine.runImportIn(tx, ctx, "states", [header("states").map((h) => h.toLowerCase()), ["ZZ Test State", "ZW", "5", "no"]]);
       // "5" is read as 05, which another state already uses.
       expect(r.errors[0]).toMatchObject({ row: 2, column: "GST Code" });
-      const cats = await engine.runImportIn(tx, ctx, "partCategories", [header("partCategories"), ["'-ZZ Dash Category", "", "0.18"]], { sync: false });
+      const cats = await engine.runImportIn(tx, ctx, "partCategories", [header("partCategories"), ["'-ZZ Dash Category", "", "0.18"]]);
       expect(cats).toMatchObject({ added: 1, errors: [] });
       const [row] = (await tx.execute<{ name: string; r: number }>(sql`select name, default_tax_rate as r from part_category_master where name like '%ZZ Dash%'`)).rows;
       expect({ name: row!.name, r: Number(row!.r) }).toEqual({ name: "-ZZ Dash Category", r: 1800 });
@@ -218,21 +218,8 @@ describe.skipIf(!url)("master import (integration, rolled back)", () => {
 
   it("refuses repeated rows and keeps the first", async () => {
     await inRollback(async (tx) => {
-      const dup = await engine.runImportIn(tx, ctx, "partBrands", [header("partBrands"), ["ZZ Brand", "No"], ["zz brand", "Yes"]], { sync: false });
+      const dup = await engine.runImportIn(tx, ctx, "partBrands", [header("partBrands"), ["ZZ Brand", "No"], ["zz brand", "Yes"]]);
       expect(dup).toMatchObject({ added: 1, errors: [{ row: 3 }] });
-    });
-  });
-
-  it("services: adds a category the master doesn't have", async () => {
-    await inRollback(async (tx) => {
-      const head = header("services");
-      const row = Object.fromEntries(head.map((h) => [h, ""])) as Record<string, string>;
-      Object.assign(row, { Category: "ZZ New Category", Name: "ZZ Wash", Price: "₹1,499.50", Minutes: "45", "GST %": "18%" });
-      const r = await engine.runImportIn(tx, ctx, "services", [head, head.map((h) => row[h]!)], { sync: false });
-      expect(r).toMatchObject({ added: 1, errors: [] });
-      expect(r.notes.join(" ")).toMatch(/ZZ New Category/);
-      const [s] = (await tx.execute<{ p: string; m: number; t: number }>(sql`select default_price as p, default_minutes as m, tax_rate as t from service_master where name = 'ZZ Wash'`)).rows;
-      expect({ p: Number(s!.p), m: Number(s!.m), t: Number(s!.t) }).toEqual({ p: 149950, m: 45, t: 1800 });
     });
   });
 });

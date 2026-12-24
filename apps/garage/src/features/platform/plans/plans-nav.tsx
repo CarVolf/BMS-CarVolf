@@ -4,7 +4,6 @@ import { PageTabs } from "@/components/layout/page-tabs";
 const TABS = [
   { href: "/admin/plans", label: "Catalogue" },
   { href: "/admin/plans/access", label: "Plan Access" },
-  { href: "/admin/plans/services", label: "Plan Services" },
   { href: "/admin/plans/subscriptions", label: "Subscriptions" },
   { href: "/admin/plans/addons", label: "Add-ons" },
 ];

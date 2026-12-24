@@ -243,6 +243,10 @@ Long forms warn before work is lost: `useUnsavedChanges(dirty)` (`src/components
 - `confirmDiscard()` resolves true at once when nothing is dirty; use it for any other custom close.
 - Skip it for one-field confirm dialogs (reject reason, void reason). A link that must never ask takes `data-unsaved-ignore`.
 
+### Reasons
+
+A field that asks for a reason is always a dropdown of set reasons (since 24 Dec 2026): `ReasonSelect` or `FormReasonSelect` (`src/components/forms/reason-select.tsx`) with a list from `packages/core/src/config/reasons.ts`. Other is added to every list and opens a box to type in.
+
 ### Tags
 
 `<StatusBadge tone="success">Paid</StatusBadge>`, a rounded rectangle (never a pill). Always take the tone and label from `status.ts`. Badges are not buttons; filters use chips.

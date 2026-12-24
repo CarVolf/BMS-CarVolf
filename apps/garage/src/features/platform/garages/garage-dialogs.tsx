@@ -11,6 +11,8 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { Input } from "@bms-carvolf/ui/input";
 import { Textarea } from "@bms-carvolf/ui/textarea";
 import { FormField } from "@/components/forms/form-field";
+import { FormReasonSelect } from "@/components/forms/reason-select";
+import { REASONS } from "@bms-carvolf/core/config/reasons";
 import { FormSelect, SelectInput } from "@/components/forms/fields";
 import { formatINR } from "@bms-carvolf/utils/format";
 import { BILLING_CYCLES, cycleFor, cycleOption, monthlyEquivalent, periodPrice, planCycles, type BillingCycle } from "@bms-carvolf/core/features/subscription/rules";
@@ -110,9 +112,9 @@ export function ApproveDialog({ garage, open, onOpenChange }: DialogProps) {
 }
 
 const STATUS_COPY = {
-  active: { title: "Activate", button: "Activate Garage", description: "The garage team can sign in and work again." },
-  inactive: { title: "Deactivate", button: "Deactivate Garage", description: "Nobody at the garage can open it until it's activated again. Data is kept." },
-  suspended: { title: "Suspend", button: "Suspend Garage", description: "Blocks the garage, for example over unpaid dues or misuse. Data is kept." },
+  active: { title: "Activate", button: "Activate Garage", description: "The garage team can sign in and work again.", reasons: REASONS.garageActive },
+  inactive: { title: "Deactivate", button: "Deactivate Garage", description: "Nobody at the garage can open it until it's activated again. Data is kept.", reasons: REASONS.garageInactive },
+  suspended: { title: "Suspend", button: "Suspend Garage", description: "Blocks the garage, for example over unpaid dues or misuse. Data is kept.", reasons: REASONS.garageSuspended },
 } as const;
 
 export function StatusDialog({ garage, status, open, onOpenChange }: DialogProps & { status: "active" | "inactive" | "suspended" }) {
@@ -148,7 +150,7 @@ export function StatusDialog({ garage, status, open, onOpenChange }: DialogProps
           )}
         >
           <FormField label="Reason" required={status !== "active"} error={form.formState.errors.reason?.message} help="Saved in the garage's activity log.">
-            {(p) => <Textarea {...p} {...form.register("reason")} rows={3} />}
+            {(p) => <FormReasonSelect {...p} control={form.control} name="reason" reasons={STATUS_COPY[status].reasons} maxLength={500} />}
           </FormField>
           <FormError message={error} />
         </form>
@@ -298,7 +300,7 @@ export function CancelSubscriptionDialog({ garage, planName, open, onOpenChange 
           onSubmit={form.handleSubmit((v) => run(() => cancelGarageSubscription(garage.id, v), () => onOpenChange(false)))}
         >
           <FormField label="Reason" required error={form.formState.errors.reason?.message}>
-            {(p) => <Textarea {...p} {...form.register("reason")} rows={3} />}
+            {(p) => <FormReasonSelect {...p} control={form.control} name="reason" reasons={REASONS.cancelSubscription} maxLength={500} />}
           </FormField>
           <FormError message={error} />
         </form>
@@ -451,7 +453,7 @@ export function GarageLifecycleDialog({
         >
           {mode === "archive" && (
             <FormField label="Reason" required error={errors.reason?.message} help="Saved in the garage's history.">
-              {(p) => <Textarea {...p} {...form.register("reason")} rows={2} />}
+              {(p) => <FormReasonSelect {...p} control={form.control} name="reason" reasons={REASONS.archiveGarage} maxLength={500} />}
             </FormField>
           )}
           <FormField

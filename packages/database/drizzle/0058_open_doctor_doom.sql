@@ -1,0 +1,1 @@
+ALTER TABLE "garage_service" ADD COLUMN "deleted_at" timestamp with time zone;

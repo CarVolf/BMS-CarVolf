@@ -7,7 +7,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { Pencil } from "lucide-react";
 import { Button } from "@bms-carvolf/ui/button";
-import { Checkbox } from "@bms-carvolf/ui/checkbox";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@bms-carvolf/ui/dialog";
 import { Input } from "@bms-carvolf/ui/input";
 import { Presence } from "@bms-carvolf/ui/presence";
@@ -16,7 +15,7 @@ import { FormField } from "@/components/forms/form-field";
 import { ComboboxInput, FormSelect } from "@/components/forms/fields";
 import { useUnsavedChanges } from "@/components/forms/use-unsaved-changes";
 import type { LocationOptions } from "@/features/master/locations";
-import { saveGarageBranch, saveGarageMember, saveGarageServiceCategories } from "./actions";
+import { saveGarageBranch, saveGarageMember } from "./actions";
 import { garageBranchSchema, garageMemberSchema, type GarageBranchInput, type GarageMemberInput } from "./schemas";
 
 type FieldErrors = Record<string, string[]> | undefined;
@@ -286,115 +285,5 @@ function BranchSheet({
         {unsaved.dialog}
       </SheetContent>
     </Sheet>
-  );
-}
-
-// ---------- Service categories ----------
-
-export type GarageServiceCategory = { id: string; name: string; services: number; offered: boolean };
-
-/** Services tab: tick the service categories the garage offers, or untick them to leave them out. */
-export function EditServiceCategoriesButton({ garageId, categories }: { garageId: string; categories: GarageServiceCategory[] }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
-        <Pencil />
-        Edit Categories
-      </Button>
-      <Presence open={open}>{(o) => <ServiceCategoriesDialog garageId={garageId} categories={categories} open={o} onOpenChange={setOpen} />}</Presence>
-    </>
-  );
-}
-
-function ServiceCategoriesDialog({
-  garageId,
-  categories,
-  open,
-  onOpenChange,
-}: {
-  garageId: string;
-  categories: GarageServiceCategory[];
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const initial = useMemo(() => categories.filter((c) => c.offered).map((c) => c.id), [categories]);
-  const [ticked, setTicked] = useState<string[]>(initial);
-  const dirty = ticked.length !== initial.length || ticked.some((id) => !initial.includes(id));
-  const unsaved = useUnsavedChanges(open && dirty && !pending);
-  const close = unsaved.guardOpenChange(onOpenChange);
-  const toggle = (ids: string[], on: boolean) => setTicked((cur) => (on ? [...new Set([...cur, ...ids])] : cur.filter((id) => !ids.includes(id))));
-
-  function submit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setError(null);
-    if (ticked.length === 0) {
-      setError("Tick at least one service category.");
-      return;
-    }
-    startTransition(async () => {
-      const r = await saveGarageServiceCategories(garageId, { categoryIds: ticked });
-      if (!r.ok) {
-        setError(r.fieldErrors ? (Object.values(r.fieldErrors as Record<string, string[]>)[0]?.[0] ?? r.message) : r.message);
-        return;
-      }
-      toast.success(r.message);
-      unsaved.markSaved();
-      onOpenChange(false);
-      router.refresh();
-    });
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={close}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Service Categories</DialogTitle>
-          <DialogDescription>
-            Ticked categories get every service the garage&apos;s plan offers in them. Unticking one switches its services off at the garage; old job cards and invoices keep them.
-          </DialogDescription>
-        </DialogHeader>
-        <form id="garage-service-categories-form" method="post" noValidate onSubmit={submit} className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-sm text-muted-foreground tabular-nums">
-              {ticked.length} of {categories.length} ticked
-            </p>
-            <div className="flex gap-2">
-              <Button type="button" size="sm" variant="ghost" onClick={() => toggle(categories.map((c) => c.id), true)}>
-                Select All
-              </Button>
-              <Button type="button" size="sm" variant="ghost" onClick={() => toggle(categories.map((c) => c.id), false)}>
-                Clear
-              </Button>
-            </div>
-          </div>
-          <div className="grid max-h-96 gap-2 overflow-y-auto rounded-md border border-border p-4 sm:grid-cols-2">
-            {categories.map((c) => (
-              <label key={c.id} className="flex items-center gap-2 text-sm text-foreground">
-                <Checkbox checked={ticked.includes(c.id)} onCheckedChange={(on) => toggle([c.id], Boolean(on))} />
-                <span className="min-w-0 truncate">{c.name}</span>
-                <span className="ml-auto tabular-nums text-muted-foreground">
-                  {c.services} {c.services === 1 ? "service" : "services"}
-                </span>
-              </label>
-            ))}
-          </div>
-          {error && (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          )}
-        </form>
-        <DialogFooter>
-          <DialogClose asChild><Button variant="ghost">Cancel</Button></DialogClose>
-          <Button type="submit" form="garage-service-categories-form" disabled={pending || !dirty}>
-            {pending ? "Saving…" : "Save Categories"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }

@@ -19,7 +19,6 @@ import {
   type BillingCycle,
 } from "../subscription/rules";
 import { garageUsage, liveSubscription } from "../subscription/usage";
-import { syncGarageServices } from "./masters/garage-sync";
 
 /*
  * Subscriptions. A garage has at most one live row (trialing / active / past_due); a plan change
@@ -111,8 +110,6 @@ export async function changePlan(
     })
     .returning({ id: garageSubscription.id });
   await syncGarageStatus(tx, g, status);
-  // The new plan's services: offered ones show (and missing ones are added), the rest hide.
-  await syncGarageServices(tx, garageId);
   await audit(tx, actor, garageId, {
     action: "update",
     entityType: "garage_subscription",

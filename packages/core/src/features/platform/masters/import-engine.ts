@@ -14,15 +14,12 @@ import {
   modelSpec,
   partBrandSpec,
   partCategorySpec,
-  serviceCategorySpec,
-  serviceSpec,
   stateSpec,
   variantSpec,
   vehicleOptionSpec,
 } from "./master-specs";
 import { saveMasterIn, type SaveSpec } from "./server";
 import {
-  categorySchema,
   citySchema,
   facilitySchema,
   INVENTORY_TYPES,
@@ -33,7 +30,6 @@ import {
   modelSchema,
   partBrandSchema,
   partCategorySchema,
-  serviceSchema,
   stateSchema,
   variantSchema,
   vehicleOptionSchema,
@@ -45,7 +41,7 @@ import { OPTION_LISTS } from "./vehicle-option-tables";
  * Master import: every row of the file goes through the same spec and saveMasterIn as a save
  * from the dialog, inside one transaction. A row updates the row its key matches (IMPORT_LISTS
  * → matchOn) and otherwise adds one; an import never renames or deletes. The preview runs the
- * whole import and rolls it back (garages' service copies aren't touched); the import itself
+ * whole import and rolls it back (nothing is kept); the import itself
  * runs it again and keeps it only when no row has an error.
  */
 
@@ -65,7 +61,6 @@ export type ImportReport = {
 type Cells = (header: string) => string;
 type Prepared = { key: string | null; spec: SaveSpec } | { errors: Omit<RowError, "row">[] } | { fields: Record<string, string[]> };
 type Preparer = (cell: Cells) => Promise<Prepared>;
-type Opts = { sync: boolean };
 
 const lower = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
 const statusOf = (v: string) => (v.trim() === "" ? "active" : v.trim().toLowerCase());
@@ -95,8 +90,8 @@ async function optionCodes(tx: Tx, kind: VehicleOptionKind) {
 }
 
 /** One preparer per list: reads the lookups once, then turns each row into a save spec. */
-const PREPARERS: Record<MasterListKind, (tx: Tx, ctx: PlatformContext, opts: Opts, notes: Map<string, string>) => Promise<Preparer>> = {
-  inventory: async (tx, _ctx, _opts, notes) => {
+const PREPARERS: Record<MasterListKind, (tx: Tx, ctx: PlatformContext, notes: Map<string, string>) => Promise<Preparer>> = {
+  inventory: async (tx, _ctx, notes) => {
     const items = await nameMap(tx, sql`select upper(part_number) as k, id from inventory_master`);
     const cats = await nameMap(tx, sql`select lower(name) as k, id from part_category_master`);
     const brands = await nameMap(tx, sql`select lower(name) as k, id from part_brand_master`);
@@ -187,43 +182,6 @@ const PREPARERS: Record<MasterListKind, (tx: Tx, ctx: PlatformContext, opts: Opt
       if (!parsed.success) return { fields: fieldErrorsFrom(parsed.error) };
       const key = lower(parsed.data.name);
       return { key, spec: facilitySpec(rows.get(key) ?? null, parsed.data) };
-    };
-  },
-
-  services: async (tx, ctx, opts, notes) => {
-    const cats = await nameMap(tx, sql`select lower(name) as k, id from service_category`);
-    const rows = await nameMap(tx, sql`select category_id || ':' || lower(name) as k, id from service_master`);
-    const added: string[] = [];
-    return async (cell) => {
-      const catName = cell("Category").replace(/\s+/g, " ");
-      let categoryId = catName ? cats.get(lower(catName)) : undefined;
-      if (catName && !categoryId) {
-        // A category not in the Service Master yet is added (Delete All removes categories too).
-        const cat = categorySchema.safeParse({ name: catName });
-        if (!cat.success) return bad("Category", cat.error.issues[0]?.message ?? "Check the category.");
-        const out = await saveMasterIn(tx, ctx, serviceCategorySpec(null, cat.data, opts));
-        if (!("created" in out)) return bad("Category", "fieldErrors" in out ? (Object.values(out.fieldErrors)[0]?.[0] ?? "Check the category.") : "Check the category.");
-        categoryId = out.created;
-        cats.set(lower(catName), categoryId);
-        added.push(cat.data.name);
-        notes.set("categories", `Adds ${added.length === 1 ? "a service category" : `${added.length} service categories`}: ${added.join(", ")}.`);
-      }
-      const bp = gstToBp(cell("GST %"));
-      const parsed = serviceSchema.safeParse({
-        categoryId: categoryId ?? "",
-        name: cell("Name"),
-        description: cell("Description"),
-        sacCode: cell("SAC Code"),
-        price: rupeesCell(cell("Price")),
-        minutes: cell("Minutes"),
-        timeUnit: "min",
-        taxRate: bp === null || Number.isNaN(bp) ? cell("GST %") || undefined : bp,
-        status: statusOf(cell("Status")),
-        parts: [],
-      });
-      if (!parsed.success) return { fields: fieldErrorsFrom(parsed.error) };
-      const key = `${parsed.data.categoryId}:${lower(parsed.data.name)}`;
-      return { key, spec: serviceSpec(rows.get(key) ?? null, parsed.data, { keepParts: true, sync: opts.sync }) };
     };
   },
 
@@ -347,7 +305,7 @@ function columnErrors(kind: MasterListKind, fields: Record<string, string[]>): O
  * Run an import of `grid` (the file's rows, header first) inside `tx`. The caller decides whether
  * the transaction is kept. Rows are numbered as a spreadsheet shows them (the header is row 1).
  */
-export async function runImportIn(tx: Tx, ctx: PlatformContext, kind: MasterListKind, grid: string[][], opts: Opts): Promise<ImportReport> {
+export async function runImportIn(tx: Tx, ctx: PlatformContext, kind: MasterListKind, grid: string[][]): Promise<ImportReport> {
   const report: ImportReport = { rows: 0, added: 0, updated: 0, unchanged: 0, errors: [], notes: [] };
   const list = IMPORT_LISTS[kind];
   // Keep spreadsheet row numbers: index in the file + 1.
@@ -375,7 +333,7 @@ export async function runImportIn(tx: Tx, ctx: PlatformContext, kind: MasterList
   report.rows = data.length;
   if (data.length === 0) return { ...report, fileError: "The file has a header row but no rows under it." };
 
-  const prepare = await PREPARERS[kind](tx, ctx, opts, notes);
+  const prepare = await PREPARERS[kind](tx, ctx, notes);
   const seen = new Map<string, number>();
   for (const { cells, row } of data) {
     const cell: Cells = (h) => {

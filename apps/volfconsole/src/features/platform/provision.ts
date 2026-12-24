@@ -1,19 +1,14 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
   branch,
   city,
   garage,
-  garageService,
-  garageServiceCategoryExclusion,
   garageSubscription,
   plan,
-  planService,
   platformAdmin,
   role,
-  serviceCategory,
-  serviceMaster,
   staff,
   staffBranch,
   state,
@@ -139,35 +134,6 @@ const DEFAULT_TAX_RATES = [
   { category: "Tyres", hsnSac: "4011", rate: 1800, isDefault: false },
 ];
 
-/** Every active master service with its category, in catalogue order. */
-export async function activeMasterServices(conn: DbOrTx) {
-  return conn
-    .select({
-      id: serviceMaster.id,
-      name: serviceMaster.name,
-      categoryId: serviceCategory.id,
-      category: serviceCategory.name,
-      price: serviceMaster.defaultPrice,
-      minutes: serviceMaster.defaultMinutes,
-      sac: serviceMaster.sacCode,
-      taxRate: serviceMaster.taxRate,
-    })
-    .from(serviceMaster)
-    .innerJoin(serviceCategory, eq(serviceMaster.categoryId, serviceCategory.id))
-    .where(eq(serviceMaster.status, "active"))
-    .orderBy(asc(serviceCategory.sortOrder), asc(serviceMaster.name));
-}
-
-/** Master services a plan may offer: its plan_service rows when it has any, else every active master service. */
-export async function servicesForPlan(conn: DbOrTx, planId: string) {
-  // Sequential: conn is often a transaction.
-  const restricted = await conn.select({ id: planService.serviceId }).from(planService).where(eq(planService.planId, planId));
-  const rows = await activeMasterServices(conn);
-  if (restricted.length === 0) return rows;
-  const allowed = new Set(restricted.map((r) => r.id));
-  return rows.filter((r) => allowed.has(r.id));
-}
-
 /** Next CVG### after the highest default-style code in use. Call with the code lock held. */
 async function nextDefaultCode(tx: Tx): Promise<string> {
   const [row] = await tx
@@ -209,18 +175,6 @@ export async function provisionGarage(tx: Tx, ctx: PlatformContext, input: Provi
   if (p && limitBreaches({ branches: 1, staff: headcount, vehicles: 0, customers: 0, vehiclesThisMonth: 0, jobSheetsThisMonth: 0 }, p).length) {
     errors["team.members"] = [`${p.name} allows ${p.maxStaff} staff including the owner. Remove someone or choose a larger plan.`];
   }
-  // Every service the plan offers in the ticked categories (all of them when none are sent).
-  // Unticked categories are stored so the Service Master sync (garage-sync.ts) never adds them.
-  const offered = p ? await servicesForPlan(tx, p.id) : [];
-  const offeredCategories = [...new Set(offered.map((s) => s.categoryId))];
-  const ticked = new Set(planStep.categoryIds ?? offeredCategories);
-  if (p && [...ticked].some((id) => !offeredCategories.includes(id))) {
-    errors["plan.categoryIds"] = ["Some ticked categories aren't offered on this plan. Review the list."];
-  } else if (p && offeredCategories.length > 0 && ticked.size === 0) {
-    errors["plan.categoryIds"] = ["Tick at least one service category."];
-  }
-  const excludedCategories = offeredCategories.filter((id) => !ticked.has(id));
-
   const missingLogin = loginPeople(input).find((person) => !logins.some((l) => l.email === person.email));
   if (missingLogin) throw new Error(`provisionGarage: no prepared login for ${missingLogin.field}`);
   if (Object.keys(errors).length) throw new ProvisionError("Check the highlighted fields.", errors);
@@ -322,15 +276,6 @@ export async function provisionGarage(tx: Tx, ctx: PlatformContext, input: Provi
     currentPeriodEnd: trialEndsAt ?? periodEnd(now, planStep.cycle),
   });
 
-  const services = offered.filter((s) => ticked.has(s.categoryId));
-  if (excludedCategories.length) {
-    await tx.insert(garageServiceCategoryExclusion).values(excludedCategories.map((categoryId) => ({ garageId, categoryId })));
-  }
-  if (services.length) {
-    await tx.insert(garageService).values(
-      services.map((s) => ({ garageId, serviceMasterId: s.id, name: s.name, category: s.category, sacCode: s.sac, price: s.price, minutes: s.minutes, taxRate: s.taxRate })),
-    );
-  }
   await tx.insert(taxRate).values(DEFAULT_TAX_RATES.map((t) => ({ garageId, ...t })));
 
   await logPlatformActivity(tx, ctx, garageId, {
@@ -338,7 +283,7 @@ export async function provisionGarage(tx: Tx, ctx: PlatformContext, input: Provi
     entityType: "garage",
     entityId: garageId,
     summary: `Created ${basic.name} (${code}) on ${p!.name}, ${status === "pending" ? "waiting for approval" : status}`,
-    after: { code, status, planId: p!.id, plan: p!.name, cycle: planStep.cycle, trial, staff: headcount, services: services.length, excludedCategories },
+    after: { code, status, planId: p!.id, plan: p!.name, cycle: planStep.cycle, trial, staff: headcount },
   });
 
   return { garageId, code: code!, name: basic.name, status, invites };

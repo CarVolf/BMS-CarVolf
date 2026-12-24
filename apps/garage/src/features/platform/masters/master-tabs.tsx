@@ -6,7 +6,6 @@ type MasterTab = { area: PlatformArea; href: string; label: string };
 
 /** Master DB: one sidebar entry, one tab per master (src/app/admin/layout.tsx). */
 export const MASTER_TABS: MasterTab[] = [
-  { area: "service_master", href: "/admin/master/services", label: "Service Master" },
   { area: "vehicle_master", href: "/admin/master/vehicles", label: "Vehicle Master" },
   { area: "locations", href: "/admin/master/locations", label: "Location Master" },
   { area: "service_master", href: "/admin/master/facilities", label: "Facility Master" },

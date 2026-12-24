@@ -11,7 +11,7 @@ config({ path: [".env.local", ".env"] });
 import type { InventorySeed } from "./lib/masters";
 
 async function main() {
-  const { and, eq } = await import("drizzle-orm");
+  const { and, eq, isNull } = await import("drizzle-orm");
   const { db } = await import("@bms-carvolf/core/server/db");
   const s = await import("@bms-carvolf/database/schema");
   const { auth } = await import("@bms-carvolf/core/server/auth/auth");
@@ -110,15 +110,16 @@ async function main() {
   // A driver without a login (staff records don't need accounts).
   await db.insert(s.staff).values({ garageId, employeeCode: "EMP-0009", name: "Ramesh Kumar", phone: "+919811122233", designation: "Driver", isDriver: true }).onConflictDoNothing();
 
-  // Garage service catalogue from the master.
-  const masters = await db
-    .select({ id: s.serviceMaster.id, name: s.serviceMaster.name, category: s.serviceCategory.name, price: s.serviceMaster.defaultPrice, minutes: s.serviceMaster.defaultMinutes, sac: s.serviceMaster.sacCode })
-    .from(s.serviceMaster)
-    .innerJoin(s.serviceCategory, eq(s.serviceMaster.categoryId, s.serviceCategory.id));
-  await db
-    .insert(s.garageService)
-    .values(masters.map((m) => ({ garageId, serviceMasterId: m.id, name: m.name, category: m.category, sacCode: m.sac, price: m.price, minutes: m.minutes })))
-    .onConflictDoNothing();
+  // Demo garage's own services, as it would add them in Settings → Services (names from the old master list).
+  const ownServices = await db.$count(s.garageService, and(eq(s.garageService.garageId, garageId), isNull(s.garageService.serviceMasterId)));
+  if (ownServices === 0) {
+    const masters = await db
+      .select({ name: s.serviceMaster.name, category: s.serviceCategory.name, price: s.serviceMaster.defaultPrice, minutes: s.serviceMaster.defaultMinutes, sac: s.serviceMaster.sacCode })
+      .from(s.serviceMaster)
+      .innerJoin(s.serviceCategory, eq(s.serviceMaster.categoryId, s.serviceCategory.id));
+    const byName = new Map(masters.map((m) => [m.name.toLowerCase(), m]));
+    if (byName.size) await db.insert(s.garageService).values([...byName.values()].map((m) => ({ garageId, name: m.name, category: m.category, sacCode: m.sac, price: m.price, minutes: m.minutes })));
+  }
 
   // Default tax rates. Rates reflect GST after the Sept 2025 rationalisation; confirm with your CA.
   await db

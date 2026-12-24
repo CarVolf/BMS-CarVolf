@@ -5,6 +5,7 @@ import { db } from "./db";
 import { bay, garagePartBrand, garagePartCategory, garageService, garageSetting, role, taxRate } from "@bms-carvolf/database/schema";
 import { inGarage } from "@bms-carvolf/database/scope";
 import { byRoleOrder } from "@bms-carvolf/config/role-templates";
+import { isOffered } from "../features/services/scope";
 import { CONSOLE_CACHE_LIFE, GARAGE_CACHE_LIFE, garageCacheTags } from "./cache-tags";
 
 /*
@@ -50,11 +51,13 @@ export async function cachedTaxRates(garageId: string) {
 
 /**
  * The service catalogue a branch sees (garage-wide services plus the branch's own), active and
- * inactive, by category then name. Only the console writes garage_service, hence the short life.
+ * inactive, by category then name. Deleted services and the copies CarVolf used to give garages
+ * come back as inactive: no picker offers them, but an open estimate or draft invoice that uses one
+ * still finds its name.
  */
 export async function cachedServiceCatalogue(garageId: string, branchId: string) {
   "use cache";
-  cacheLife(CONSOLE_CACHE_LIFE);
+  cacheLife(GARAGE_CACHE_LIFE);
   cacheTag(...garageCacheTags(garageId, "services"));
   return db
     .select({
@@ -66,7 +69,7 @@ export async function cachedServiceCatalogue(garageId: string, branchId: string)
       priceIncludesTax: garageService.priceIncludesTax,
       minutes: garageService.minutes,
       taxRate: garageService.taxRate,
-      isActive: garageService.isActive,
+      isActive: isOffered,
     })
     .from(garageService)
     .where(and(eq(garageService.garageId, garageId), or(isNull(garageService.branchId), eq(garageService.branchId, branchId))))

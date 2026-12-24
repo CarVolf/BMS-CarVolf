@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
+import { and, eq, ne, or, sql } from "drizzle-orm";
 import type { z } from "zod";
 import {
   city,
@@ -8,23 +8,17 @@ import {
   inventoryMasterFit,
   partBrandMaster,
   partCategoryMaster,
-  serviceCategory,
-  serviceMaster,
-  serviceMasterPart,
   state,
   vehicleMake,
   vehicleModel,
   vehicleVariant,
 } from "@bms-carvolf/database/schema";
 import { partNumberPrefix, suggestPartNumber } from "../../inventory/parts/stock-helpers";
-import { fromMilli, toMilli } from "../../../lib/quantity";
 import type { Tx } from "../../../server/db/types";
-import { syncGarageCopies } from "./garage-sync";
 import { nameWithModels, vehicleModelLabels } from "../../../server/inventory/model-labels";
 import { MASTER_TAGS, UUID_RE, type SaveSpec } from "./server";
 import { optionProblem, OPTION_LISTS } from "./vehicle-option-tables";
 import {
-  categorySchema,
   citySchema,
   facilitySchema,
   inventoryItemSchema,
@@ -33,8 +27,6 @@ import {
   optionCodeFrom,
   partBrandSchema,
   partCategorySchema,
-  rupeesInputToPaise,
-  serviceSchema,
   stateSchema,
   variantSchema,
   vehicleOptionSchema,
@@ -197,98 +189,7 @@ export const citySpec = (id: string | null, v: Out<typeof citySchema>): SaveSpec
   },
 });
 
-// ---------- Services ----------
-
-/** `sync` false (an import's preview) leaves garages' copies alone. */
-export const serviceCategorySpec = (id: string | null, v: Out<typeof categorySchema>, opts: { sync?: boolean } = {}): SaveSpec => ({
-  table: serviceCategory,
-  entityType: "service_category",
-  noun: "category",
-  id,
-  // New categories go to the end of the list.
-  values: id ? { name: v.name } : { name: v.name, sortOrder: sql`coalesce((select max(${serviceCategory.sortOrder}) + 1 from ${serviceCategory}), 0)` },
-  label: v.name,
-  audit: { name: v.name },
-  // A rename carries into every garage's copy of the category's services (garage-sync.ts).
-  children: async (tx, categoryId) => {
-    if (!id || opts.sync === false) return null;
-    const rows = await tx.select({ id: serviceMaster.id }).from(serviceMaster).where(eq(serviceMaster.categoryId, categoryId));
-    const synced = await syncGarageCopies(tx, rows.map((r) => r.id));
-    return synced.updated || synced.added ? { garagesUpdated: synced.updated, garagesAdded: synced.added } : null;
-  },
-  conflict: async (tx) => {
-    const [dup] = await tx
-      .select({ id: serviceCategory.id })
-      .from(serviceCategory)
-      .where(and(sql`lower(${serviceCategory.name}) = lower(${v.name})`, notSelf(serviceCategory.id, id)))
-      .limit(1);
-    return dup ? { name: [`${v.name} already exists.`] } : null;
-  },
-});
-
-/**
- * `keepParts`: leave the service's part types as they are (an import has no column for them).
- * `sync` false (an import's preview) leaves garages' copies alone.
- */
-export function serviceSpec(id: string | null, v: Out<typeof serviceSchema>, opts: { keepParts?: boolean; sync?: boolean } = {}): SaveSpec {
-  const values = {
-    categoryId: v.categoryId,
-    name: v.name,
-    description: v.description,
-    sacCode: v.sacCode,
-    defaultPrice: rupeesInputToPaise(v.price),
-    defaultMinutes: Number(v.minutes),
-    taxRate: v.taxRate,
-    status: v.status,
-  };
-  return {
-    table: serviceMaster,
-    entityType: "service_master",
-    noun: "service",
-    id,
-    // A new service goes to the end of its category's drag order.
-    values: id ? values : { ...values, sortOrder: sql`(select coalesce(max(${serviceMaster.sortOrder}) + 1, 0) from ${serviceMaster} where ${serviceMaster.categoryId} = ${v.categoryId})` },
-    audit: values,
-    label: v.name,
-    children: async (tx, serviceId) => {
-      const parts = opts.keepParts ? null : await replaceServiceParts(tx, serviceId, v.parts);
-      if (opts.sync === false) return parts;
-      // Every garage's copy follows the master (garage-sync.ts).
-      const synced = await syncGarageCopies(tx, [serviceId]);
-      const garages = synced.updated || synced.added ? { garagesUpdated: synced.updated, garagesAdded: synced.added } : null;
-      return parts || garages ? { ...parts, ...garages } : null;
-    },
-    conflict: async (tx) => {
-      const cats = opts.keepParts ? [] : v.parts.map((p) => p.partCategoryId);
-      if (cats.length) {
-        const found = await tx.select({ id: partCategoryMaster.id }).from(partCategoryMaster).where(inArray(partCategoryMaster.id, cats));
-        if (found.length !== new Set(cats).size) return { parts: ["A part type no longer exists. Choose again."] };
-      }
-      const [cat] = await tx.select({ id: serviceCategory.id }).from(serviceCategory).where(eq(serviceCategory.id, v.categoryId));
-      if (!cat) return { categoryId: ["This category no longer exists."] };
-      const [dup] = await tx
-        .select({ id: serviceMaster.id })
-        .from(serviceMaster)
-        .where(and(eq(serviceMaster.categoryId, v.categoryId), sql`lower(${serviceMaster.name}) = lower(${v.name})`, notSelf(serviceMaster.id, id)))
-        .limit(1);
-      return dup ? { name: [`This category already has ${v.name}.`] } : null;
-    },
-  };
-}
-
-/** Replace a master service's part types; returns the change for the audit entry, or null. */
-async function replaceServiceParts(tx: Tx, serviceId: string, parts: { partCategoryId: string; quantity: string }[]) {
-  const before = await tx
-    .select({ partCategoryId: serviceMasterPart.partCategoryId, quantity: serviceMasterPart.quantity })
-    .from(serviceMasterPart)
-    .where(eq(serviceMasterPart.serviceId, serviceId))
-    .orderBy(asc(serviceMasterPart.sortOrder));
-  const key = (rows: { partCategoryId: string; quantity: string }[]) => rows.map((r) => `${r.partCategoryId}:${fromMilli(toMilli(r.quantity))}`).join(",");
-  if (key(before) === key(parts)) return null;
-  await tx.delete(serviceMasterPart).where(eq(serviceMasterPart.serviceId, serviceId));
-  if (parts.length) await tx.insert(serviceMasterPart).values(parts.map((p, i) => ({ serviceId, partCategoryId: p.partCategoryId, quantity: fromMilli(toMilli(p.quantity)), sortOrder: i })));
-  return { parts: parts.map((p) => ({ partCategoryId: p.partCategoryId, quantity: p.quantity })) };
-}
+// ---------- Facilities ----------
 
 /** Facility Master. Branches store facility names, so a rename is carried into every branch that lists it. */
 export function facilitySpec(id: string | null, v: Out<typeof facilitySchema>): SaveSpec {

@@ -109,8 +109,8 @@ async function seedGarage(spec: GarageSpec, planCode: string) {
   await db.query(`create temp table adv on commit drop as select row_number() over (order by s.employee_code) - 1 as idx, s.id from staff s join role r on r.id = s.role_id where s.garage_id = $1 and r.key = 'cco'`, [g]);
   await prep("adv", "idx");
   await run("bays", `insert into bay (garage_id, branch_id, name, sort_order) select $1, tb.id, 'Bay ' || i, i from tb, generate_series(1, 6) i`, [g]);
-  await run("garage services", `insert into garage_service (garage_id, service_master_id, name, category, sac_code, price, minutes)
-    select $1, m.id, m.name, c.name, m.sac_code, m.default_price, m.default_minutes from service_master m join service_category c on c.id = m.category_id`, [g]);
+  await run("garage services", `insert into garage_service (garage_id, name, category, sac_code, price, minutes)
+    select $1, m.name, c.name, m.sac_code, m.default_price, m.default_minutes from service_master m join service_category c on c.id = m.category_id`, [g]);
   await db.query(`create temp table tsvc on commit drop as select row_number() over (order by id) - 1 as idx, id, name, price from garage_service where garage_id = $1`, [g]);
   await prep("tsvc", "idx");
   const S = (await db.query("select count(*)::int n from tsvc")).rows[0].n as number;

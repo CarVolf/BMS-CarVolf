@@ -49,8 +49,8 @@ export const MODULES = [
   { key: "delivery", label: "Ready to Deliver", group: "service", href: "/delivery", release: 1 },
   { key: "rwr", label: "RWR", group: "service", href: "/rwr", release: 1 },
   { key: "completed", label: "Completed Jobs", group: "service", href: "/completed", release: 1 },
-  // Services section on Job Cards: off for every garage until a Super Admin turns it on (Garage Features).
-  { key: "job_services", label: "Job Card Services", group: "service", href: "/job-sheets", release: 1, feature: true, parent: "job_sheets" },
+  // The garage's own services (Settings → Services) and adding them to Job Cards: off until a Super Admin turns it on (Garage Features).
+  { key: "job_services", label: "Services", group: "service", href: "/job-sheets", release: 1, feature: true, parent: "job_sheets" },
   { key: "pick_drop", label: "Pick & Drop", group: "service", href: "/pick-drop", release: 2 },
   { key: "appointments", label: "Appointments", group: "service", href: "/appointments", release: 2 },
   { key: "workshop", label: "Workshop Monitor", group: "service", href: "/workshop", release: 3 },
@@ -87,7 +87,7 @@ export const MODULE_KEYS = MODULES.map((m) => m.key) as ModuleKey[];
 export const ALWAYS_ON: ModuleKey[] = MODULES.filter((m) => "alwaysOn" in m && m.alwaysOn).map((m) => m.key);
 /** Built in this release; used to hide unbuilt modules from navigation. */
 export const CURRENT_RELEASE = 1;
-/** Feature switches (see ModuleDef.feature). */
+/** Feature switches (see ModuleDef.feature). Only a Super Admin changes them in Garage Features. */
 export const FEATURE_KEYS: ModuleKey[] = MODULES.filter((m) => "feature" in m && m.feature).map((m) => m.key);
 /** Screens people open: every module except feature switches. */
 export const SCREEN_MODULES = MODULES.filter((m) => !("feature" in m && m.feature));
@@ -134,7 +134,8 @@ export const PLATFORM_AREAS = [
   { key: "plans", label: "Plans", href: "/admin/plans" },
   { key: "features", label: "Garage Features", href: "/admin/features" },
   { key: "vehicle_master", label: "Vehicle Master", href: "/admin/master/vehicles" },
-  { key: "service_master", label: "Service Master", href: "/admin/master/services" },
+  // The key is stored on admins; it opened Service Master too until garages took over their services.
+  { key: "service_master", label: "Facility Master", href: "/admin/master/facilities" },
   { key: "locations", label: "Locations", href: "/admin/master/locations" },
   { key: "parts_master", label: "Parts Master", href: "/admin/master/parts" },
   { key: "admins", label: "Admin Users", href: "/admin/users" },

@@ -172,7 +172,7 @@ Per-area rights, taken from the code (`assertPlatform` calls in `apps/volfconsol
 | `plans` | View plans, subscriptions, add-ons and plan access | Every change |
 | `features` | View; apply module state | none |
 | `vehicle_master` | View; add and edit makes, models and variants | Options tabs (fuel type, transmission, segment); force delete† |
-| `service_master` | View; categories, services, plan matrix | Delete service and offer services on plans† |
+| `service_master` | View facilities | Add, edit and delete facilities† |
 | `locations` | View; add and edit states and cities | Delete† |
 | `parts_master` | View; add and edit categories and brands | Delete† |
 | `admins` | View | Update admin; enable and disable; reset two-step sign-in; invite and resend invite\* |
@@ -279,7 +279,7 @@ One sub-tree per master area, each asserting its own area:
 | Paths | Source | area |
 |---|---|---|
 | `GET /master/vehicles/stats`, `POST /master/vehicles/{makes,models,variants}/search`, `POST`/`PUT`/`DELETE …/{makes,models,variants}[/{id}]`, `GET /master/vehicles/options`, `PUT`/`DELETE /master/vehicles/options/{kind}/{id}` | `vehicle-queries`, `vehicle-actions`, `vehicle-option-*` | vehicle_master (options: SA) |
-| `GET /master/services/categories`, `POST /master/services/search`, `GET /master/services/{id}`, `POST`/`PUT`/`DELETE …/categories[/{id}]` and `…/services[/{id}]`, `POST /master/services/categories/{id}/move`, `PUT /master/services/{id}/plans/{planId}` | `service-queries`, `service-actions` | service_master |
+| Service Master paths: not to be built. Garages manage their own services since 24 Dec 2026 (Settings → Services) | — | service_master |
 | `POST /master/locations/search` (one route, `kind`), `GET /master/locations/states` (picker), `POST`/`PUT`/`DELETE /master/locations/{states,cities}[/{id}]` (built) | `location-queries`, `location-actions` | locations (delete: SA) |
 | `POST /master/parts/{categories,brands}/search`, `POST`/`PUT`/`DELETE …/{categories,brands}[/{id}]` | `parts-queries`, `parts-actions` | parts_master |
 

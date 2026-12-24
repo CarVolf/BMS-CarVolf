@@ -83,7 +83,6 @@ export type VariantInput = z.input<typeof variantSchema>;
 
 /** Master lists a Super Admin can clear with "Delete All" (delete-all.ts). */
 export const DELETE_ALL_KINDS = [
-  "services",
   "facilities",
   "makes",
   "models",
@@ -118,91 +117,6 @@ export const optionCodeFrom = (name: string) =>
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_+|_+$/g, "")
     .slice(0, 40);
-
-// ---------- Services ----------
-
-export const categorySchema = z.object({ name: name("category name", 60) });
-export type CategoryInput = z.input<typeof categorySchema>;
-
-export const TIME_UNITS = ["min", "hr"] as const;
-export type TimeUnit = (typeof TIME_UNITS)[number];
-
-/** "90" min → 90; "1.5" hr → 90. Null when it isn't a number or doesn't come to whole minutes. */
-export function toMinutes(value: string, unit: TimeUnit): number | null {
-  const s = value.trim();
-  if (unit === "min") return /^\d+$/.test(s) ? Number(s) : null;
-  if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
-  const m = Number(s) * 60;
-  return Number.isInteger(Math.round(m * 1000) / 1000) ? Math.round(m) : null;
-}
-
-/** How the form shows a stored time: whole hours in hours, anything else in minutes. */
-export function timeForForm(minutes: number): { minutes: string; timeUnit: TimeUnit } {
-  return minutes >= 60 && minutes % 60 === 0 ? { minutes: String(minutes / 60), timeUnit: "hr" } : { minutes: String(minutes), timeUnit: "min" };
-}
-
-/** One part type a master service uses: a shared part category and how many (3 decimals at most). */
-export const masterPartSchema = z.object({
-  partCategoryId: uuid("Choose the part type."),
-  quantity: z
-    .string()
-    .trim()
-    .refine((s) => /^\d{1,6}(\.\d{1,3})?$/.test(s) && Number(s) > 0, "Enter a quantity above 0, e.g. 1 or 3.5."),
-});
-export type MasterPartInput = z.input<typeof masterPartSchema>;
-
-export const serviceSchema = z.object({
-  categoryId: uuid("Choose the category."),
-  name: name("service name", 100),
-  description: optionalText(300, "Keep the description under 300 characters."),
-  sacCode: z
-    .string()
-    .trim()
-    .optional()
-    .transform((s) => (s ? s : null))
-    .refine((s) => s === null || /^\d{4,8}$/.test(s), "SAC is 4 to 8 digits, e.g. 9987."),
-  /** Rupees as typed; stored in paise. */
-  price: z
-    .string()
-    .trim()
-    .min(1, "Enter the default price.")
-    .refine((s) => /^\d{1,7}(\.\d{1,2})?$/.test(s.replace(/,/g, "")), "Enter an amount in rupees, e.g. 1499 or 1499.50."),
-  /** The time as typed, in `timeUnit`; stored as whole minutes. */
-  minutes: z.string().trim().min(1, "Enter the time."),
-  timeUnit: z.enum(TIME_UNITS).default("min"),
-  taxRate: gstRate,
-  status,
-  /** Part types the service uses; garages pick their own stock part for each. */
-  parts: z.array(masterPartSchema).max(20, "Keep it to 20 part types.").default([]),
-})
-  .superRefine((v, ctx) => {
-    const seen = new Set<string>();
-    v.parts.forEach((p, i) => {
-      if (seen.has(p.partCategoryId)) ctx.addIssue({ code: "custom", path: ["parts", i, "partCategoryId"], message: "This part type is already listed." });
-      seen.add(p.partCategoryId);
-    });
-    const total = toMinutes(v.minutes, v.timeUnit);
-    if (total === null) ctx.addIssue({ code: "custom", path: ["minutes"], message: v.timeUnit === "hr" ? "Enter hours as a number, e.g. 2 or 1.5." : "Enter whole minutes, e.g. 45." });
-    else if (total < 5 || total > 14400) ctx.addIssue({ code: "custom", path: ["minutes"], message: "Enter a time between 5 minutes and 240 hours." });
-  })
-  .transform(({ timeUnit, ...v }) => ({ ...v, minutes: toMinutes(v.minutes, timeUnit)! }));
-export type ServiceInput = z.input<typeof serviceSchema>;
-
-/** Plans → Plan Services: tick or clear a set of services (the rows on screen) for one plan. */
-export const bulkPlanServicesSchema = z.object({
-  planId: uuid("This plan no longer exists."),
-  serviceIds: z.array(z.uuid()).min(1, "No services to change.").max(500, "Change at most 500 services at a time."),
-  enabled: z.boolean(),
-});
-export type BulkPlanServicesInput = z.input<typeof bulkPlanServicesSchema>;
-
-export const OVERRIDE_FIELDS = ["price", "minutes"] as const;
-export const bulkResetSchema = z.object({
-  serviceId: uuid("Unknown service."),
-  garageIds: z.array(z.uuid()).min(1, "Select at least one garage.").max(500, "Reset at most 500 garages at a time."),
-  fields: z.array(z.enum(OVERRIDE_FIELDS)).min(1, "Choose price, time or both."),
-});
-export type BulkResetInput = z.input<typeof bulkResetSchema>;
 
 // ---------- Locations ----------
 

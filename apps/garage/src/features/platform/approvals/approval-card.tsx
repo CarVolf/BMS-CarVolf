@@ -13,6 +13,8 @@ import { Presence } from "@bms-carvolf/ui/presence";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@bms-carvolf/ui/table";
 import { Textarea } from "@bms-carvolf/ui/textarea";
 import { FormField } from "@/components/forms/form-field";
+import { ReasonSelect } from "@/components/forms/reason-select";
+import { REASONS } from "@bms-carvolf/core/config/reasons";
 import { formatDateTime } from "@bms-carvolf/utils/format";
 import { cn } from "@bms-carvolf/ui/utils";
 import { NEW_TAB } from "@bms-carvolf/core/lib/new-tab";
@@ -315,7 +317,7 @@ function RejectDialog({ card, open, onClose }: { card: Card; open: boolean; onCl
     e.preventDefault();
     if (preparing) return;
     if (note.trim().length < 3) {
-      setError("Enter why the change is rejected.");
+      setError("Choose why the change is rejected.");
       return;
     }
     startTransition(async () => {
@@ -341,7 +343,7 @@ function RejectDialog({ card, open, onClose }: { card: Card; open: boolean; onCl
         <form id={`reject-${card.id}`} method="post" onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <FormField label="Reason" required error={error ?? undefined}>
             {(p) => (
-              <Textarea {...p} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={3} placeholder="GSTIN belongs to a different legal entity" />
+              <ReasonSelect {...p} value={note} onChange={setNote} reasons={REASONS.rejectChange} maxLength={500} />
             )}
           </FormField>
           <AttachmentField id={`reject-file-${card.id}`} file={file} onChange={(f) => { setFile(f); setFileError(null); }} onPreparing={setPreparing} error={fileError} />

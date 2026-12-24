@@ -10,8 +10,9 @@ import { Ban, IndianRupee, Pencil, Printer, RotateCcw, Send } from "lucide-react
 import { Button } from "@bms-carvolf/ui/button";
 import { Presence } from "@bms-carvolf/ui/presence";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@bms-carvolf/ui/dialog";
-import { Textarea } from "@bms-carvolf/ui/textarea";
 import { FormField } from "@/components/forms/form-field";
+import { FormReasonSelect } from "@/components/forms/reason-select";
+import { REASONS } from "@bms-carvolf/core/config/reasons";
 import { IssueInvoiceDialog } from "./issue-invoice-dialog";
 import { RecordPaymentDialog } from "@/features/payments/record-payment-dialog";
 import type { PayableInvoice } from "@bms-carvolf/core/features/payments/schemas";
@@ -136,7 +137,7 @@ function VoidDialog({ invoiceId, label, isJob, open, onOpenChange }: Props & { o
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const form = useForm<VoidInput>({ resolver: zodResolver(voidSchema, undefined, { raw: true }) as never, defaultValues: { reason: "" } });
-  const { register, handleSubmit, setError, formState } = form;
+  const { handleSubmit, setError, formState } = form;
 
   function submit(values: VoidInput) {
     startTransition(async () => {
@@ -164,7 +165,7 @@ function VoidDialog({ invoiceId, label, isJob, open, onOpenChange }: Props & { o
         </DialogHeader>
         <form id="void-form" method="post" onSubmit={handleSubmit(submit)} noValidate>
           <FormField label="Reason" required error={formState.errors.reason?.message}>
-            {(f) => <Textarea {...f} {...register("reason")} rows={3} placeholder="Billed to the wrong customer." />}
+            {(f) => <FormReasonSelect {...f} control={form.control} name="reason" reasons={REASONS.voidInvoice} />}
           </FormField>
         </form>
         <DialogFooter>

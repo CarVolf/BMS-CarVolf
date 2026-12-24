@@ -102,7 +102,7 @@ describe.skipIf(!url)("create job card (integration)", () => {
       branches: [{ id: branchId, name: "Test Branch", code: "T1", isPrimary: true }],
       memberships: [],
       platform: null,
-      // This garage has Job Card Services on (Garage Features); the next test checks it off.
+      // This garage has Services on (Garage Features); the next test checks it off.
       access: { modules: ["job_sheets", "job_services"], permissions: { job_sheets: ["view", "create"] } },
     };
   });
@@ -126,7 +126,7 @@ describe.skipIf(!url)("create job card (integration)", () => {
     expect(r.ok).toBe(false);
   });
 
-  it("refuses service lines when the garage doesn't have Job Card Services", async () => {
+  it("refuses service lines when the garage doesn't have Services on", async () => {
     auth.rights = new Set(["job_sheets.create"]);
     const ctx = auth.ctx as { access: { modules: string[] } };
     const access = ctx.access;
