@@ -17,6 +17,7 @@ import {
   periodPrice,
   trialEnd,
   type BillingCycle,
+  type PlanPrices,
 } from "../subscription/rules";
 import { garageUsage, liveSubscription } from "../subscription/usage";
 
@@ -121,6 +122,50 @@ export async function changePlan(
     after: { planId, plan: target.name, cycle, status, ...(opts.requestId ? { requestId: opts.requestId } : {}) },
   });
   return { subscriptionId: row!.id, status };
+}
+
+/**
+ * Follow a plan whose billing cycle the console changed: the garage stays on the plan and moves
+ * to `cycle` at the plan's new price. Between monthly and yearly the status, trial and period end
+ * are kept, so no garage loses days it paid for or gains a longer period it didn't. To or from
+ * infinite a new period starts now. Limits aren't checked: the plan is the one it already has.
+ */
+export async function followPlanCycle(tx: Tx, actor: SubscriptionActor, garageId: string, planId: string, prices: PlanPrices, cycle: BillingCycle): Promise<boolean> {
+  const g = await lockGarage(tx, actor, garageId);
+  const live = await liveSubscription(tx, garageId);
+  if (!live || live.planId !== planId || live.cycle === cycle) return false;
+  const now = new Date();
+  const restart = cycle === "infinite" || live.cycle === "infinite";
+  const status = restart ? ("active" as const) : live.status;
+  await tx
+    .update(garageSubscription)
+    // A period that already ended keeps its own end date.
+    .set({ status: "expired", currentPeriodEnd: live.currentPeriodEnd < now ? live.currentPeriodEnd : now })
+    .where(and(eq(garageSubscription.id, live.id), eq(garageSubscription.garageId, garageId)));
+  const [row] = await tx
+    .insert(garageSubscription)
+    .values({
+      garageId,
+      planId,
+      cycle,
+      status,
+      seats: live.seats,
+      price: periodPrice(prices, cycle),
+      trialEndsAt: restart ? null : live.trialEndsAt,
+      currentPeriodStart: restart ? now : live.currentPeriodStart,
+      currentPeriodEnd: restart ? periodEnd(now, cycle) : live.currentPeriodEnd,
+    })
+    .returning({ id: garageSubscription.id, price: garageSubscription.price, currentPeriodEnd: garageSubscription.currentPeriodEnd });
+  await syncGarageStatus(tx, g, status);
+  await audit(tx, actor, garageId, {
+    action: "update",
+    entityType: "garage_subscription",
+    entityId: row!.id,
+    summary: `Billing changed from ${label(live.planName, live.cycle)} to ${CYCLE_LABELS[cycle].toLowerCase()} with the plan`,
+    before: { planId, cycle: live.cycle, status: live.status, price: live.price, trialEndsAt: live.trialEndsAt, currentPeriodEnd: live.currentPeriodEnd },
+    after: { planId, cycle, status, price: row!.price, currentPeriodEnd: row!.currentPeriodEnd },
+  });
+  return true;
 }
 
 /** Add days to a running trial (from its end, or from today if it has lapsed). */
