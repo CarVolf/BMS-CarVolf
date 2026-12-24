@@ -29,6 +29,12 @@ describe("security headers", () => {
     expect(dev["upgrade-insecure-requests"]).toBeUndefined();
   });
 
+  it("lets the console load pictures, and nothing else, from the garage app: email previews use them", () => {
+    const off = directives(contentSecurityPolicy({ dev: false, https: true }));
+    const on = directives(contentSecurityPolicy({ dev: false, https: true, garageAppUrl: "https://garage.carvolf.com/" }));
+    expect(on).toEqual({ ...off, "img-src": [...off["img-src"]!, "https://garage.carvolf.com"] });
+  });
+
   it("sends HSTS only from a production https origin", () => {
     const keys = (o: Parameters<typeof securityHeaders>[0]) => securityHeaders(o).map((h) => h.key);
     expect(keys({ dev: false, prod: true, https: true })).toContain("Strict-Transport-Security");

@@ -464,7 +464,7 @@ flowchart TD
 | Control | Existing design |
 | --- | --- |
 | Transport | HTTPS; HSTS (1 year) in production |
-| CSP | `default-src 'self'`; scripts from self with `'unsafe-inline'` (required by streamed RSC payloads without nonces, chosen to keep partial prerendering); no remote scripts; images from self, data, blob and Vercel Blob; `frame-ancestors 'none'`; `form-action 'self'` |
+| CSP | `default-src 'self'`; scripts from self with `'unsafe-inline'` (required by streamed RSC payloads without nonces, chosen to keep partial prerendering); no remote scripts; images from self, data, blob, Vercel Blob and, on the console, the garage app (email previews); `frame-ancestors 'none'`; `form-action 'self'` |
 | Other headers | `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (camera self only for gate scanning), `Cross-Origin-Opener-Policy: same-origin`, no `X-Powered-By` |
 | Forms | `method="post"` so values never reach URLs; server actions are same-origin |
 | Secrets | Only in Vercel environment variables; validated by `env.ts`; never logged |
