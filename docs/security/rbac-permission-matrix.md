@@ -348,11 +348,13 @@ Support mode is now a row in `support_grant` (migration 0028), not a garage id i
   console and garage screens share one deployment. The grant table is the basis for the hand-over:
   the console would create the grant and pass a one-time token to the garage app.
 
-### Customer directory (built 21 Dec 2026, switched off)
+### Customer directory (built 21 Dec 2026, on in production since 24 Dec 2026)
 
 The console's Vehicles & Customers (the directory, `/admin/directory`) lists the vehicles and customers every garage added, for Super Admins. It
-reads across garages **without the garage's support code**, so it stays off
-(`CONSOLE_DIRECTORY_ENABLED` unset or `false`) until a DPDP and privacy-policy review signs it off.
+reads across garages **without the garage's support code**, so it is off unless
+`CONSOLE_DIRECTORY_ENABLED=true`, and production needed a DPDP and privacy-policy review first. The
+owner confirmed that sign-off on 24 Dec 2026, and the switch was turned on for Production on
+`volfconsole-carvolf` only. To turn it off, set it to `false` and redeploy the console.
 
 | | Rule | Where |
 |---|---|---|
