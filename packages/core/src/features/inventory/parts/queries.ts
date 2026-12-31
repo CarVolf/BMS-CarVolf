@@ -20,7 +20,7 @@ import {
   workOrderLine,
 } from "@bms-carvolf/database/schema";
 import { inGarage, liveInGarage } from "@bms-carvolf/database/scope";
-import { requireModule } from "../../../server/auth/session";
+import { requireModule, type GarageContext } from "../../../server/auth/session";
 import { offsetOf, type ListParams } from "../../../lib/list-params";
 import { getVehicleMaster } from "../../master/vehicle-master";
 import { availableOf, withRunningBalance } from "./stock-helpers";
@@ -272,9 +272,8 @@ export async function partFormOptions(): Promise<PartFormOptions> {
 
 export type AdjustablePart = { id: string; name: string; partNumber: string; category: string | null; unit: string; onHand: string; reserved: string };
 
-/** Live parts with their level in the active branch, for the Adjust Stock picker. */
-export async function adjustableParts(): Promise<AdjustablePart[]> {
-  const ctx = await requireModule("inventory");
+/** Live parts with their level in the active branch, for the Adjust Stock picker. Read when it opens (loadAdjustableParts). */
+export async function adjustableParts(ctx: Pick<GarageContext, "garage" | "branch">): Promise<AdjustablePart[]> {
   return db
     .select({ id: part.id, name: part.name, partNumber: part.partNumber, category: part.category, unit: part.unit, onHand: onHandSql, reserved: reservedSql })
     .from(part)

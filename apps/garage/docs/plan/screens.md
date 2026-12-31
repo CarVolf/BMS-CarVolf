@@ -230,8 +230,9 @@ One sidebar entry, **Job Cards**, with tabs in flow order: Check-In* · Inspecti
 - **List stats:** Open · Awaiting Approval · Approved (30 days) · Avg. Value.
 - **Tabs:** Open (default: draft, awaiting approval and expired, on open visits) · Draft · Awaiting Approval · Expired · Approved · Rejected · All. An estimate stays under Open until the customer decides; approval moves the work to its job card and the estimate to Approved.
 - **Table:** Estimate No. (+ version) · Job ID · Customer & Vehicle · Labour · Parts · Total · Status · Valid Until; search.
+- **Create Estimate** (`/estimates/new`, `estimates` create), vehicle first like Create Job Card (since 31 Dec 2026): Find Vehicle or Register New Vehicle, then the customer and who brought it, the visit (odometer*, source, work requested, service advisor), then the builder. Saves the visit (Job ID, at Estimate) and the estimate in one transaction; approval opens the job card. A vehicle already on an open visit links to that visit's estimate first; a second job needs the tick. **Choose an Open Job** (`?visits=1`) lists open visits, and `?job=<id>` opens the builder for one.
 - **Builder:**
-  - Customer & vehicle block (add vehicle inline).
+  - Customer & vehicle block.
   - Services table: from catalogue or custom (category, time, price).
   - Parts table: from inventory with live availability, or custom (qty, price).
   - Other charges, discount (₹/%), With/Without GST switch, notes.
@@ -251,7 +252,7 @@ One sidebar entry, **Job Cards**, with tabs in flow order: Check-In* · Inspecti
   - Progress bar: Received › In Progress › Quality Check (only with QC on) › Ready for Delivery › Completed.
   - Strip: elapsed time · est. remaining · checklist n/m · bay · engineer.
   - Repair Time (right column): Job Card to Completed, and Ready for Delivery to Delivered, each with its start and end; a span still open shows the time so far.
-  - Layout as in the reference, no tabs. Left: Tasks (done toggles) · Services · Parts Used (In Stock / Out of Stock tag, availability Reserved/Issued/Pending, PO badge) · Service & Other Charges · Payment Summary (totals and billing status) · Timeline. Right: Assign To (engineer, bay, expected delivery) · Quick Actions (Add Service, Add Part, Add Labour) · Inspection · Recommendations · Notes (work requested and workshop instructions).
+  - Layout as in the reference, no tabs. Left: Tasks (done toggles) · Services · Parts Used (In Stock / Out of Stock tag, availability Reserved/Issued/Pending, PO badge) · Service & Other Charges · Payment Summary (totals and billing status) · Timeline. Right: Assign To (engineer, bay, expected delivery) · Quick Actions (Add Service, Add Part, Add Labour; services and parts are read when the sheet opens, not with the page) · Inspection · Recommendations · Notes (work requested and workshop instructions).
   - Header: Job Card number with its status badge, vehicle and customer.
   - Header actions: Print, PDF, RWR, Pause/Resume, **Work Complete** (primary).
 - **Rules:** every stocked part gets a purchase order, in stock or not: the job card keeps one draft PO (default supplier, job card's branch) that follows its part lines until it is placed, and is cancelled when no part is left to order (parts removed, RWR, cancel). Receiving it restocks the shelf and fills any pending line. Without a default supplier the job card still saves, the timeline says so, and "Create PO" raises it later. A part out of stock → Pending (Out of Stock), enables "Pending for Parts"; Work Complete → awaiting QC, or with QC off → completed, locked, invoice drafted, visit Ready for Delivery (job event `work_completed` with `qcSkipped`); a sheet left awaiting QC after QC is switched off gets **Mark Completed**; completed sheets lock; Reopen (reason, manager right) unlocks services and parts.

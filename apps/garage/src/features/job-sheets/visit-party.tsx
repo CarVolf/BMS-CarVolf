@@ -263,7 +263,7 @@ export function OwnershipStep({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
-        <div role="radiogroup" aria-label="Who brought the vehicle" className={cn(segmentedTrack, "w-fit max-w-full flex-wrap")}>
+        <div role="radiogroup" aria-label="Who brought the vehicle" className={cn(segmentedTrack, "h-auto min-h-10 flex-wrap")}>
           {choices.map((c) => (
             <button
               key={c.value}
@@ -273,7 +273,7 @@ export function OwnershipStep({
               disabled={c.disabled}
               title={c.disabled ? "Changing a vehicle's owner needs the Vehicles edit right." : undefined}
               onClick={() => onParty(c.value)}
-              className={cn(segmentedItem, party === c.value && segmentedItemActive, c.disabled && "cursor-not-allowed opacity-50")}
+              className={cn(segmentedItem, "h-8", party === c.value && segmentedItemActive, c.disabled && "cursor-not-allowed opacity-50")}
             >
               {c.label}
             </button>

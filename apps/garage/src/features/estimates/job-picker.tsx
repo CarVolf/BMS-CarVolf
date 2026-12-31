@@ -10,19 +10,15 @@ import { estimateLabel } from "@bms-carvolf/core/features/estimates/schemas";
 import type { PickerJob } from "@bms-carvolf/core/features/estimates/queries";
 
 /** Open visits at the active branch. Each estimate belongs to one visit. */
-export function JobPicker({ jobs, branchName, canCheckIn }: { jobs: PickerJob[]; branchName: string; canCheckIn: boolean }) {
+export function JobPicker({ jobs, branchName }: { jobs: PickerJob[]; branchName: string }) {
   if (jobs.length === 0) {
     return (
       <Card className="py-0">
         <EmptyState
           icon={CarFront}
           title={`No open jobs at ${branchName}`}
-          description="An estimate is raised for a checked-in vehicle. Check the vehicle in first."
-          action={
-            canCheckIn ? (
-              <Button asChild><Link href="/check-in">Go to Check-In</Link></Button>
-            ) : undefined
-          }
+          description="Start from the vehicle instead: Create Estimate opens its Job ID too."
+          action={<Button asChild><Link href="/estimates/new">Create Estimate</Link></Button>}
         />
       </Card>
     );

@@ -17,7 +17,7 @@ import { adjustStockSchema, BULK_DELETE_LIMIT, CUSTOM_BRAND, partSchema, partToI
 import { getVehicleMaster } from "../../master/vehicle-master";
 import { nameWithModels, vehicleModelLabels } from "../../../server/inventory/model-labels";
 import { partNumberPrefix, partNumberPrefixFor, suggestPartNumber, type PartNumberSource } from "./stock-helpers";
-import { matchingPartIds, partNumbersWithPrefix, STOCK_FILTERS } from "./queries";
+import { adjustableParts, matchingPartIds, partNumbersWithPrefix, STOCK_FILTERS, type AdjustablePart } from "./queries";
 import { isUuid, GONE_RESULT } from "../../../lib/validation";
 
 function forbidden(err: unknown): ActionResult<never> {
@@ -622,6 +622,15 @@ export async function suggestPartNumberFor(source: PartNumberSource): Promise<Ac
   if (!prefix) return { ok: true, data: { partNumber: "" } };
   const existing = await partNumbersWithPrefix(ctx.garage.id, prefix);
   return { ok: true, data: { partNumber: suggestPartNumber(prefix, existing) } };
+}
+
+/** The Adjust Stock picker's parts, read when it opens rather than with every load of the catalogue page. */
+export async function loadAdjustableParts(): Promise<ActionResult<AdjustablePart[]>> {
+  try {
+    return { ok: true, data: await adjustableParts(await assertCan("inventory", "edit")) };
+  } catch (err) {
+    return forbidden(err);
+  }
 }
 
 /** Drawer values for editing a part from the catalogue list. */

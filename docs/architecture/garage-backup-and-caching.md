@@ -77,7 +77,7 @@ Locally, `tests/integration/reference-cache.test.ts` counts the queries each pag
 | Page loader | Queries, miss → hit | Mean ms, miss → hit |
 | --- | --- | --- |
 | Settings (`getSettingsData`) | 11 → 8 | 11.5 → 5.3 |
-| Job card edit options | 6 → 4 | 6.4 → 3.2 |
+| Job card edit options (before 31 Dec 2026; now bays and engineers only) | 6 → 4 | 6.4 → 3.2 |
 | Estimate line catalogue | 6 → 5 | 6.1 → 4.4 |
 | Staff add/edit sheet | 3 → 2 | 1.3 → 0.7 |
 | Branch detail | 3 → 2 | 3.5 → 2.9 |

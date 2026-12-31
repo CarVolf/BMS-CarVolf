@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { FormField } from "@/components/forms/form-field";
 import { ComboboxInput, SelectInput } from "@/components/forms/fields";
 import { ChargeDescription } from "@/features/estimates/charge-description";
+import { LoadOnOpen } from "@/components/forms/load-on-open";
 import { CatalogPicker, type CatalogGroup } from "@/components/forms/catalog-picker";
 import { Button } from "@bms-carvolf/ui/button";
 import { Checkbox } from "@bms-carvolf/ui/checkbox";
@@ -18,7 +19,7 @@ import { shortfallMilli, stockLabel, type StockOption } from "@bms-carvolf/core/
 import type { CarFit, PartFitment } from "@bms-carvolf/core/features/job-sheets/fitment";
 import { partSub, usePartFit } from "@/features/inventory/parts/part-fit";
 import { formatQty, fromMilli, toMilli } from "@bms-carvolf/core/lib/quantity";
-import { addLine } from "@bms-carvolf/core/features/job-sheets/actions";
+import { addLine, loadLineOptions } from "@bms-carvolf/core/features/job-sheets/actions";
 import { addLineSchema, GST_RATES, paiseToInput } from "@bms-carvolf/core/features/job-sheets/schemas";
 import { useSheetAction } from "./sheet-actions";
 
@@ -39,6 +40,11 @@ export type CataloguePart = { id: string; partNumber: string; name: string; cate
 
 type Mode = "service" | "part" | "labour";
 const TITLES: Record<Mode, string> = { service: "Add Service", part: "Add Part", labour: "Add Labour" };
+const HINTS: Record<Mode, string> = {
+  part: "Inventory parts are reserved now and issued at Work Complete. A typed name is an outside part, billed but not taken from stock.",
+  service: "Adds the service to Requested Service, with the parts it uses.",
+  labour: "Adds a labour charge. Labour is one price for the whole job.",
+};
 const GST_OPTIONS = GST_RATES.map((r) => ({ value: String(r), label: `${r / 100}% GST` }));
 
 /** Catalogue price before tax: a tax-inclusive service price is split back to the taxable amount. */
@@ -57,8 +63,13 @@ const safeMilli = (v: string) => {
 /** Job card section header buttons (Add Service, Add Part, Add Labour, Create PO): one fixed size. */
 export const SECTION_BUTTON = "w-32 shrink-0 justify-center";
 
+type LineFormProps = { woId: string; services: CatalogueService[]; parts: CataloguePart[]; car: CarFit | null; onDone: () => void };
+
+/** Labour needs no catalogue; services and parts are read when the sheet opens. */
+const NO_CATALOGUE = { services: [], parts: [], car: null };
+
 /** Add Service / Add Part / Add Labour, in the header of each job card section. */
-export function AddLineButton({ kind, woId, services, parts, car }: { kind: Mode; woId: string; services: CatalogueService[]; parts: CataloguePart[]; car: CarFit | null }) {
+export function AddLineButton({ kind, woId }: { kind: Mode; woId: string }) {
   const [open, setOpen] = useState(false);
   const Icon = kind === "service" ? Wrench : kind === "part" ? Package : Hammer;
   return (
@@ -69,14 +80,24 @@ export function AddLineButton({ kind, woId, services, parts, car }: { kind: Mode
       </Button>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent className="gap-0 p-6">
-          <AddLineForm mode={kind} woId={woId} services={services} parts={parts} car={car} onDone={() => setOpen(false)} />
+          <SheetHeader className="p-0 pb-6">
+            <SheetTitle>{TITLES[kind]}</SheetTitle>
+            <SheetDescription>{HINTS[kind]}</SheetDescription>
+          </SheetHeader>
+          {kind === "labour" ? (
+            <AddLineForm mode={kind} woId={woId} {...NO_CATALOGUE} onDone={() => setOpen(false)} />
+          ) : (
+            <LoadOnOpen load={() => loadLineOptions(woId, kind)} label={kind === "part" ? "Loading parts" : "Loading services"}>
+              {(options) => <AddLineForm mode={kind} woId={woId} {...options} onDone={() => setOpen(false)} />}
+            </LoadOnOpen>
+          )}
         </SheetContent>
       </Sheet>
     </>
   );
 }
 
-function AddLineForm({ mode, woId, services, parts, car, onDone }: { mode: Mode; woId: string; services: CatalogueService[]; parts: CataloguePart[]; car: CarFit | null; onDone: () => void }) {
+function AddLineForm({ mode, woId, services, parts, car, onDone }: LineFormProps & { mode: Mode }) {
   const { pending, run } = useSheetAction();
   const [itemId, setItemId] = useState("");
   const [description, setDescription] = useState("");
@@ -156,12 +177,6 @@ function AddLineForm({ mode, woId, services, parts, car, onDone }: { mode: Mode;
   const err = (k: string) => errors[k]?.[0];
   return (
     <>
-      <SheetHeader className="p-0 pb-6">
-        <SheetTitle>{TITLES[mode]}</SheetTitle>
-        <SheetDescription>
-          {mode === "part" ? "Inventory parts are reserved now and issued at Work Complete. A typed name is an outside part, billed but not taken from stock." : mode === "service" ? "Adds the service to Requested Service, with the parts it uses." : "Adds a labour charge. Labour is one price for the whole job."}
-        </SheetDescription>
-      </SheetHeader>
       <form id="add-line-form" method="post" noValidate onSubmit={submit} className="flex flex-1 flex-col gap-5 overflow-y-auto">
         {/* Two columns: the item (service, part or description) beside its first number, then the rest in pairs. */}
         <div className="grid grid-cols-2 gap-4">

@@ -75,7 +75,7 @@ export default async function JobSheetPage({ params }: PageProps<"/job-sheets/[i
   const data = await getJobSheet(id);
   if (!data) notFound();
   const { wo, job } = data;
-  const options = await jobSheetEditOptions(job.branchId, wo.jobId);
+  const options = await jobSheetEditOptions(job.branchId);
   const now = new Date();
 
   const canEdit = can(ctx.access, "job_sheets", "edit");
@@ -311,7 +311,7 @@ export default async function JobSheetPage({ params }: PageProps<"/job-sheets/[i
               <CardTitle>Services</CardTitle>
               {editable && servicesOn && (
                 <CardAction>
-                  <AddLineButton kind="service" woId={wo.id} services={options.services} parts={options.parts} car={options.car} />
+                  <AddLineButton kind="service" woId={wo.id} />
                 </CardAction>
               )}
             </CardHeader>
@@ -324,7 +324,7 @@ export default async function JobSheetPage({ params }: PageProps<"/job-sheets/[i
               {editable && (
                 <CardAction className="flex gap-2">
                   {unordered > 0 && canCreatePo && <CreatePoButton woId={wo.id} pendingCount={unordered} />}
-                  <AddLineButton kind="part" woId={wo.id} services={options.services} parts={options.parts} car={options.car} />
+                  <AddLineButton kind="part" woId={wo.id} />
                 </CardAction>
               )}
             </CardHeader>
@@ -341,7 +341,7 @@ export default async function JobSheetPage({ params }: PageProps<"/job-sheets/[i
               <CardTitle>Service & Other Charges</CardTitle>
               {editable && (
                 <CardAction>
-                  <AddLineButton kind="labour" woId={wo.id} services={options.services} parts={options.parts} car={options.car} />
+                  <AddLineButton kind="labour" woId={wo.id} />
                 </CardAction>
               )}
             </CardHeader>

@@ -31,7 +31,7 @@ import {
 import { requireModule, type GarageContext } from "../../server/auth/session";
 import { offsetOf, type ListParams } from "../../lib/list-params";
 import { getJobSummary, getJobTimeline } from "../jobs/queries";
-import { fittingCatalogue } from "./fitment";
+import { fitmentFor, fittingCatalogue } from "./fitment";
 import { fitOf, partFitIndex, vehicleFit } from "../inventory/parts/fit-queries";
 import { DATE_FILTERS, JOB_SHEET_TABS, WO_STATUSES, type DateFilter, type JobSheetTab, type WoStatus } from "./schemas";
 
@@ -341,24 +341,40 @@ export async function inspectionPoints(garageId: string, woId: string) {
 
 export type InspectionPointRow = Awaited<ReturnType<typeof inspectionPoints>>[number];
 
-/**
- * Bays at the sheet's branch, engineers, the service catalogue and parts with stock there, each
- * with the cars it fits. Given the job, `car` places its vehicle in the Vehicle Master for the
- * Add Part filter, and each service's parts drop those recorded for other cars.
- */
-export async function jobSheetEditOptions(branchId: string, jobId?: string) {
+/** Bays at the sheet's branch and engineers, for Assign To. The catalogue isn't here: see jobSheetLineOptions. */
+export async function jobSheetEditOptions(branchId: string) {
   const ctx = await requireModule("job_sheets");
-  const g = ctx.garage.id;
-  if (!ctx.branches.some((b) => b.id === branchId)) return { bays: [], engineers: [], services: [], parts: [], car: null };
-  const [bays, engineers, services, parts, fits, car, inventory] = await Promise.all([
-    cachedBays(g, branchId).then((rows) => rows.filter((b) => b.isActive).map((b) => ({ value: b.id, label: b.name }))),
+  if (!ctx.branches.some((b) => b.id === branchId)) return { bays: [], engineers: [] };
+  const [bays, engineers] = await Promise.all([
+    cachedBays(ctx.garage.id, branchId).then((rows) => rows.filter((b) => b.isActive).map((b) => ({ value: b.id, label: b.name }))),
     engineerOptions(),
-    cachedServiceCatalogue(g, branchId).then((rows) =>
-      rows
-        .filter((s) => s.isActive)
-        .map(({ id, name, category, price, priceIncludesTax, taxRate, minutes }) => ({ id, name, category, price, priceIncludesTax, taxRate, minutes }))
-        .sort((a, b) => a.name.localeCompare(b.name)),
-    ),
+  ]);
+  return { bays, engineers };
+}
+
+export type JobSheetLineOptions = NonNullable<Awaited<ReturnType<typeof jobSheetLineOptions>>>;
+
+/**
+ * What Add Service or Add Part picks from: the services, or the parts with stock at the sheet's
+ * branch and the cars each fits. `car` places the job's vehicle in the Vehicle Master for the part
+ * filter, and each service's parts drop those recorded for other cars. Null when the sheet isn't in
+ * the caller's garage and branches.
+ *
+ * Read when the sheet opens, never with the page: it grows with the parts catalogue, and the page
+ * renders again after every change to the job card.
+ */
+export async function jobSheetLineOptions(ctx: Pick<GarageContext, "garage" | "branches">, woId: string, kind: "service" | "part") {
+  const g = ctx.garage.id;
+  if (!isUuid(woId)) return null;
+  const [sheet] = await db
+    .select({ branchId: job.branchId, vehicleId: job.vehicleId })
+    .from(workOrder)
+    .innerJoin(job, eq(job.id, workOrder.jobId))
+    .where(and(eq(workOrder.id, woId), eq(workOrder.garageId, g)));
+  if (!sheet || !ctx.branches.some((b) => b.id === sheet.branchId)) return null;
+  const { branchId } = sheet;
+  const [catalogue, parts, fits, car, inventory] = await Promise.all([
+    kind === "service" ? cachedServiceCatalogue(g, branchId) : Promise.resolve([]),
     db
       .select({
         id: part.id,
@@ -378,34 +394,28 @@ export async function jobSheetEditOptions(branchId: string, jobId?: string) {
       .where(and(eq(part.garageId, g), isNull(part.deletedAt), eq(part.isActive, true)))
       .orderBy(asc(part.name)),
     partFitIndex(g),
-    // The job's car, placed in the Vehicle Master (by variant, else by its make and model).
-    jobId
-      ? db
-          .select({ vehicleId: job.vehicleId })
-          .from(job)
-          .where(and(eq(job.id, jobId), eq(job.garageId, g)))
-          .then((rows) => vehicleFit(g, rows[0]?.vehicleId))
-      : Promise.resolve(null),
+    vehicleFit(g, sheet.vehicleId),
     getInventorySettings(g),
   ]);
-  const track = inventory.trackQuantity;
+  const services = catalogue
+    .filter((s) => s.isActive)
+    .map(({ id, name, category, price, priceIncludesTax, taxRate, minutes }) => ({ id, name, category, price, priceIncludesTax, taxRate, minutes }))
+    .sort((a, b) => a.name.localeCompare(b.name));
   // The parts each service brings onto the job card (Settings → Services, else suggested).
   const serviceParts = await resolveServiceParts(db, g, branchId, services.map((s) => s.id));
   // Every part goes to the picker, which lists the ones that fit (Show All Parts for the rest); each
   // service's own parts drop those recorded for other cars.
   const fitting = fittingCatalogue(
     {
-      parts: parts.map(({ isAvailable, available, ...p }) => ({ ...p, ...stockOption(available, isAvailable, track), ...fitOf(fits, p) })),
+      parts: parts.map(({ isAvailable, available, ...p }) => ({ ...p, ...stockOption(available, isAvailable, inventory.trackQuantity), ...fitOf(fits, p) })),
       services: services.map((s) => ({ ...s, parts: serviceParts.get(s.id)?.parts ?? [], missingParts: serviceParts.get(s.id)?.missing ?? [] })),
     },
     car,
     true,
   );
   return {
-    bays,
-    engineers,
     services: fitting.services,
-    parts: fitting.parts,
+    parts: kind === "part" ? fitting.parts.map((p) => ({ ...p, ...fitmentFor(p, car) })) : [],
     car,
   };
 }
