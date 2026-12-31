@@ -82,6 +82,16 @@ describe("HttpApi", () => {
     expect(keys[2]).not.toBe(keys[1]);
   });
 
+  it("keeps the key while the first try is still being handled, so a third tap can't book twice", async () => {
+    const keys: string[] = [];
+    const replies = [() => json({ error: { code: "unavailable", message: "Slow." } }, 503), () => json({ error: { code: "request_in_progress", message: "Still sending." } }, 409), () => json({ data: { id: "a" } }, 201)];
+    const api = new HttpApi((async (_: string, init: RequestInit) => (keys.push((init.headers as Record<string, string>)["idempotency-key"]), replies.shift()!())) as unknown as typeof fetch);
+    await expect(api.requestAppointment(booking)).rejects.toThrow("Slow.");
+    await expect(api.requestAppointment(booking)).rejects.toThrow("Still sending.");
+    await api.requestAppointment(booking);
+    expect(new Set(keys).size).toBe(1);
+  });
+
   it("asks for the session once, when the first screen subscribes", () => {
     const send = vi.fn(async () => json({ data: { state: "signed_in", customer: { mobile: "1", name: "R" } } }));
     const api = new HttpApi(send as unknown as typeof fetch);

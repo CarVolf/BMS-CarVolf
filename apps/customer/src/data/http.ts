@@ -32,7 +32,7 @@ export class HttpApi implements CustomerApi {
 
   private async call<T>(method: string, path: string, body?: unknown, headers?: Record<string, string>): Promise<T> {
     let status: number;
-    let json: { data?: T; error?: { message?: string } };
+    let json: { data?: T; error?: { code?: string; message?: string } };
     try {
       const r = await this.send(`/api/${path}`, { method, headers: { ...(body !== undefined && { "content-type": "application/json" }), ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
       status = r.status;
@@ -46,6 +46,8 @@ export class HttpApi implements CustomerApi {
       if (this.current?.state !== "signed_out") this.changed({ state: "signed_out" });
       throw new DataError(message);
     }
+    // The same request is still being handled: there is no answer yet, so this isn't a refusal.
+    if (json.error?.code === "request_in_progress") throw new DataError(message, "unavailable");
     throw new DataError(message, status === 404 ? "not_found" : status >= 500 ? "unavailable" : "rejected");
   }
 
