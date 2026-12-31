@@ -147,7 +147,7 @@ async function lockRegistration(tx: Tx, ctx: Actor, id: string) {
   if (!link) throw new AppointmentError("This registration no longer exists.");
   if (link.status !== "requested") throw new AppointmentError("This registration was already answered. Refresh the page.");
   const [account] = await tx.select({ name: customerAccount.name, phone: customerAccount.phoneNumber }).from(customerAccount).where(eq(customerAccount.id, link.customerAccountId));
-  if (!account?.phone) throw new AppointmentError("This registration has no verified mobile number.");
+  if (!account?.phone) throw new AppointmentError("This registration has no mobile number yet.");
   return { link, account: { name: account.name, phone: account.phone } };
 }
 
@@ -155,7 +155,7 @@ export type AcceptResult = { customerId: string; customerName: string; created: 
 
 /**
  * Accept a registration: link it to the customer record staff chose, or to a new one. From then on the
- * customer can see that record's visits, so staff decide it and a matching number never does. Their car
+ * customer can see that record's visits, so staff decide it and a matching email or number never does. Their car
  * is added when the garage doesn't have it; one that belongs to someone else is left alone for staff.
  */
 export async function acceptRegistration(tx: Tx, ctx: Actor, id: string, opts: { customerId: string | null; addVehicle: boolean }): Promise<AcceptResult> {

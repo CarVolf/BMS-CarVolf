@@ -81,10 +81,10 @@ describe.skipIf(!url)("appointments (integration)", () => {
     return r!.id;
   };
   const row = async (id: string) => (await db.select().from(schema.appointment).where(eq(schema.appointment.id, id)))[0]!;
-  const register = async (g: G, opts: { phone?: string; plate?: string } = {}) => {
+  const register = async (g: G, opts: { phone?: string; plate?: string; email?: string } = {}) => {
     const id = `acc-${stamp}-${++n}`;
     const phone = opts.phone ?? `+9170000${String(n).padStart(5, "0")}`;
-    await db.insert(schema.customerAccount).values({ id, name: "Asha Verma", email: `${id}@customer.invalid`, phoneNumber: phone, phoneNumberVerified: true });
+    await db.insert(schema.customerAccount).values({ id, name: "Asha Verma", email: opts.email ?? `${id}@example.test`, phoneNumber: phone });
     const plate = opts.plate ?? `RJ 14 CB ${1000 + n}`;
     const [car] = await db.insert(schema.customerAccountVehicle).values({ customerAccountId: id, registrationNo: plate, registrationKey: plate.replace(/\W/g, ""), make: "Tata", model: "Nexon" }).returning();
     const [link] = await db.insert(schema.customerLink).values({ garageId: g.id, customerAccountId: id, accountVehicleId: car!.id }).returning();
@@ -225,6 +225,26 @@ describe.skipIf(!url)("appointments (integration)", () => {
     const second = await register(a);
     expect(await actions.acceptRegistration(second.linkId, a.customerId)).toMatchObject({ ok: false, message: expect.stringContaining("already linked") });
     expect(await actions.acceptRegistration(second.linkId, b.customerId)).toMatchObject({ ok: false });
+  });
+
+  it("puts a matching email first, never shows it, and links neither by itself", async () => {
+    const [byMail] = await db.insert(schema.customer).values({ garageId: a.id, code: `CU-M${stamp}`, name: "Asha V.", phone: "+919811111111", email: `Asha.${stamp}@Example.test` }).returning();
+    const [byPhone] = await db.insert(schema.customer).values({ garageId: a.id, code: `CU-P${stamp}`, name: "Their Brother", phone: "+919822222222" }).returning();
+    const reg = await register(a, { email: `asha.${stamp}@example.test`, phone: "+919822222222" });
+    const shown = (await queries.getRegistration(a.id, reg.linkId))!;
+    expect(shown.matches.map((m) => [m.id, m.sameEmail])).toEqual([[byMail!.id, true], [byPhone!.id, false]]);
+    expect(JSON.stringify(shown).toLowerCase()).not.toContain("example.test");
+    expect((await link(reg.linkId)).status).toBe("requested");
+  });
+
+  it("lets two customers give the same mobile number, and keeps emails and Google accounts unique", async () => {
+    const one = await register(a, { phone: "+919833333333" });
+    const two = await register(b, { phone: "+919833333333" });
+    const google = (id: string, userId: string) => db.insert(schema.customerAuthAccount).values({ id, userId, providerId: "google", accountId: `sub-${stamp}` });
+    await google(`g1-${stamp}`, one.accountId);
+    await expect(google(`g2-${stamp}`, two.accountId)).rejects.toThrow();
+    await expect(register(a, { email: "Mixed.Case@example.test" })).rejects.toThrow();
+    n--; // the refused account was never made
   });
 
   it("never moves a car that belongs to someone else", async () => {

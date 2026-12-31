@@ -1,5 +1,5 @@
 {
-  "id": "f563c81f-85f7-4a08-88ec-4a4f8ab82e40",
+  "id": "98a06d5c-9ada-4744-9724-bd002f923943",
   "prevId": "c1f86916-6ca0-4fb3-b955-ce17ad0e822e",
   "version": "7",
   "dialect": "postgresql",
@@ -7127,13 +7127,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "phone_number_verified": {
-          "name": "phone_number_verified",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "consent_at": {
           "name": "consent_at",
           "type": "timestamp with time zone",
@@ -7171,17 +7164,15 @@
           "columns": [
             "email"
           ]
-        },
-        "customer_account_phoneNumber_unique": {
-          "name": "customer_account_phoneNumber_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "phone_number"
-          ]
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "customer_account_email_lower": {
+          "name": "customer_account_email_lower",
+          "value": "\"customer_account\".\"email\" = lower(\"customer_account\".\"email\")"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.customer_account_vehicle": {
@@ -7406,6 +7397,27 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "customer_auth_account_provider_uq": {
+          "name": "customer_auth_account_provider_uq",
+          "columns": [
+            {
+              "expression": "provider_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}

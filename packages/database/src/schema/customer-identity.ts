@@ -12,21 +12,31 @@ import { garage } from "./tenancy";
  * token can never resolve to a staff user. Only CarVolf-API's customer sign-in writes the first four.
  */
 
-export const customerAccount = pgTable("customer_account", {
-  id: text().primaryKey(),
-  name: text().notNull(),
-  /** Better Auth requires one: a random address at a .invalid domain. Never shown, never sent to. */
-  email: text().notNull().unique(),
-  emailVerified: boolean().notNull().default(false),
-  image: text(),
-  /** E.164, proven by a one-time code. */
-  phoneNumber: text().unique(),
-  phoneNumberVerified: boolean().notNull().default(false),
-  /** When they agreed to CarVolf keeping and sharing their details, and which wording they saw. */
-  consentAt: tstz(),
-  consentVersion: text(),
-  ...timestamps,
-});
+export const customerAccount = pgTable(
+  "customer_account",
+  {
+    id: text().primaryKey(),
+    /** Empty until they give it. */
+    name: text().notNull(),
+    /**
+     * Who the customer is: proven by a one-time code or by Google, and stored in lower case. Not shared with
+     * garages; staff are only told when it matches one of their own customers.
+     */
+    email: text().notNull().unique(),
+    emailVerified: boolean().notNull().default(false),
+    image: text(),
+    /**
+     * E.164, for garages to call. Typed by the customer and checked by nobody, so it must never sign anyone in,
+     * find an account or open a record. Not unique: families share numbers.
+     */
+    phoneNumber: text(),
+    /** When they agreed to CarVolf keeping and sharing their details, and which wording they saw. */
+    consentAt: tstz(),
+    consentVersion: text(),
+    ...timestamps,
+  },
+  (t) => [check("customer_account_email_lower", sql`${t.email} = lower(${t.email})`)],
+);
 
 export const customerSession = pgTable(
   "customer_session",
@@ -62,7 +72,11 @@ export const customerAuthAccount = pgTable(
     password: text(),
     ...timestamps,
   },
-  (t) => [index("customer_auth_account_user_idx").on(t.userId)],
+  (t) => [
+    index("customer_auth_account_user_idx").on(t.userId),
+    // One CarVolf account for each Google account (account_id is Google's `sub`).
+    uniqueIndex("customer_auth_account_provider_uq").on(t.providerId, t.accountId),
+  ],
 );
 
 export const customerVerification = pgTable(
@@ -100,7 +114,8 @@ export const customerAccountVehicle = pgTable(
 
 /**
  * One customer's registration with one garage. The customer asks; only the garage links it to one of
- * its own customer records. A matching mobile number is never enough: numbers are reissued and shared.
+ * its own customer records. A match is never enough: nobody checks the mobile number, and staff can mistype an
+ * email, which would show one person's visits to another.
  */
 export const customerLink = pgTable(
   "customer_link",

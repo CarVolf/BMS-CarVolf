@@ -189,11 +189,15 @@ export async function newRegistrationCount(garageId: string): Promise<number> {
   return r!.n;
 }
 
-/** The selected registration, with the garage's customers who have the same mobile number: a hint for staff, never a link. */
+/**
+ * The selected registration, with the garage's customers who have the same email or mobile number: a hint for
+ * staff, never a link. The email is proven and the number isn't. The email itself stays here: customers don't
+ * share it with garages, so staff learn only that it matches a record they already have.
+ */
 export async function getRegistration(garageId: string, id: string | undefined) {
   if (!isUuid(id)) return null;
   const [row] = await db
-    .select({ link: customerLink, name: customerAccount.name, phone: customerAccount.phoneNumber, car: customerAccountVehicle, customerName: customer.name, customerCode: customer.code })
+    .select({ link: customerLink, name: customerAccount.name, phone: customerAccount.phoneNumber, email: customerAccount.email, car: customerAccountVehicle, customerName: customer.name, customerCode: customer.code })
     .from(customerLink)
     .innerJoin(customerAccount, eq(customerAccount.id, customerLink.customerAccountId))
     .leftJoin(customerAccountVehicle, eq(customerAccountVehicle.id, customerLink.accountVehicleId))
@@ -202,8 +206,13 @@ export async function getRegistration(garageId: string, id: string | undefined) 
   if (!row) return null;
   const waiting = row.link.status === "requested";
   const [matches, onFile] = await Promise.all([
-    waiting && row.phone
-      ? db.select({ id: customer.id, name: customer.name, code: customer.code, phone: customer.phone }).from(customer).where(liveInGarage(customer, garageId, eq(customer.phone, row.phone))).orderBy(asc(customer.createdAt)).limit(5)
+    waiting
+      ? db
+          .select({ id: customer.id, name: customer.name, code: customer.code, phone: customer.phone, sameEmail: sql<boolean>`coalesce(lower(${customer.email}) = ${row.email}, false)` })
+          .from(customer)
+          .where(liveInGarage(customer, garageId, or(sql`lower(${customer.email}) = ${row.email}`, row.phone ? eq(customer.phone, row.phone) : undefined)))
+          .orderBy(desc(sql`coalesce(lower(${customer.email}) = ${row.email}, false)`), asc(customer.createdAt))
+          .limit(5)
       : Promise.resolve([]),
     row.car ? vehicleFor(garageId, { vehicleId: null, registrationNo: row.car.registrationNo }) : Promise.resolve(null),
   ]);

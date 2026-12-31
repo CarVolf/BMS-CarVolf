@@ -19,7 +19,7 @@ export function RegistrationPanel({ data: r, can }: { data: RegistrationDetail; 
           <h2 className="text-base font-semibold text-foreground">{r.name}</h2>
           <StatusBadge tone={tag.color}>{tag.label}</StatusBadge>
         </div>
-        <p className="text-sm tabular-nums text-muted-foreground">{formatMobile(r.phone)}</p>
+        <p className="text-sm text-muted-foreground"><span className="tabular-nums">{formatMobile(r.phone)}</span> · Not verified</p>
         <div className="mt-2"><CallButton phone={r.phone} name={r.name} /></div>
       </header>
       {r.status === "requested" && (

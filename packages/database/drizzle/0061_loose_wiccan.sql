@@ -7,13 +7,12 @@ CREATE TABLE "customer_account" (
 	"email_verified" boolean DEFAULT false NOT NULL,
 	"image" text,
 	"phone_number" text,
-	"phone_number_verified" boolean DEFAULT false NOT NULL,
 	"consent_at" timestamp with time zone,
 	"consent_version" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "customer_account_email_unique" UNIQUE("email"),
-	CONSTRAINT "customer_account_phoneNumber_unique" UNIQUE("phone_number")
+	CONSTRAINT "customer_account_email_lower" CHECK ("customer_account"."email" = lower("customer_account"."email"))
 );
 --> statement-breakpoint
 CREATE TABLE "customer_account_vehicle" (
@@ -128,6 +127,7 @@ ALTER TABLE "appointment" ADD CONSTRAINT "appointment_job_id_job_id_fk" FOREIGN 
 ALTER TABLE "appointment" ADD CONSTRAINT "appointment_created_by_user_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "customer_account_vehicle_reg_uq" ON "customer_account_vehicle" USING btree ("customer_account_id","registration_key");--> statement-breakpoint
 CREATE INDEX "customer_auth_account_user_idx" ON "customer_auth_account" USING btree ("user_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "customer_auth_account_provider_uq" ON "customer_auth_account" USING btree ("provider_id","account_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "customer_link_garage_account_uq" ON "customer_link" USING btree ("garage_id","customer_account_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "customer_link_customer_uq" ON "customer_link" USING btree ("garage_id","customer_id") WHERE "customer_link"."status" = 'linked';--> statement-breakpoint
 CREATE INDEX "customer_link_garage_status_idx" ON "customer_link" USING btree ("garage_id","status","created_at");--> statement-breakpoint

@@ -12,10 +12,10 @@ import type { OwnerOption } from "@bms-carvolf/core/features/vehicles/schemas";
 import { ReasonDialog } from "./dialogs";
 
 /**
- * Accept as a new customer, or link to one already in the garage. Customers with the same mobile are
- * offered first; choosing is left to staff because a number can be shared or reissued.
+ * Accept as a new customer, or link to one already in the garage. Customers with the same email or mobile are
+ * offered first; choosing is left to staff because an email can be mistyped and nobody checks the number.
  */
-export function RegistrationActions({ id, name, matches, can }: { id: string; name: string; matches: OwnerOption[]; can: { createCustomer: boolean; findCustomer: boolean } }) {
+export function RegistrationActions({ id, name, matches, can }: { id: string; name: string; matches: (OwnerOption & { sameEmail: boolean })[]; can: { createCustomer: boolean; findCustomer: boolean } }) {
   const router = useRouter();
   const [picked, setPicked] = useState<OwnerOption | null>(null);
   const [searching, setSearching] = useState(false);
@@ -39,12 +39,15 @@ export function RegistrationActions({ id, name, matches, can }: { id: string; na
         <div className="flex flex-col gap-3 rounded-md border border-warning/30 bg-warning-subtle p-3">
           <p className="flex items-start gap-2 text-sm text-warning-text">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
-            Possible existing customer: the same mobile number. Check it&apos;s the same person, because linking shows them that customer&apos;s visits.
+            Possible existing customer. Check it&apos;s the same person before you link, because linking shows them that customer&apos;s visits.
           </p>
           <ul className="flex flex-col gap-2">
             {matches.map((m) => (
               <li key={m.id} className="flex items-center justify-between gap-3 text-sm text-foreground">
-                <span>{m.name} <span className="font-mono text-xs text-muted-foreground">{m.code}</span></span>
+                <span>
+                  {m.name} <span className="font-mono text-xs text-muted-foreground">{m.code}</span>
+                  <span className="block text-xs text-muted-foreground">{m.sameEmail ? "Same email, which they confirmed" : "Same mobile number, not confirmed"}</span>
+                </span>
                 <Button size="sm" variant="outline" disabled={pending} onClick={() => accept(m.id)} aria-label={`Link to ${m.name}, ${m.code}`}>Link</Button>
               </li>
             ))}

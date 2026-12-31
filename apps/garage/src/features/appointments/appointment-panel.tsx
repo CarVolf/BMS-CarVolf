@@ -38,6 +38,7 @@ export function AppointmentPanel({ data: a, now, calendar, otherBranch, can, arr
             a.contactName
           )}{" "}
           · <span className="tabular-nums">{formatMobile(a.contactPhone)}</span>
+          {a.bookedVia === "customer_app" && " · Not verified"}
         </p>
         <div className="mt-2"><CallButton phone={a.contactPhone} name={a.contactName} /></div>
       </header>
