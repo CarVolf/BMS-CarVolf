@@ -33,7 +33,7 @@ The prototype is a good map of screens and flows, but most of it is client-side 
 | Auto-creation: inspection → job card, estimate → job card, completion → invoice | Three conflicting number schemes for job cards and estimates; colliding IDs |
 | Delivery checklist, gate pass with OTP and scan | OTPs and passwords stored in plain text; no 2FA; all permission checks in the browser |
 | Role matrix with six rights per module | Three separate role systems that don't agree |
-| Vehicle master (36 makes, 261 models), service catalogue, location master | No IGST; place of supply and customer GSTIN collected but not saved |
+| Vehicle master (45 makes, 443 models), service catalogue, location master | No IGST; place of supply and customer GSTIN collected but not saved |
 | Indian amount-in-words, ₹ formatting | "Overdue" computed three ways; low stock fixed at 5 instead of reorder level |
 | A4 document layout shared by invoice/estimate/job card/inspection | Parts linked by name, not ID; PO partial receipt and cancel missing |
 | Plan → module access and per-garage feature toggles | Feature toggles can only switch off; plan limits not enforced |
