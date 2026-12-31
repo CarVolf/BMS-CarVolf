@@ -491,6 +491,8 @@ export const garageService = pgTable(
     category: text(),
     sacCode: text(),
     price: money().notNull(),
+    /** Paise by car size (hatchback, sedan, suv, luxury), where it differs from `price`. */
+    sizePrices: jsonb().$type<Record<string, number>>(),
     priceIncludesTax: boolean().notNull().default(false),
     priceMayVary: boolean().notNull().default(false),
     minutes: integer().notNull(),

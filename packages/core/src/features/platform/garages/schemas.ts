@@ -13,7 +13,7 @@ import {
 } from "../../../lib/validation";
 import { GARAGE_CODE_PATTERN } from "../../../lib/numbering";
 import { ROLE_TEMPLATES } from "@bms-carvolf/config/role-templates";
-import { DEFAULT_PRODUCTS, PRODUCT_KEYS } from "@bms-carvolf/config/products";
+import { ASSIGNABLE_PRODUCT_KEYS, DEFAULT_PRODUCTS } from "@bms-carvolf/config/products";
 
 import { BILLING_CYCLES } from "../../subscription/rules";
 import { optionalWebsite } from "../../settings/settings-schemas";
@@ -95,9 +95,9 @@ export const preferencesSchema = z.object({
 
 /** The product lines the garage starts with. Left out, it gets the defaults, as before this step existed. */
 export const productsStepSchema = z
-  .array(z.enum(PRODUCT_KEYS))
+  .array(z.enum(ASSIGNABLE_PRODUCT_KEYS))
   .min(1, "Choose at least one product line.")
-  .transform((keys) => PRODUCT_KEYS.filter((k) => keys.includes(k)))
+  .transform((keys) => ASSIGNABLE_PRODUCT_KEYS.filter((k) => keys.includes(k)))
   .default([...DEFAULT_PRODUCTS]);
 
 export const provisionSchema = z.object({

@@ -1,13 +1,13 @@
 "use server";
 import { z } from "zod";
-import { PRODUCT_KEYS } from "@bms-carvolf/config/products";
+import { ASSIGNABLE_PRODUCT_KEYS, PRODUCT_KEYS } from "@bms-carvolf/config/products";
 import { db } from "../../server/db";
 import { assertCan, assertPlatform, ForbiddenError } from "../../server/auth/session";
 import type { ActionResult } from "../../lib/action";
 import { ProductError, setBranchProducts, setBusinessProduct } from "./service";
 
-const businessInput = z.object({ garageId: z.uuid(), product: z.enum(PRODUCT_KEYS), enabled: z.boolean(), reason: z.string().trim().min(3).max(500) });
-const branchInput = z.object({ branchId: z.uuid(), products: z.array(z.enum(PRODUCT_KEYS)).max(2).nullable() });
+const businessInput = z.object({ garageId: z.uuid(), product: z.enum(ASSIGNABLE_PRODUCT_KEYS), enabled: z.boolean(), reason: z.string().trim().min(3).max(500) });
+const branchInput = z.object({ branchId: z.uuid(), products: z.array(z.enum(PRODUCT_KEYS)).max(PRODUCT_KEYS.length).nullable() });
 
 export async function changeBusinessProduct(raw: z.input<typeof businessInput>): Promise<ActionResult> {
   try {

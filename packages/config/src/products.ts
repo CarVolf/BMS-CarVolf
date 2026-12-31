@@ -1,23 +1,38 @@
 import type { ModuleKey } from "./modules";
 
-/** Only shipped products may be assigned. Later products need their own data/access migration. */
-export const PRODUCT_KEYS = ["garage", "inventory"] as const;
+/** Every product line the app knows, in display order. Keys are stored in the database; never rename one. */
+export const PRODUCT_KEYS = ["garage", "inventory", "detailing"] as const;
 export type ProductKey = (typeof PRODUCT_KEYS)[number];
 export const PRODUCTS = [
   { key: "garage", label: "Garage", description: "Job cards from check-in to delivery, estimates and quality control." },
   { key: "inventory", label: "Inventory Management", description: "Parts, stock, suppliers and purchase orders." },
-] as const;
-export const DEFAULT_PRODUCTS: readonly ProductKey[] = PRODUCT_KEYS;
+  { key: "detailing", label: "Detailing Studio", description: "Wash, polish, coating and film jobs, priced by car size, with before and after photos." },
+] as const satisfies readonly { key: ProductKey; label: string; description: string }[];
 
 /**
- * Lines whose work is done on job cards: what job.product_key can hold, first one the default.
- * The database accepts Detailing Studio before it is released, so the API can follow the migration;
- * no business has a detailing job until the line joins PRODUCT_KEYS and can be assigned. A new
- * line here also needs the job, garage_product and branch_product checks widened in a migration.
+ * Lines CarVolf can give a business. Detailing Studio is built but held back until CarVolf-API
+ * writes each job's line: today it writes every job as Garage, which a business with only Detailing
+ * Studio has refused (docs/architecture/product-lines.md → Releasing Detailing Studio). A line a
+ * business already has keeps working either way. To release it, add it here.
  */
-export const JOB_PRODUCT_KEYS = ["garage", "detailing"] as const;
+export const ASSIGNABLE_PRODUCT_KEYS = ["garage", "inventory"] as const satisfies readonly ProductKey[];
+export type AssignableProductKey = (typeof ASSIGNABLE_PRODUCT_KEYS)[number];
+export const isAssignable = (key: ProductKey): key is AssignableProductKey => (ASSIGNABLE_PRODUCT_KEYS as readonly ProductKey[]).includes(key);
+
+/** Those lines with their labels, for pickers. */
+export const ASSIGNABLE_PRODUCTS = ASSIGNABLE_PRODUCT_KEYS.map((key) => ({ ...PRODUCTS.find((p) => p.key === key)!, key }));
+
+/** What a new business gets unless a Super Admin chooses. */
+export const DEFAULT_PRODUCTS: readonly AssignableProductKey[] = ["garage", "inventory"];
+
+export const productLabel = (key: ProductKey): string => PRODUCTS.find((p) => p.key === key)!.label;
+
+/**
+ * Lines whose work is done on job cards: what job.product_key can hold, first one the default. A
+ * new one also needs the job, garage_product and branch_product checks widened in a migration.
+ */
+export const JOB_PRODUCT_KEYS = ["garage", "detailing"] as const satisfies readonly ProductKey[];
 export type JobProductKey = (typeof JOB_PRODUCT_KEYS)[number];
-export const JOB_PRODUCT_LABELS: Record<JobProductKey, string> = { garage: "Garage", detailing: "Detailing Studio" };
 
 /** Of these lines, the ones a job can be for, in order. */
 export function jobProducts(products: readonly string[]): JobProductKey[] {
@@ -26,9 +41,9 @@ export function jobProducts(products: readonly string[]): JobProductKey[] {
 
 /** Explicit and exhaustive: a new module must deliberately choose its owners or be shared. */
 export const MODULE_PRODUCTS = {
-  dashboard: [], notifications: [], check_in: ["garage"], inspections: ["garage"],
-  estimates: ["garage"], job_sheets: ["garage"], qc: ["garage"], delivery: ["garage"],
-  rwr: ["garage"], completed: ["garage"], job_services: ["garage"], pick_drop: ["garage"],
+  dashboard: [], notifications: [], check_in: ["garage", "detailing"], inspections: ["garage", "detailing"],
+  estimates: ["garage", "detailing"], job_sheets: ["garage", "detailing"], qc: ["garage", "detailing"], delivery: ["garage", "detailing"],
+  rwr: ["garage", "detailing"], completed: ["garage", "detailing"], job_services: ["garage", "detailing"], pick_drop: ["garage", "detailing"],
   appointments: [], workshop: ["garage"], vehicles: [], customers: [], leads: [],
   invoices: [], payments: [], inventory: ["inventory"], reports: [], documents: [],
   campaigns: [], feedback: [], membership: [], ai: [], garage_profile: [], staff: [],

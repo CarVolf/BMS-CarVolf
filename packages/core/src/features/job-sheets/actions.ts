@@ -19,10 +19,13 @@ import { lockVehicleOwner, OwnershipError, transferOwnership } from "../vehicles
 import { formLines, priceEstimate, resolveDiscount, subtotalOf } from "../estimates/schemas";
 import { createServiceOrderSchema, type CreateServiceOrderInput, type CreateServiceOrderValues, type Party } from "./create-schema";
 import { isOwnService } from "../services/scope";
+import { CAR_SIZE_LABELS, isCarSize } from "../services/car-size";
+import { PHASE_LABELS, photoTitle } from "./photos";
 import { PurchaseOrderError } from "../inventory/purchase-orders/service";
 import { createWorkOrder, WorkOrderError, type PricedLineDraft } from "./service";
 import {
   addInspectionPoint,
+  setVehicleCarSize,
   addRecommendation,
   addSheetLine,
   addRequestedService,
@@ -48,6 +51,7 @@ import {
   assignSchema,
   indiaDateTime,
   inspectionPointSchema,
+  conditionPhotoSchema,
   instructionsSchema,
   reasonSchema,
   reopenReasonText,
@@ -206,6 +210,7 @@ export async function createServiceOrder(input: CreateServiceOrderInput): Promis
         broughtBy: resolved.broughtBy,
         vehicleId: veh.id,
         source: v.source,
+        productKey: v.productKey,
         complaint: v.complaint,
         odometerIn: v.odometerIn,
         advisorStaffId: v.advisorStaffId ?? null,
@@ -488,6 +493,18 @@ export async function removeRecommendation(id: string, recommendationId: string)
   return run("job_sheets", "edit", id, (ctx) => db.transaction((tx) => deleteRecommendation(tx, ctx, id, recommendationId)), () => "Recommendation removed.");
 }
 
+/** Check and store a job card photo; `problem` is a message for the person who chose it. */
+async function storeInspectionPhoto(garageId: string, file: File): Promise<{ url: string } | { problem: string }> {
+  const problem = imageProblem(file, { maxBytes: UPLOAD_MAX_BYTES, types: IMAGE_TYPES });
+  if (problem) return { problem };
+  try {
+    return { url: await putPublicImage(`garages/${garageId}/inspection`, file) };
+  } catch (err) {
+    if (err instanceof StorageNotConfiguredError || err instanceof ImageContentError || err instanceof ImageTooLargeError) return { problem: err.message };
+    throw err;
+  }
+}
+
 /**
  * Add an inspection point from the job card or the phone page: the fields and an optional photo
  * of the defective part arrive as FormData. The photo is stored first; if the point can't be
@@ -502,20 +519,50 @@ export async function addInspectionPointToSheet(id: string, form: FormData): Pro
   const file = form.get("photo");
   let photoUrl: string | null = null;
   if (file instanceof File && file.size > 0) {
-    const problem = imageProblem(file, { maxBytes: UPLOAD_MAX_BYTES, types: IMAGE_TYPES });
-    if (problem) return { ok: false, message: problem, fieldErrors: { photo: [problem] } };
-    try {
-      photoUrl = await putPublicImage(`garages/${g.ctx.garage.id}/inspection`, file);
-    } catch (err) {
-      if (err instanceof StorageNotConfiguredError || err instanceof ImageContentError || err instanceof ImageTooLargeError) return { ok: false, message: err.message, fieldErrors: { photo: [err.message] } };
-      throw err;
-    }
+    const stored = await storeInspectionPhoto(g.ctx.garage.id, file);
+    if ("problem" in stored) return { ok: false, message: stored.problem, fieldErrors: { photo: [stored.problem] } };
+    photoUrl = stored.url;
   }
   try {
     const r = await db.transaction((tx) => addInspectionPoint(tx, g.ctx, id, { ...parsed.data, photoUrl }));
     return { ok: true, data: { id: r.id }, message: `Added to ${r.number}.` };
   } catch (err) {
     await deletePublicImage(photoUrl);
+    return known(err);
+  }
+}
+
+/** Add one Before or After photo: the phase, the photo and, if typed, the area it shows. */
+export async function addConditionPhoto(id: string, form: FormData): Promise<ActionResult<{ id: string }>> {
+  const g = await guard("job_sheets", "edit");
+  if (g.error) return g.error;
+  if (!isUuid(id)) return GONE;
+  const parsed = conditionPhotoSchema.safeParse({ phase: form.get("phase") ?? "", area: form.get("area") ?? "" });
+  if (!parsed.success) return { ok: false, message: "Check the highlighted fields.", fieldErrors: fieldErrorsFrom(parsed.error) };
+  const file = form.get("photo");
+  if (!(file instanceof File) || file.size === 0) return { ok: false, message: "Choose a photo.", fieldErrors: { photo: ["Choose a photo."] } };
+  const stored = await storeInspectionPhoto(g.ctx.garage.id, file);
+  if ("problem" in stored) return { ok: false, message: stored.problem, fieldErrors: { photo: [stored.problem] } };
+  const { phase, area } = parsed.data;
+  try {
+    const r = await db.transaction((tx) => addInspectionPoint(tx, g.ctx, id, { title: photoTitle(phase, area), result: "ok", note: null, photoUrl: stored.url, phase }));
+    return { ok: true, data: { id: r.id }, message: `${PHASE_LABELS[phase]} photo added to ${r.number}.` };
+  } catch (err) {
+    await deletePublicImage(stored.url);
+    return known(err);
+  }
+}
+
+/** The car's size, saved on the vehicle for this and later visits. Lines already on the card keep their price. */
+export async function setCarSize(id: string, size: string): Promise<ActionResult> {
+  const g = await guard("job_sheets", "edit");
+  if (g.error) return g.error;
+  if (!isUuid(id)) return GONE;
+  if (!isCarSize(size)) return { ok: false, message: "Choose a car size." };
+  try {
+    const r = await db.transaction((tx) => setVehicleCarSize(tx, g.ctx, id, size));
+    return { ok: true, data: undefined, message: `${r.registrationNo} is priced as ${CAR_SIZE_LABELS[size]}. Services already added keep their price.` };
+  } catch (err) {
     return known(err);
   }
 }

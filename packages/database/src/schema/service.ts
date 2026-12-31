@@ -370,10 +370,12 @@ export const workOrderInspectionPoint = pgTable(
     note: text(),
     /** Public image URL from src/server/storage.ts. */
     photoUrl: text(),
+    /** before / after: a photo of the car's condition, not something checked (features/job-sheets/photos.ts). */
+    phase: text(),
     createdBy: text().references(() => user.id, { onDelete: "set null" }),
     ...timestamps,
   },
-  (t) => [index("wo_inspection_point_wo_idx").on(t.workOrderId, t.createdAt)],
+  (t) => [check("wo_inspection_point_phase_check", sql`${t.phase} in ('before', 'after')`), index("wo_inspection_point_wo_idx").on(t.workOrderId, t.createdAt)],
 );
 
 /**

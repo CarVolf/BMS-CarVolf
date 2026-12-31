@@ -31,6 +31,7 @@ import {
   addDays,
   openOverviewTab,
   OVERVIEW_PERIOD_LABELS,
+  overviewLine,
   overviewQuery,
   overviewRange,
   overviewTabs,
@@ -86,15 +87,16 @@ const getHeadline = cache(
     from: string,
     to: string,
     today: string,
+    product: Scope["product"],
   ) =>
     headline(
-      { garageId, branchIds: branchKey.split(",") },
+      { garageId, branchIds: branchKey.split(","), product },
       { from, to },
       today,
     ),
 );
 const headlineFor = (s: Scope, r: Range, today: string) =>
-  getHeadline(s.garageId, s.branchIds.join(","), r.from, r.to, today);
+  getHeadline(s.garageId, s.branchIds.join(","), r.from, r.to, today, s.product);
 
 export default async function OverviewPage({
   searchParams,
@@ -106,15 +108,17 @@ export default async function OverviewPage({
   const today = todayIST();
   const tabs = overviewTabs({
     garage: ctx.branchProducts?.includes("garage") ?? false,
+    detailing: ctx.branchProducts?.includes("detailing") ?? false,
     inventory: can(ctx.access, "inventory", "view"),
   });
   if (!tabs.some((t) => t.value === "overview"))
-    return <WithoutGarage ctx={ctx} today={today} inventory={tabs.length > 0} />;
+    return <WithoutJobs ctx={ctx} today={today} inventory={tabs.length > 0} />;
   const sp = await searchParams;
   const f = parseOverviewFilters(sp, ctx.branches, ctx.branch.id);
   const range = overviewRange(f.period, today);
   const tab = openOverviewTab(tabs, sp.tab);
-  const scope: Scope = { garageId: ctx.garage.id, branchIds: f.branchIds };
+  const line = overviewLine(tabs, tab);
+  const scope: Scope = { garageId: ctx.garage.id, branchIds: f.branchIds, product: line };
   const qs = overviewQuery(f, ctx.branch.id);
   const branchName =
     f.branch === ALL_BRANCHES
@@ -139,11 +143,11 @@ export default async function OverviewPage({
       <PageTabs
         label="Overview view"
         tabs={tabs.map((t) => ({ label: t.label, href: `/overview?${new URLSearchParams([...new URLSearchParams(qs), ...(t.value === "overview" ? [] : [["tab", t.value]])])}`.replace(/\?$/, "") }))}
-        actions={tab !== "inventory" && <ExportCsvButton href="/overview/export" params={new URLSearchParams(qs)} access={ctx.access} module="dashboard" />}
+        actions={tab !== "inventory" && <ExportCsvButton href="/overview/export" params={new URLSearchParams([...new URLSearchParams(qs), ...(line ? [["line", line]] : [])])} access={ctx.access} module="dashboard" />}
       />
       {tab === "inventory" ? (
         <InventoryOverview ctx={ctx} today={today} />
-      ) : tab === "overview" ? (
+      ) : tab === "overview" || tab === "detailing" ? (
         <OverviewTab
           ctx={ctx}
           scope={scope}
@@ -180,10 +184,10 @@ export default async function OverviewPage({
   );
 }
 
-// ---------- A branch without the Garage line ----------
+// ---------- A branch without a line that uses job cards ----------
 
 /** No visits or job cards here: the Inventory view when they can open it, then shared revenue. */
-function WithoutGarage({
+function WithoutJobs({
   ctx,
   today,
   inventory,
@@ -216,7 +220,7 @@ function WithoutGarage({
   );
 }
 
-// ---------- Garage tab (Overview when it is the only product line) ----------
+// ---------- Garage and Detailing tabs (Overview when the branch has one of them) ----------
 
 function OverviewTab({
   ctx,

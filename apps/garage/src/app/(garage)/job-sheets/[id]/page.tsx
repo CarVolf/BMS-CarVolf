@@ -23,6 +23,10 @@ import { SheetActions } from "@/features/job-sheets/sheet-actions";
 import { AssignButton, InstructionsForm, Recommendations } from "@/features/job-sheets/sheet-forms";
 import { SheetProgress } from "@/features/job-sheets/sheet-progress";
 import { InspectionCardActions, InspectionPointList } from "@/features/job-sheets/inspection-points";
+import { CarSizeSelect } from "@/features/job-sheets/car-size-select";
+import { ConditionPhotos } from "@/features/job-sheets/condition-photos";
+import { splitPoints } from "@bms-carvolf/core/features/job-sheets/photos";
+import { jobProducts, productLabel, type ProductKey } from "@bms-carvolf/config/products";
 import { qrSvg } from "@bms-carvolf/core/features/vehicles/qr";
 import { garageAppUrl } from "@bms-carvolf/core/env";
 import { AddRequestButton } from "@/features/job-sheets/add-request";
@@ -77,6 +81,9 @@ export default async function JobSheetPage({ params }: PageProps<"/job-sheets/[i
   const { wo, job } = data;
   const options = await jobSheetEditOptions(job.branchId, wo.jobId);
   const now = new Date();
+  const photos = splitPoints(data.inspectionPoints);
+  const detailing = data.productKey === "detailing";
+  const twoLines = jobProducts(ctx.branchProducts ?? []).length > 1;
 
   const canEdit = can(ctx.access, "job_sheets", "edit");
   const canInspect = canEdit && !wo.isLocked && !["delivered", "rwr", "cancelled"].includes(wo.status);
@@ -315,8 +322,19 @@ export default async function JobSheetPage({ params }: PageProps<"/job-sheets/[i
                 </CardAction>
               )}
             </CardHeader>
+            {servicesOn && options.carSize && (options.pricedBySize || detailing) && <CarSizeSelect woId={wo.id} size={options.carSize.size} suggested={options.carSize.suggested} editable={editable} />}
             {amountTable(serviceLines, { empty: editable && servicesOn ? "No services. Use Add Service." : "No services." })}
           </Card>
+          )}
+          {(detailing || photos.before.length + photos.after.length > 0) && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Condition Photos</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ConditionPhotos woId={wo.id} before={photos.before} after={photos.after} canEdit={canInspect} />
+              </CardContent>
+            </Card>
           )}
           <Card className="gap-0 py-0">
             <CardHeader className="py-4">
@@ -426,6 +444,7 @@ export default async function JobSheetPage({ params }: PageProps<"/job-sheets/[i
               <DetailList
                 columns={1}
                 items={[
+                  ["Product Line", twoLines || detailing ? productLabel(data.productKey as ProductKey) : null],
                   ["Engineer", data.engineer ?? "Not assigned"],
                   ["Bay", data.bayName ?? "—"],
                   [
@@ -462,14 +481,14 @@ export default async function JobSheetPage({ params }: PageProps<"/job-sheets/[i
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle>Inspection ({data.inspectionPoints.length})</CardTitle>
+              <CardTitle>Inspection ({photos.checks.length})</CardTitle>
               <CardAction>
                 <InspectionCardActions woId={wo.id} number={wo.number} url={inspectUrl} qrSvg={inspectQr} canAdd={canInspect} />
               </CardAction>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
-              {data.inspectionPoints.length > 0 ? (
-                <InspectionPointList woId={wo.id} points={data.inspectionPoints} canRemove={canInspect} />
+              {photos.checks.length > 0 ? (
+                <InspectionPointList woId={wo.id} points={photos.checks} canRemove={canInspect} />
               ) : (
                 !data.inspection && (
                   <EmptyState

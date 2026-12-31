@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MODULE_KEYS } from "../src/modules";
-import { DEFAULT_PRODUCTS, effectiveProducts, JOB_PRODUCT_KEYS, jobProducts, MODULE_PRODUCTS, moduleInProducts, PRODUCT_KEYS, productsMissingFromPlan } from "../src/products";
+import { ASSIGNABLE_PRODUCTS, DEFAULT_PRODUCTS, effectiveProducts, JOB_PRODUCT_KEYS, jobProducts, MODULE_PRODUCTS, moduleInProducts, PRODUCT_KEYS, productsMissingFromPlan } from "../src/products";
 
 describe("product registry", () => {
   it("classifies every module explicitly using only released products", () => {
@@ -23,12 +23,16 @@ describe("product registry", () => {
     expect(productsMissingFromPlan(["garage"], ["job_sheets", "payments"])).toEqual([]);
     expect(productsMissingFromPlan(["inventory"], ["inventory", "not_a_module"])).toEqual([]);
   });
-  it("knows which lines use job cards, and gives no business an unreleased one", () => {
+  it("knows which lines use job cards", () => {
     expect(jobProducts(["inventory", "detailing", "garage"])).toEqual(["garage", "detailing"]);
     expect(jobProducts(["inventory"])).toEqual([]);
     expect(JOB_PRODUCT_KEYS[0]).toBe("garage"); // the column's default
-    expect(PRODUCT_KEYS).not.toContain("detailing");
+  });
+  it("holds Detailing Studio back from new assignments but honours a business that has it", () => {
+    expect(ASSIGNABLE_PRODUCTS.map((p) => p.key)).toEqual(["garage", "inventory"]);
     expect(DEFAULT_PRODUCTS).toEqual(["garage", "inventory"]);
-    expect(effectiveProducts(["garage", "detailing"], null)).toEqual(["garage"]);
+    expect(effectiveProducts(["garage", "detailing"], null)).toEqual(["garage", "detailing"]);
+    expect(moduleInProducts("job_services", ["detailing"])).toBe(true);
+    expect(moduleInProducts("inventory", ["detailing"])).toBe(false);
   });
 });

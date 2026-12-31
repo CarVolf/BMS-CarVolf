@@ -4,6 +4,7 @@ import {
   addDays,
   DEFAULT_ENGINEER_SORT,
   openOverviewTab,
+  overviewLine,
   overviewQuery,
   overviewRange,
   overviewTabs,
@@ -128,5 +129,13 @@ describe("overview tabs by product line", () => {
     expect(openOverviewTab(both, "inventory")).toBe("inventory");
     expect(openOverviewTab(overviewTabs({ garage: true, inventory: false }), "inventory")).toBe("overview");
     expect(openOverviewTab([], "inventory")).toBeNull();
+  });
+  it("gives Detailing its own tab beside Garage, and the whole dashboard when it is the only job line", () => {
+    const both = overviewTabs({ garage: true, detailing: true, inventory: true });
+    expect(both.map((t) => t.label)).toEqual(["Garage", "Detailing", "Engineer Performance", "Inventory"]);
+    expect(overviewTabs({ garage: false, detailing: true, inventory: false }).map((t) => t.label)).toEqual(["Overview", "Engineer Performance"]);
+    // Figures are split only where there are two job lines.
+    expect((["overview", "detailing", "engineers", "inventory"] as const).map((t) => overviewLine(both, t))).toEqual(["garage", "detailing", undefined, undefined]);
+    expect(overviewLine(overviewTabs({ garage: false, detailing: true, inventory: true }), "overview")).toBeUndefined();
   });
 });

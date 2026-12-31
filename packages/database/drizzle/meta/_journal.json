@@ -421,6 +421,13 @@
       "when": 1798694169956,
       "tag": "0059_job_product_lines",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1798694762427,
+      "tag": "0060_detailing_studio",
+      "breakpoints": true
     }
   ]
 }

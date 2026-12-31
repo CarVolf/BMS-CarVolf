@@ -19,6 +19,7 @@ import { CustomerVehicleSheet } from "@/features/customers/customer-vehicle-shel
 import { formatMobile } from "@bms-carvolf/core/lib/validation";
 import { checkIn, searchCheckInVehicles } from "@bms-carvolf/core/features/check-in/actions";
 import { checkInSchema, SOURCE_KEYS, type CheckInInput, type CheckInVehicleOption } from "@bms-carvolf/core/features/check-in/schemas";
+import { productLabel, type JobProductKey } from "@bms-carvolf/config/products";
 import { Presence } from "@bms-carvolf/ui/presence";
 
 export type Can = { createCustomer: boolean; createVehicle: boolean };
@@ -26,12 +27,15 @@ type Staff = { id: string; name: string }[];
 /** "New Check-In" in the page header; opens straight away for /check-in?vehicle=<id>. */
 export function NewCheckInButton({
   staff,
+  lines,
   prefill,
   defaultAdvisorId,
   can,
   defaultOpen = false,
 }: {
   staff: Staff;
+  /** The branch's product lines that use job cards. */
+  lines: JobProductKey[];
   prefill: CheckInVehicleOption | null;
   defaultAdvisorId: string | null;
   can: Can;
@@ -59,6 +63,7 @@ export function NewCheckInButton({
           {() => (
             <CheckInForm
               staff={staff}
+              lines={lines}
               prefill={prefill}
               defaultAdvisorId={defaultAdvisorId}
               can={can}
@@ -74,10 +79,14 @@ export function NewCheckInButton({
   );
 }
 
+/** Product lines to choose from on a new job; ask only when there are two or more. */
+export const lineOptions = (lines: readonly JobProductKey[]) => lines.map((l) => ({ value: l, label: productLabel(l) }));
+
 export const SOURCE_OPTIONS = SOURCE_KEYS.map((k) => ({ value: k, label: JOB_SOURCES[k] }));
 
 function CheckInForm({
   staff,
+  lines,
   prefill,
   defaultAdvisorId,
   can,
@@ -86,6 +95,8 @@ function CheckInForm({
   onDone,
 }: {
   staff: Staff;
+  /** The branch's product lines that use job cards. */
+  lines: JobProductKey[];
   prefill: CheckInVehicleOption | null;
   defaultAdvisorId: string | null;
   can: Can;
@@ -104,6 +115,7 @@ function CheckInForm({
       vehicleId: prefill?.id ?? "",
       odometerIn: prefill?.lastOdometerKm != null ? String(prefill.lastOdometerKm) : "",
       source: "walk_in",
+      productKey: lines[0],
       complaint: "",
       advisorStaffId: defaultAdvisorId && staff.some((s) => s.id === defaultAdvisorId) ? defaultAdvisorId : "",
       allowSecondOpenJob: false,
@@ -177,6 +189,11 @@ function CheckInForm({
 
       <fieldset className="flex flex-col gap-4">
         <legend className="mb-1 text-sm font-medium text-muted-foreground">Visit</legend>
+        {lines.length > 1 && (
+          <FormField label="Product Line" required error={errors.productKey?.message}>
+            {(p) => <FormSelect {...p} control={control} name="productKey" options={lineOptions(lines)} />}
+          </FormField>
+        )}
         <div className="grid gap-5 sm:grid-cols-2">
           <FormField label="Odometer (km)" required error={errors.odometerIn?.message} help={picked?.lastOdometerKm != null ? `Last saved: ${picked.lastOdometerKm.toLocaleString("en-IN")} km` : undefined}>
             {(p) => <Input {...p} {...register("odometerIn")} inputMode="numeric" autoComplete="off" placeholder="45210" />}

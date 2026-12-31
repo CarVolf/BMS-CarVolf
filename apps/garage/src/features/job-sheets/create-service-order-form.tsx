@@ -16,7 +16,7 @@ import { FormField } from "@/components/forms/form-field";
 import { PointsInput } from "@/components/forms/points-input";
 import { FormDatePicker, FormSelect } from "@/components/forms/fields";
 import { useUnsavedChanges } from "@/components/forms/use-unsaved-changes";
-import { SOURCE_OPTIONS, VehiclePicker, VehicleSearch, type Can } from "@/features/check-in/new-check-in";
+import { lineOptions, SOURCE_OPTIONS, VehiclePicker, VehicleSearch, type Can } from "@/features/check-in/new-check-in";
 import { CustomerVehicleForm } from "@/features/customers/customer-vehicle-form";
 import type { CustomerVehicleResult } from "@bms-carvolf/core/features/customers/customer-vehicle-schema";
 import type { VehicleMasterOptions } from "@bms-carvolf/core/features/master/vehicle-master";
@@ -26,6 +26,8 @@ import type { OwnerOption } from "@bms-carvolf/core/features/vehicles/schemas";
 import type { CheckInVehicleOption } from "@bms-carvolf/core/features/check-in/schemas";
 import { createServiceOrder } from "@bms-carvolf/core/features/job-sheets/actions";
 import { createServiceOrderSchema, type CreateServiceOrderInput, type Party } from "@bms-carvolf/core/features/job-sheets/create-schema";
+
+import type { JobProductKey } from "@bms-carvolf/config/products";
 
 type Staff = { id: string; name: string }[];
 
@@ -56,6 +58,7 @@ function registered(r: CustomerVehicleResult): CheckInVehicleOption {
  */
 export function CreateServiceOrderForm({
   staff,
+  lines,
   prefill,
   defaultAdvisorId,
   can,
@@ -63,6 +66,8 @@ export function CreateServiceOrderForm({
   locations,
 }: {
   staff: Staff;
+  /** The branch's product lines that use job cards; asked only when there are two or more. */
+  lines: JobProductKey[];
   prefill: CheckInVehicleOption | null;
   defaultAdvisorId: string | null;
   can: Can & { changeOwner: boolean };
@@ -92,6 +97,7 @@ export function CreateServiceOrderForm({
       broughtByAuthorized: false,
       odometerIn: prefill?.lastOdometerKm != null ? String(prefill.lastOdometerKm) : "",
       source: "walk_in",
+      productKey: lines[0],
       complaint: "",
       advisorStaffId: defaultAdvisorId && staff.some((s) => s.id === defaultAdvisorId) ? defaultAdvisorId : "",
       engineerStaffId: "",
@@ -283,6 +289,11 @@ export function CreateServiceOrderForm({
               <CardTitle>Visit</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-5">
+              {lines.length > 1 && (
+                <FormField label="Product Line" required error={errors.productKey?.message}>
+                  {(p) => <FormSelect {...p} control={control} name="productKey" options={lineOptions(lines)} />}
+                </FormField>
+              )}
               <div className="grid gap-5 sm:grid-cols-2">
                 <FormField label="Odometer (km)" required error={errors.odometerIn?.message} help={picked?.lastOdometerKm != null ? `Last saved: ${picked.lastOdometerKm.toLocaleString("en-IN")} km` : undefined}>
                   {(p) => <Input {...p} {...register("odometerIn")} inputMode="numeric" autoComplete="off" placeholder="45210" className="tabular-nums" />}

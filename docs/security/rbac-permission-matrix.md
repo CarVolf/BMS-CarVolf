@@ -387,7 +387,7 @@ period, even during a trial (`subscriptions.ts → changePlan`, `paid`). Unpaid 
 Customers' payments for a garage's own repair invoices are not collected here: CarVolf taking money on
 a garage's behalf may fall under RBI's payment aggregator rules (`api-platform-database.md` §4.8).
 
-### Product lines (Garage and Inventory)
+### Product lines (Garage, Inventory and Detailing Studio)
 
 Each garage has product lines (`garage_product`), and a branch inherits them unless it has its own list
 (`branch_product`). They only narrow access: a module opens when the plan and overrides allow it, the
@@ -399,6 +399,8 @@ both unless a Super Admin changes them.
 |---|---|---|
 | Choose a new garage's product lines in Add Garage | Super Admin only; other admins' garages get both | `provisionGarage` refuses anything but the defaults from other admins; logged with the garage's creation |
 | Turn a product line on or off for a garage | Super Admin only, with a reason | `changeBusinessProduct`: `assertPlatform("features", { superAdmin: true })`; logged |
+| Give a garage Detailing Studio | Nobody yet: held back until CarVolf-API supports it. Then Super Admin only; it also turns on Services | `ASSIGNABLE_PRODUCT_KEYS`; `turnOnServices` in `setBusinessProduct` and `provisionGarage` |
+| Set a car's size, add or remove condition photos | Job Cards edit, while the card is open | `setCarSize`, `addConditionPhoto`, `removeInspectionPoint`: `assertCan("job_sheets", "edit")`, `lockSheet`; logged |
 | Choose a branch's product lines | Garage Admin with branches:settings; never in support mode; only lines the garage has | `changeBranchProducts`: `assertCan("branches", "settings")`, role check in `setBranchProducts`; logged |
 | Turn off a line that has records | Nobody | `assertUnused` |
 

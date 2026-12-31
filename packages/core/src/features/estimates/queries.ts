@@ -1,4 +1,6 @@
 import "server-only";
+import { priceForSize, type CarSize } from "../services/car-size";
+import { carSizeOf } from "../services/car-size-queries";
 import { getInventorySettings } from "../settings/settings-store";
 import { stockOption } from "../inventory/parts/stock-helpers";
 import { resolveServiceParts } from "../service-parts/resolve";
@@ -247,7 +249,8 @@ export type EstimateFormOptions = Awaited<ReturnType<typeof lineCatalogue>> & { 
  */
 export async function estimateFormOptions(branchId: string, vehicleId?: string | null): Promise<EstimateFormOptions> {
   const ctx = await requireModule("estimates");
-  const [catalogue, car] = await Promise.all([lineCatalogue(ctx.garage.id, branchId), vehicleFit(ctx.garage.id, vehicleId)]);
+  const { size } = await carSizeOf(ctx.garage.id, vehicleId);
+  const [catalogue, car] = await Promise.all([lineCatalogue(ctx.garage.id, branchId, size), vehicleFit(ctx.garage.id, vehicleId)]);
   return { ...catalogue, car };
 }
 
@@ -255,7 +258,7 @@ export async function estimateFormOptions(branchId: string, vehicleId?: string |
  * The same catalogue for any caller that has already passed its own guard (Create Service
  * Order checks job_sheets "create"). Scoped to the given garage and branch.
  */
-export async function lineCatalogue(g: string, branchId: string) {
+export async function lineCatalogue(g: string, branchId: string, size: CarSize | null = null) {
   const [services, parts, levels, fits, inventory] = await Promise.all([
     cachedServiceCatalogue(g, branchId),
     db
@@ -276,7 +279,8 @@ export async function lineCatalogue(g: string, branchId: string) {
   // The parts each service brings onto a job card (garage's own, else a suggested in-stock one).
   const serviceParts = await resolveServiceParts(db, g, branchId, services.filter((s) => s.isActive).map((s) => s.id));
   return {
-    services: services.map((s) => ({
+    // Priced for the vehicle's size where the service has a price for it.
+    services: services.map((row) => ({ ...row, price: priceForSize(row.price, row.sizePrices, size) })).map((s) => ({
       id: s.id,
       name: s.name,
       category: s.category,

@@ -22,11 +22,12 @@ import { taxDefaults } from "./console-settings/store";
 import type { DbOrTx, Tx } from "../../server/db/types";
 import { allocateNumber } from "../../server/db/sequence";
 import { logPlatformActivity } from "../../server/platform-audit";
+import { turnOnServices } from "../products/service";
 import { copyMasterItems } from "../../server/inventory/master-import";
 import type { PlatformContext } from "../../server/auth/session";
 import { defaultGarageCode } from "../../lib/numbering";
 import { ROLE_TEMPLATES } from "@bms-carvolf/config/role-templates";
-import { DEFAULT_PRODUCTS, PRODUCT_KEYS, PRODUCTS } from "@bms-carvolf/config/products";
+import { ASSIGNABLE_PRODUCT_KEYS, DEFAULT_PRODUCTS, PRODUCTS, type ProductKey } from "@bms-carvolf/config/products";
 import { hashInviteToken, INVITE_TTL_MS, inviteIdentifier, newInviteToken } from "../staff/invite-token";
 import { cycleRefusal, limitBreaches, offersCycle, periodEnd, periodPrice, trialEnd } from "../subscription/rules";
 import type { ProvisionValues } from "./garages/schemas";
@@ -146,7 +147,7 @@ export async function provisionGarage(tx: Tx, ctx: PlatformContext, input: Provi
   const errors: Record<string, string[]> = {};
 
   // Same rule as changing them later (setBusinessProduct): other admins create garages with the defaults.
-  const defaultLines = PRODUCT_KEYS.every((k) => products.includes(k) === DEFAULT_PRODUCTS.includes(k));
+  const defaultLines = ASSIGNABLE_PRODUCT_KEYS.every((k) => products.includes(k) === DEFAULT_PRODUCTS.includes(k));
   if (!defaultLines && ctx.platform.role !== "super_admin") errors.products = ["Only a Super Admin can choose product lines."];
 
   // Serialise garage creation so two creates can't pick the same default code.
@@ -208,11 +209,12 @@ export async function provisionGarage(tx: Tx, ctx: PlatformContext, input: Provi
   // Before anything a line owns is written: the parts copy below is refused without Inventory.
   await tx
     .insert(garageProduct)
-    .values(PRODUCT_KEYS.map((productKey) => ({ garageId, productKey, enabled: products.includes(productKey), reason: "Chosen when the garage was added", updatedBy: ctx.user.id })))
+    .values(ASSIGNABLE_PRODUCT_KEYS.map((productKey) => ({ garageId, productKey, enabled: products.includes(productKey), reason: "Chosen when the garage was added", updatedBy: ctx.user.id })))
     .onConflictDoUpdate({
       target: [garageProduct.garageId, garageProduct.productKey],
       set: { enabled: sql`excluded.enabled`, reason: sql`excluded.reason`, updatedBy: sql`excluded.updated_by`, updatedAt: now },
     });
+  if ((products as readonly ProductKey[]).includes("detailing")) await turnOnServices(tx, garageId, ctx.user.id);
 
   const [main] = await tx
     .insert(branch)
@@ -300,7 +302,7 @@ export async function provisionGarage(tx: Tx, ctx: PlatformContext, input: Provi
     action: "create",
     entityType: "garage",
     entityId: garageId,
-    summary: `Created ${basic.name} (${code}) on ${p!.name} with ${PRODUCTS.filter((x) => products.includes(x.key)).map((x) => x.label).join(" and ")}, ${status === "pending" ? "waiting for approval" : status}`,
+    summary: `Created ${basic.name} (${code}) on ${p!.name} with ${PRODUCTS.filter((x) => (products as readonly ProductKey[]).includes(x.key)).map((x) => x.label).join(" and ")}, ${status === "pending" ? "waiting for approval" : status}`,
     after: { code, status, products, planId: p!.id, plan: p!.name, cycle: planStep.cycle, trial, staff: headcount, parts: starterParts },
   });
 

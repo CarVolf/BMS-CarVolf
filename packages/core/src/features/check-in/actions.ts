@@ -77,6 +77,7 @@ export async function checkIn(input: CheckInInput): Promise<ActionResult<CheckIn
         customerId: veh.customerId,
         vehicleId: veh.id,
         source: v.source,
+        productKey: v.productKey,
         complaint: v.complaint,
         odometerIn: v.odometerIn,
         advisorStaffId: v.advisorStaffId ?? null,

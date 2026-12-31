@@ -1,4 +1,4 @@
-import { JOB_PRODUCT_LABELS, jobProducts, type JobProductKey } from "@bms-carvolf/config/products";
+import { jobProducts, productLabel, type JobProductKey } from "@bms-carvolf/config/products";
 
 /**
  * The product line to store on a new job, or what is wrong. `branchProducts`: the lines the job's
@@ -9,6 +9,6 @@ import { JOB_PRODUCT_LABELS, jobProducts, type JobProductKey } from "@bms-carvol
 export function newJobProduct(branchProducts: readonly string[], chosen?: JobProductKey): { line: JobProductKey } | { error: string } {
   const open = jobProducts(branchProducts);
   if (open.length === 0) return { error: "This branch doesn't take job cards. Choose another branch." };
-  if (chosen && !open.includes(chosen)) return { error: `This branch doesn't take ${JOB_PRODUCT_LABELS[chosen]} jobs. Choose another product line.` };
+  if (chosen && !open.includes(chosen)) return { error: `This branch doesn't take ${productLabel(chosen)} jobs. Choose another product line.` };
   return { line: chosen ?? open[0]! };
 }

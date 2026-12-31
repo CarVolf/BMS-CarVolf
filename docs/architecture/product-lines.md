@@ -6,7 +6,7 @@ The foundation release assigned Garage and Inventory Management to every existin
 
 `packages/config/src/products.ts` explicitly classifies every module. Only Garage and Inventory are released. Each job carries the line it is for in `product_key`: one of `JOB_PRODUCT_KEYS`, Garage by default. `newJobProduct` (`packages/core/src/features/jobs/lines.ts`) picks it from the lines of the job's own branch, and a trigger checks the garage and that branch use it on every write.
 
-Detailing Studio is accepted by the database (migration 0059) but not released: it isn't in `PRODUCT_KEYS`, so no one can give it to a business. Before it is, CarVolf-API must take 0059's schema and `newJobProduct`, because today it writes every job as Garage, which a business with only Detailing Studio would have refused. Release also needs the module owners in `MODULE_PRODUCTS`, a line picker where a branch has two job lines, and `.max(2)` in `products/actions.ts` raised.
+Where a branch has two job lines, Check-In and Create Job Card ask for the line, and Job Cards gets a Product Line column, filter and CSV column.
 
 `garage_product` stores audited platform entitlements. `branch.inherit_products` distinguishes inheritance from an explicit empty selection in `branch_product`. The composite branch foreign key prevents cross-business assignments. Business product changes require a Super Admin. Branch narrowing requires the business Garage Admin and branch settings permission. Support mode cannot change it.
 
@@ -18,9 +18,26 @@ For this foundation release, deactivation is blocked when the product has operat
 
 Changes lock the business row. Operational insert/update triggers take a conflicting shared row lock and verify the product selection, preventing requests authorized before deactivation from inserting disabled work. New-business defaults are supplied by a database trigger, including seeds and older onboarding code. Add Garage then stores the Super Admin's choice over those defaults in the same transaction, before any starter data, and copies the starter parts only when Inventory is chosen.
 
+## Detailing Studio
+
+Built on the garage's own job cards, with three additions (migration 0060):
+
+- **Price by car size.** `garage_service.size_prices` holds paise per size where it differs from the service's price. The size is `vehicle.car_size` once set on a job card; until then `suggestCarSize` (`features/services/car-size.ts`) takes it from the Vehicle Master's body type and make segment. It sets the price offered on job cards and estimates; lines already added keep theirs.
+- **Condition photos.** Before and after photos are `work_order_inspection_point` rows with a `phase`, so upload, the Drive copy, the archive and backups already cover them.
+- **Services.** Giving a business Detailing Studio also turns on Services (`job_services`), which is what a studio sells.
+
+### Releasing Detailing Studio
+
+It is built but held back: `ASSIGNABLE_PRODUCT_KEYS` leaves it out, so neither Add Garage nor the Product Lines tab can give it. To release it:
+
+1. Deploy this app, whose build applies migrations 0059 and 0060.
+2. Bring CarVolf-API up to date with these packages. Today it writes every job as Garage, which a business with only Detailing Studio has refused, and it prices services without the car size.
+3. Add `detailing` to `ASSIGNABLE_PRODUCT_KEYS` in both repositories and deploy.
+4. Pilot with one studio. Check its plan includes job cards and estimates.
+
 ## Dashboard
 
-`/overview` shows one view per line at the active branch (`overviewTabs` in `packages/core/src/features/overview/periods.ts`): the Garage view with Engineer Performance, and Inventory for people who can view it. A single line has no line tabs. A new line adds its tab there.
+`/overview` shows one view per line at the active branch (`overviewTabs` in `packages/core/src/features/overview/periods.ts`): the Garage view with Engineer Performance, Detailing beside it where the branch has both, and Inventory for people who can view it. With two job lines, each one's figures count only its own jobs and their invoices; an invoice without a job counts under Garage. A single line has no line tabs. A new line adds its tab there.
 
 ## Backups
 

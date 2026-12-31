@@ -136,17 +136,26 @@ export function sortEngineers(rows: EngineerRow[], sort: EngineerSort): Engineer
 
 // ---------- Tabs ----------
 
-export type OverviewTab = "overview" | "engineers" | "inventory";
+export type OverviewTab = "overview" | "detailing" | "engineers" | "inventory";
 
 /**
- * The dashboard's tabs, one view per product line at the active branch. `garage`: the branch runs
- * the Garage line. `inventory`: it runs Inventory Management and this person can open it. The first
- * tab is the default, and one tab alone shows no tab bar. Empty: neither line, only shared figures.
+ * The dashboard's tabs, one view per product line at the active branch. `garage`, `detailing`: the
+ * branch runs that line. `inventory`: it runs Inventory Management and this person can open it. The
+ * first tab is the default, and one tab alone shows no tab bar. A single job line is the "overview"
+ * tab whichever it is; with two, "overview" is Garage. Empty: no line, only shared figures.
  */
-export function overviewTabs(has: { garage: boolean; inventory: boolean }): { value: OverviewTab; label: string }[] {
-  const inventory = { value: "inventory", label: "Inventory" } as const;
-  if (!has.garage) return has.inventory ? [inventory] : [];
-  return [{ value: "overview", label: has.inventory ? "Garage" : "Overview" }, { value: "engineers", label: "Engineer Performance" }, ...(has.inventory ? [inventory] : [])];
+export function overviewTabs(has: { garage: boolean; detailing?: boolean; inventory: boolean }): { value: OverviewTab; label: string }[] {
+  const inventory = has.inventory ? [{ value: "inventory", label: "Inventory" } as const] : [];
+  if (!has.garage && !has.detailing) return inventory;
+  const both = has.garage && has.detailing;
+  const first = both || has.inventory ? (has.garage ? "Garage" : "Detailing") : "Overview";
+  return [{ value: "overview", label: first }, ...(both ? [{ value: "detailing", label: "Detailing" } as const] : []), { value: "engineers", label: "Engineer Performance" }, ...inventory];
+}
+
+/** The line a tab's figures are limited to: only where the branch has two job lines. */
+export function overviewLine(tabs: readonly { value: OverviewTab }[], tab: OverviewTab | null): "garage" | "detailing" | undefined {
+  if (!tabs.some((t) => t.value === "detailing")) return undefined;
+  return tab === "detailing" ? "detailing" : tab === "overview" ? "garage" : undefined;
 }
 
 /** The open tab from ?tab=; one this person doesn't have falls back to their first. */

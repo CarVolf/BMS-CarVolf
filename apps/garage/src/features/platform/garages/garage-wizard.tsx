@@ -17,7 +17,7 @@ import { useUnsavedChanges } from "@/components/forms/use-unsaved-changes";
 import { ComboboxInput, FormSelect } from "@/components/forms/fields";
 import { gstinChecksumValid } from "@bms-carvolf/core/lib/validation";
 import { cn } from "@bms-carvolf/ui/utils";
-import { DEFAULT_PRODUCTS, PRODUCTS, productsMissingFromPlan, type ProductKey } from "@bms-carvolf/config/products";
+import { ASSIGNABLE_PRODUCTS, DEFAULT_PRODUCTS, PRODUCTS, productsMissingFromPlan, type AssignableProductKey, type ProductKey } from "@bms-carvolf/config/products";
 import type { LocationOptions } from "@bms-carvolf/core/features/master/locations";
 import { BILLING_CYCLES, cycleFor, cycleOption, planCycles, planLimitsText, yearlySavingPercent, type BillingCycle } from "@bms-carvolf/core/features/subscription/rules";
 import { createGarageAction, type InviteLink } from "@bms-carvolf/core/features/platform/garages/actions";
@@ -93,7 +93,7 @@ export function GarageWizard({ plans, locations, canChooseProducts }: Props) {
   const stateOptions = useMemo(() => locations.states.map((s) => ({ value: s.id, label: s.name })), [locations.states]);
   const cityOptions = useMemo(() => locations.cities.filter((c) => c.stateId === stateId).map((c) => ({ value: c.id, label: c.name })), [locations.cities, stateId]);
   const selectedPlan = plans.find((p) => p.id === planId);
-  const products = (useWatch({ control, name: "products" }) ?? []) as ProductKey[];
+  const products = (useWatch({ control, name: "products" }) ?? []) as AssignableProductKey[];
   const lineNames = (keys: readonly ProductKey[]) => PRODUCTS.filter((p) => keys.includes(p.key)).map((p) => p.label).join(", ");
   const missingLines = selectedPlan ? productsMissingFromPlan(products, selectedPlan.modules) : [];
   const planGap = selectedPlan && missingLines.length > 0 ? `${selectedPlan.name} doesn't include ${lineNames(missingLines)}. Choose another plan, or add it in Garage Features after creating the garage.` : null;
@@ -293,7 +293,7 @@ export function GarageWizard({ plans, locations, canChooseProducts }: Props) {
               <p id="products-help" className="text-sm text-muted-foreground">
                 {canChooseProducts ? "Choose everything this business does. Screens for a line you leave out stay hidden." : "New garages start with these. Only a Super Admin can change them."}
               </p>
-              {PRODUCTS.map((p) => (
+              {ASSIGNABLE_PRODUCTS.map((p) => (
                 <label key={p.key} className="flex items-start gap-2 rounded-md border border-border p-4 text-sm text-foreground">
                   <Checkbox
                     className="mt-0.5"
