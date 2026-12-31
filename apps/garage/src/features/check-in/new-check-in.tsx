@@ -15,9 +15,12 @@ import { FormField } from "@/components/forms/form-field";
 import { useUnsavedChanges } from "@/components/forms/use-unsaved-changes";
 import { FormSelect } from "@/components/forms/fields";
 import { JOB_SOURCES } from "@bms-carvolf/core/config/checklists";
+import type { CustomerVehicleStarter } from "@/features/customers/customer-vehicle-form";
 import { CustomerVehicleSheet } from "@/features/customers/customer-vehicle-shells";
 import { formatMobile } from "@bms-carvolf/core/lib/validation";
 import { checkIn, searchCheckInVehicles } from "@bms-carvolf/core/features/check-in/actions";
+import type { Arrival } from "@bms-carvolf/core/features/appointments/queries";
+import { ArrivalNote } from "@/features/appointments/arrival-note";
 import { checkInSchema, SOURCE_KEYS, type CheckInInput, type CheckInVehicleOption } from "@bms-carvolf/core/features/check-in/schemas";
 import { Presence } from "@bms-carvolf/ui/presence";
 
@@ -30,6 +33,7 @@ export function NewCheckInButton({
   defaultAdvisorId,
   can,
   defaultOpen = false,
+  arrival = null,
 }: {
   staff: Staff;
   prefill: CheckInVehicleOption | null;
@@ -37,8 +41,10 @@ export function NewCheckInButton({
   can: Can;
   /** Open on arrival (?new=1 from Quick Operations). */
   defaultOpen?: boolean;
+  /** Checking in for a booking (?appointment=<id>). */
+  arrival?: Arrival | null;
 }) {
-  const [open, setOpen] = useState(Boolean(prefill) || defaultOpen);
+  const [open, setOpen] = useState(Boolean(prefill) || Boolean(arrival) || defaultOpen);
   const [dirty, setDirty] = useState(false);
   const unsaved = useUnsavedChanges(open && dirty);
   const close = unsaved.guardOpenChange(setOpen);
@@ -60,6 +66,7 @@ export function NewCheckInButton({
             <CheckInForm
               staff={staff}
               prefill={prefill}
+              arrival={arrival}
               defaultAdvisorId={defaultAdvisorId}
               can={can}
               onDirtyChange={setDirty}
@@ -79,6 +86,7 @@ export const SOURCE_OPTIONS = SOURCE_KEYS.map((k) => ({ value: k, label: JOB_SOU
 function CheckInForm({
   staff,
   prefill,
+  arrival,
   defaultAdvisorId,
   can,
   onDirtyChange,
@@ -87,6 +95,7 @@ function CheckInForm({
 }: {
   staff: Staff;
   prefill: CheckInVehicleOption | null;
+  arrival: Arrival | null;
   defaultAdvisorId: string | null;
   can: Can;
   /** A vehicle picked or anything typed, and not being saved: closing asks first. */
@@ -103,8 +112,9 @@ function CheckInForm({
     defaultValues: {
       vehicleId: prefill?.id ?? "",
       odometerIn: prefill?.lastOdometerKm != null ? String(prefill.lastOdometerKm) : "",
-      source: "walk_in",
-      complaint: "",
+      source: arrival ? "appointment" : "walk_in",
+      complaint: arrival?.work ?? "",
+      appointmentId: arrival?.id ?? "",
       advisorStaffId: defaultAdvisorId && staff.some((s) => s.id === defaultAdvisorId) ? defaultAdvisorId : "",
       allowSecondOpenJob: false,
     },
@@ -148,9 +158,10 @@ function CheckInForm({
 
   return (
     <form method="post" onSubmit={handleSubmit(submit)} className="flex flex-col gap-4 px-4" noValidate>
+      {arrival && <ArrivalNote arrival={arrival} />}
       <fieldset className="flex flex-col gap-4">
         <legend className="mb-1 text-sm font-medium text-muted-foreground">Vehicle</legend>
-        <VehiclePicker value={picked} onChange={pick} can={can} error={errors.vehicleId?.message} />
+        <VehiclePicker value={picked} onChange={pick} can={can} starter={arrival} error={errors.vehicleId?.message} />
         {picked && openJob && (
           <div role="alert" className="flex flex-col gap-3 rounded-md border border-warning/30 bg-warning-subtle p-3 text-sm text-warning-text">
             <p className="flex items-start gap-2">
@@ -213,6 +224,7 @@ export function VehiclePicker({
   can,
   error,
   vehicleFirst = false,
+  starter,
 }: {
   value: CheckInVehicleOption | null;
   onChange: (v: CheckInVehicleOption | null) => void;
@@ -220,6 +232,7 @@ export function VehiclePicker({
   error?: string;
   /** Create Job Card: "Register New Vehicle" (vehicle, then owner) and the owner labelled as such. */
   vehicleFirst?: boolean;
+  starter?: CustomerVehicleStarter | null;
 }) {
   const [adding, setAdding] = useState(false);
 
@@ -253,6 +266,7 @@ export function VehiclePicker({
             onOpenChange={setAdding}
             canCreateCustomer={can.createCustomer}
             vehicleFirst={vehicleFirst}
+            starter={starter}
             onSaved={(r) =>
               onChange({
                 id: r.vehicleId,

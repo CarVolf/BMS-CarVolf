@@ -14,7 +14,7 @@ export const MODULE_DESCRIPTIONS: Record<ModuleKey, string> = {
   completed: "Closed visits with their documents",
   job_services: "The garage sets up its own services in Settings and adds them to job cards",
   pick_drop: "Vehicle pickup and drop scheduling",
-  appointments: "Service booking calendar",
+  appointments: "Bookings and customer registrations. On trial: plans don't switch it on, only this page does",
   workshop: "Live bay and job board",
   vehicles: "Vehicle records and history",
   customers: "Customer records and their vehicles",

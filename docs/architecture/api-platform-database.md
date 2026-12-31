@@ -200,7 +200,7 @@ All are additive with constant defaults or nullable. Existing rows get `row_vers
 
 ### 4.7 Customer identity (W8, blocked on C6) — new `customer-identity.ts`
 
-**Decision: keep it separate from staff identity.** Run a second Better Auth instance whose core tables are renamed through `modelName`: `customer_account`, `customer_session`, `customer_auth_account`, `customer_verification`. This needs checking against the installed Better Auth. Because customer sessions are a different table, a customer token can never resolve to a staff `user`, staff route guards never see a customer, and the separation between staff and customer permissions is structural, not a code path someone might forget.
+**Decision: keep it separate from staff identity.** Run a second Better Auth instance whose core tables are renamed through `modelName`: `customer_account`, `customer_session`, `customer_auth_account`, `customer_verification`. Tested against Better Auth 1.7.22 on 31 Dec 2026; see [customer-app.md](customer-app.md), which also changes the linking rule below: a customer may request a link, and only the garage grants it. Because customer sessions are a different table, a customer token can never resolve to a staff `user`, staff route guards never see a customer, and the separation between staff and customer permissions is structural, not a code path someone might forget.
 
 The rejected alternative was customers as rows in `user` with `session.app = 'customer'`. Staff guards, `admitOrRefuse` and console queries all read `user`, so one missing check would mix the two populations.
 

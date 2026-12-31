@@ -32,8 +32,7 @@ garage switched them on). Anything not granted is denied (`can()` returns false;
 modules or rights in stored role JSON are dropped by `sanitizePermissions`).
 
 Rights: **V** view · **C** create · **E** edit · **D** delete · **X** export · **S** settings · **—** none.
-Release-1 screens only. Later-release modules (notifications, pick & drop, appointments,
-workshop, leads, documents, campaigns, feedback, membership, AI, activity logs) carry
+Release-1 screens only. Later-release modules (notifications, pick & drop, workshop, leads, documents, campaigns, feedback, membership, AI, activity logs) carry
 the same template rights but have no screens yet.
 
 | Module | Garage Admin | General Manager | Technician | Bodyshop Technician | Inventory Manager | CCO |
@@ -41,6 +40,7 @@ the same template rights but have no screens yet.
 | Overview (`dashboard`) | VCEDXS | VCEX | — | — | — | V |
 | Check-In (`check_in`) | VCEDXS | VCEX | — | — | — | VCE |
 | Inspections (`inspections`) | VCEDXS | VCEX | VE | VE | — | VCE |
+| Appointments (`appointments`) | VCEDXS | VCEX | — | — | — | VCE |
 | Estimates (`estimates`) | VCEDXS | VCEX | — | — | — | VCE |
 | Job Cards (`job_sheets`) | VCEDXS | VCEX | VE | VE | V | VC |
 | Quality Control (`qc`) | VCEDXS | VCEX | — | — | — | — |
@@ -59,6 +59,13 @@ the same template rights but have no screens yet.
 | Branches (`branches`) | VCEDXS | V | — | — | — | — |
 | Settings (`settings`) | VCEDXS | V | — | — | — | — |
 | Plan Details (`subscription`) | VCEDXS | V | — | — | — | — |
+
+**Appointments is on trial** (`optIn` in `packages/config/src/modules.ts`): a plan that lists it doesn't switch it
+on. It appears only for a garage where CarVolf turned it on in Garage Features. Accepting a registration from the
+customer app needs `appointments/edit`, plus `customers/create` to add a new customer and `vehicles/create` to add
+their vehicle. Linking gives that customer sight of the record's visits, so only staff do it; a matching mobile
+number is shown as a hint. Opening the visit still needs `check_in/create` or `job_sheets/create`. Customers are a
+separate identity (`customer_account`) and never resolve to a staff `user`.
 
 Feature switch `job_services` (Services) carries no role rights: it is on or off per garage, off by
 default, and only a CarVolf Super Admin changes it (Garage Features; checked in

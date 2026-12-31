@@ -12,7 +12,7 @@ import type { VehicleMasterOptions } from "@bms-carvolf/core/features/master/veh
 import type { LocationOptions } from "@bms-carvolf/core/features/master/locations";
 import type { OwnerOption } from "@bms-carvolf/core/features/vehicles/schemas";
 import { customerVehicleFormOptions } from "@bms-carvolf/core/features/customers/customer-vehicle-actions";
-import { CustomerVehicleForm } from "./customer-vehicle-form";
+import { CustomerVehicleForm, type CustomerVehicleStarter } from "./customer-vehicle-form";
 import type { CustomerVehicleResult } from "@bms-carvolf/core/features/customers/customer-vehicle-schema";
 
 /** Full page (/vehicles/new): vehicle first, then its owner; saves, then opens the vehicle. */
@@ -55,6 +55,7 @@ export function CustomerVehicleSheet({
   onSaved,
   canCreateCustomer,
   vehicleFirst = false,
+  starter,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -62,6 +63,7 @@ export function CustomerVehicleSheet({
   canCreateCustomer: boolean;
   /** Create Job Card: the vehicle first, then its owner. */
   vehicleFirst?: boolean;
+  starter?: CustomerVehicleStarter | null;
 }) {
   const [options, setOptions] = useState<{ master: VehicleMasterOptions; locations: LocationOptions } | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -92,6 +94,7 @@ export function CustomerVehicleSheet({
             <CustomerVehicleForm
               id="customer-vehicle-sheet-form"
               compact
+              starter={starter}
               vehicleFirst={vehicleFirst}
               master={options.master}
               locations={options.locations}

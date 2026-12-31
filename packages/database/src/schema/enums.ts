@@ -89,6 +89,11 @@ export const rwrReason = pgEnum("rwr_reason", [
 ]);
 export const followUpStatus = pgEnum("follow_up_status", ["not_contacted", "will_return", "not_interested", "returned"]);
 
+/** A booking starts as a request; only the garage confirms it. */
+export const appointmentStatus = pgEnum("appointment_status", ["requested", "confirmed", "declined", "cancelled", "checked_in", "no_show"]);
+/** A car owner's registration with a garage. */
+export const customerLinkStatus = pgEnum("customer_link_status", ["requested", "linked", "declined", "revoked"]);
+
 // Finance
 export const invoiceKind = pgEnum("invoice_kind", ["tax_invoice", "payment_memo"]);
 export const invoiceStatus = pgEnum("invoice_status", ["draft", "issued", "void"]);

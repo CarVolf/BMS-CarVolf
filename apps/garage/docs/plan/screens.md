@@ -89,7 +89,7 @@ Garages (Registered, Pending Approvals) · Plans (Catalogue, Plan Access) · Gar
 | `location-master.dc.html` | `/admin/master/locations` | GST state codes added |
 | `Document-CVG.dc.html` | `src/components/documents/*` | Server-rendered A4; PDF generation |
 | `QRSticker-CVG.dc.html` | Vehicle → Print QR Sticker | Token URL, not plate URL |
-| R2/R3: `leads`, `crm`, `feedback`, `membership`, `notifications`, `reports*`, `documents`, `appointments`, `workshop-monitor`, `ai`, `audit` | Later releases | Prototype data for these is mock only |
+| R2/R3: `leads`, `crm`, `feedback`, `membership`, `notifications`, `reports*`, `documents`, `workshop-monitor`, `ai`, `audit` | Later releases | Prototype data for these is mock only |
 
 ---
 
@@ -208,6 +208,16 @@ One sidebar entry, **Job Cards**, with tabs in flow order: Check-In* · Inspecti
 - **Decision panel:** exactly three ways forward: **Send to Inspection** · **Send to Estimate** · **Return Without Repair** (reason + note).
 - **Rules:** one open job per vehicle (warn if one exists); returning RWR customers reopen with history.
 - **Data:** `job`, `job_event`, `customer`, `vehicle`, `rwr_case`.
+
+### 5.1a Appointments
+*`/appointments`, `/appointments/registrations` · `appointments` · front desk · on trial, turned on per garage in Garage Features*
+
+- **Purpose:** visits booked ahead, and car owners who chose the garage in the CarVolf app.
+- **Appointments:** stats To Confirm · Today · Next 7 Days · No-Shows (30 days). Tabs Upcoming · Requests · Past. List with a detail panel.
+- **New Appointment** (sheet): name*, mobile*, registration, vehicle, work needed*, day*, time*, notes. Confirmed at once. A closed day or a holiday warns but doesn't refuse.
+- **Steps:** a request is confirmed (at its time or another) or declined with a reason. A confirmed one can be moved, cancelled with a reason, marked no-show once its time has passed, or opened as a visit with Check In Vehicle or Create Job Card, whichever the garage uses.
+- **Registrations:** New · Accepted. Accept as a new customer, link to an existing one, or decline. The same mobile number is only a hint.
+- **Data:** `appointment`, `customer_link`, `customer_account`, `customer_account_vehicle`, `job`.
 
 ### 5.2 Inspections
 *`/inspections`, `/inspections/[id]` · `inspections` · inspector, service advisor*

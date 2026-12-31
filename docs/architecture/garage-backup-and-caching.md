@@ -102,7 +102,7 @@ A registry (`src/server/backup/tables.ts`) classifies every table as **backed up
 | Backed up (`restore`) | customers, vehicles, jobs and every service document, invoices, payments, parts, stock, suppliers, POs, settings (except the backup schedule itself), tax rates, services, bays, attendance, holidays, leave, RWR, attachment metadata, document sequences | Yes |
 | For the record (`reference`) | the garage row, branches, staff, roles, staff branch links, activity log | Backed up, never written back |
 | Platform-controlled (`skip`) | subscription, add-ons, module overrides, change requests, support grants | Never. A garage must not restore its way back to an old plan or trial |
-| Runtime and sign-in (`skip`) | notifications, outbox, push deliveries, API idempotency keys, security events, users, sessions, devices, rate limits, the backup tables | No |
+| Runtime and sign-in (`skip`) | notifications, outbox, push deliveries, API idempotency keys, security events, users, sessions, devices, rate limits, customer app accounts and registrations, the backup tables | No |
 
 Branches are kept rather than restored: staff branch assignments and access depend on them. A backup whose records point at a branch that has since been hard-deleted is refused with a message (branches are archived, not deleted, so this should not happen).
 
