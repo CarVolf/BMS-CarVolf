@@ -516,7 +516,7 @@ Same rights as the job card page's Add Service, Add Part, Add Labour, Add Reques
 | `GET /api/v1/options/job-card-lines?jobCardId=` | `job_sheets/edit`, then `getJobSheet`'s visible-branch check (404 otherwise) | Catalogue at the job card's branch. Shows selling prices and available stock to anyone with Job Cards edit, as the web's Add Part does; the job card detail itself still leaves prices out. |
 | `GET /api/v1/options/job-card-lines?vehicleId=` | `job_sheets/create` | Catalogue at the person's chosen branch; the vehicle is used only for fitment, within this garage. |
 
-Every change writes `activity_log` in the same transaction, and all but removing an inspection point also add a `job_event` to the timeline, as on the web. Tests: `tests/unit/mobile-api-job-cards.test.ts`, `tests/unit/mobile-api-create.test.ts`, `tests/unit/mobile-api-create-contract.test.ts`.
+Every change writes `activity_log` in the same transaction, and all but removing an inspection point also add a `job_event` to the timeline, as on the web. Tests, in CarVolf/API-CarVolf under `apps/api-carvolf`: `tests/unit/mobile-api-job-cards.test.ts`, `tests/unit/mobile-api-create.test.ts`, `tests/unit/mobile-api-create-contract.test.ts`.
 
 #### Dashboard endpoints (8 Dec 2026, not released)
 
@@ -604,6 +604,8 @@ deployment (`APP_SURFACE=api`). G1 and G3 hold per request instead of per host:
 
 `APP_SURFACE=garage` or `console` on CarVolf-API still serves one app only, as before (rollback).
 
+Since 31 Dec 2026 `apps/volfconsole` forwards `/api/*` under `/console` too, and its own `/api/auth` and `/api/health` are gone. No role, area or right changes.
+
 ### Console mobile API (released 8 Dec 2026; area reads, and approval and garage-status writes, added 9 Dec 2026)
 
 The CarVolf Console app (`com.carvolf.volfconsole`) signs in to `/api/console/v1`
@@ -655,4 +657,4 @@ right changes: a request runs the same DAL and `assertPlatform` checks as the co
 | `DELETE /master/parts/{categories,brands}/{id}` | Super Admin, then the action's own check | `deletePartCategory` / `deletePartBrand`, never forced: one garages' parts use is refused (409). Super Admin only as this matrix says, though the web's action asks only for the area unless forced. Force delete stays on the web |
 | `GET /master/services` | `service_master` | Read only. Service categories and facilities |
 
-Tests: `tests/unit/console-api-handler.test.ts`, `tests/integration/console-api-auth.test.ts`.
+Tests, in CarVolf/API-CarVolf under `apps/api-carvolf`: `tests/unit/console-api-handler.test.ts`, `tests/integration/console-api-auth.test.ts`.

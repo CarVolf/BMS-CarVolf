@@ -57,7 +57,7 @@ jobs:
       BETTER_AUTH_URL: http://localhost:3000
       GARAGE_APP_URL: ${{ matrix.garage_app_url }}
       APP_SURFACE: ${{ matrix.test_surface }}
-      # The garage build forwards /api/* to CarVolf-API (repository CarVolf/API-CarVolf) and refuses to build without its origin.
+      # Both builds forward /api/* to CarVolf-API (repository CarVolf/API-CarVolf) and refuse to build without its origin.
       API_ORIGIN: http://localhost:6003
       NEXT_TELEMETRY_DISABLED: "1"
     defaults:
