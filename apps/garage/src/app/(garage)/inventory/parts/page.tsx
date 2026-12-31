@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Card } from "@bms-carvolf/ui/card";
 import { stockStatus } from "@bms-carvolf/core/config/status";
 import { PartsHeaderActions, PartsTable } from "@/features/inventory/parts/parts-catalogue";
-import { adjustableParts, listParts, PART_SORT, partFilterOptions, partFormOptions, STOCK_FILTERS, type PartFilters } from "@bms-carvolf/core/features/inventory/parts/queries";
+import { listParts, PART_SORT, partFilterOptions, partFormOptions, STOCK_FILTERS, type PartFilters } from "@bms-carvolf/core/features/inventory/parts/queries";
 import { can } from "@bms-carvolf/authorization/access";
 import { parseListParams } from "@bms-carvolf/core/lib/list-params";
 import { requireModule } from "@bms-carvolf/core/server/auth/session";
@@ -35,13 +35,12 @@ export default async function PartsPage({ searchParams }: PageProps<"/inventory/
     export: can(ctx.access, "inventory", "export"),
     delete: can(ctx.access, "inventory", "delete"),
   };
-  const [{ rows, total, trackQuantity }, filterOptions, formOptions, parts] = await Promise.all([
+  const [{ rows, total, trackQuantity }, filterOptions, formOptions] = await Promise.all([
     listParts(params, filters),
     partFilterOptions(),
     rights.create || rights.edit ? partFormOptions() : Promise.resolve({ categories: [], brands: [], models: [] }),
-    rights.edit ? adjustableParts() : Promise.resolve([]),
   ]);
-  const shared = { options: formOptions, parts, branchName: ctx.branch.name, can: rights, trackQuantity };
+  const shared = { options: formOptions, branchName: ctx.branch.name, can: rights, trackQuantity };
   const filtered = Boolean(params.q || filters.category || filters.stock);
 
   return (

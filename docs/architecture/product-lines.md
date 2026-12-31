@@ -6,7 +6,7 @@ The foundation release assigned Garage and Inventory Management to every existin
 
 `packages/config/src/products.ts` explicitly classifies every module. Only Garage and Inventory are released. Each job carries the line it is for in `product_key`: one of `JOB_PRODUCT_KEYS`, Garage by default. `newJobProduct` (`packages/core/src/features/jobs/lines.ts`) picks it from the lines of the job's own branch, and a trigger checks the garage and that branch use it on every write.
 
-Where a branch has two job lines, Check-In and Create Job Card ask for the line, and Job Cards gets a Product Line column, filter and CSV column.
+Where a branch has two job lines, Check-In, Create Job Card and Create Estimate ask for the line, and Job Cards gets a Product Line column, filter and CSV column.
 
 `garage_product` stores audited platform entitlements. `branch.inherit_products` distinguishes inheritance from an explicit empty selection in `branch_product`. The composite branch foreign key prevents cross-business assignments. Business product changes require a Super Admin. Branch narrowing requires the business Garage Admin and branch settings permission. Support mode cannot change it.
 
@@ -35,7 +35,7 @@ Built on the garage's own job cards, with three additions (migration 0060):
 It is built but held back: `ASSIGNABLE_PRODUCT_KEYS` leaves it out, so neither Add Garage nor the Product Lines tab can give it. To release it:
 
 1. Deploy this app, whose build applies migrations 0059 and 0060.
-2. Bring CarVolf-API up to date with these packages. Today it writes every job as Garage, which a business with only Detailing Studio has refused, and it prices services without the car size.
+2. Deploy CarVolf-API with its product line work (it writes each job's line and prices by car size). Never before step 1: it reads the new columns. The API that is live until then keeps working after step 1, writing every job as Garage.
 3. Add `detailing` to `ASSIGNABLE_PRODUCT_KEYS` in both repositories and deploy.
 4. Pilot with one studio. Check its plan includes job cards and estimates.
 

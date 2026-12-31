@@ -5,7 +5,7 @@ import { getInventorySettings } from "../settings/settings-store";
 import { stockOption } from "../inventory/parts/stock-helpers";
 import { resolveServiceParts } from "../service-parts/resolve";
 import { fitOf, partFitIndex, vehicleFit } from "../inventory/parts/fit-queries";
-import type { CarFit } from "../job-sheets/fitment";
+import { fitmentFor, type CarFit } from "../job-sheets/fitment";
 import { letterhead } from "../../server/documents/letterhead";
 import { and, asc, count, desc, eq, ilike, inArray, isNull, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { byLastActivity } from "../jobs/last-activity";
@@ -233,11 +233,16 @@ export async function estimatePrintContext(branchId: string) {
 /** GSTIN the estimate is issued under: the branch's, else the garage's. */
 export async function issuerGstin(branchId: string) {
   const ctx = await requireModule("estimates");
+  return issuerGstinFor(ctx.garage.id, branchId);
+}
+
+/** The same for an action that has passed assertCan. */
+export async function issuerGstinFor(garageId: string, branchId: string) {
   const [row] = await db
     .select({ branchGstin: branch.gstin, garageGstin: garage.gstin })
     .from(branch)
     .innerJoin(garage, eq(garage.id, branch.garageId))
-    .where(and(eq(branch.id, branchId), eq(branch.garageId, ctx.garage.id)));
+    .where(and(eq(branch.id, branchId), eq(branch.garageId, garageId)));
   return row?.branchGstin ?? row?.garageGstin ?? null;
 }
 
@@ -249,9 +254,14 @@ export type EstimateFormOptions = Awaited<ReturnType<typeof lineCatalogue>> & { 
  */
 export async function estimateFormOptions(branchId: string, vehicleId?: string | null): Promise<EstimateFormOptions> {
   const ctx = await requireModule("estimates");
-  const { size } = await carSizeOf(ctx.garage.id, vehicleId);
-  const [catalogue, car] = await Promise.all([lineCatalogue(ctx.garage.id, branchId, size), vehicleFit(ctx.garage.id, vehicleId)]);
-  return { ...catalogue, car };
+  return estimateOptionsFor(ctx.garage.id, branchId, vehicleId);
+}
+
+/** The same for an action that has passed assertCan: the garage and branch come from its context. */
+export async function estimateOptionsFor(garageId: string, branchId: string, vehicleId?: string | null): Promise<EstimateFormOptions> {
+  const { size } = await carSizeOf(garageId, vehicleId);
+  const [catalogue, car] = await Promise.all([lineCatalogue(garageId, branchId, size), vehicleFit(garageId, vehicleId)]);
+  return { ...catalogue, parts: catalogue.parts.map((p) => ({ ...p, ...fitmentFor(p, car) })), car };
 }
 
 /**

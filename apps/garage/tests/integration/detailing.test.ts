@@ -30,7 +30,7 @@ describe.skipIf(!url)("detailing studio (integration)", () => {
   const db = drizzle(pool, { schema, casing: "snake_case" });
   const stamp = Date.now().toString().slice(-8);
   const userId = `dtl-${stamp}`;
-  const id = { g: "", b: "", c: "", v: "", make: "", model: "", woD: "", woG: "", service: "" };
+  const id = { g: "", b: "", c: "", v: "", make: "", model: "", staff: "", woD: "", woG: "", service: "" };
   let dir = "";
   let services: typeof import("@bms-carvolf/core/features/services/actions");
   let sheets: typeof import("@bms-carvolf/core/features/job-sheets/actions");
@@ -42,11 +42,11 @@ describe.skipIf(!url)("detailing studio (integration)", () => {
     h.ctx = {
       user: { id: userId, name: "Neha Kulkarni", email: `${userId}@example.test` },
       garage: { id: id.g, name: "Gloss Detailing", code: `DT${stamp}`, status: "active" },
-      staff: { id: "00000000-0000-7000-8000-000000000003", name: "Neha Kulkarni", roleKey: "garage_admin", roleName: "Garage Admin" },
+      staff: { id: id.staff, name: "Neha Kulkarni", roleKey: "garage_admin", roleName: "Garage Admin" },
       branch: { id: id.b },
       branches: [{ id: id.b }],
       support: false,
-      access: { modules: ["settings", "job_sheets", "job_services"], permissions: { settings: ["view", "settings"], job_sheets: jobRights } },
+      access: { modules: ["settings", "job_sheets", "job_services", "estimates"], permissions: { settings: ["view", "settings"], job_sheets: jobRights, estimates: ["view", "create", "edit"] } },
     };
   };
   const sheet = async (productKey: "garage" | "detailing" | undefined) => {
@@ -76,6 +76,8 @@ describe.skipIf(!url)("detailing studio (integration)", () => {
     await db.insert(schema.garageProduct).values({ garageId: id.g, productKey: "detailing" });
     const [b] = await db.insert(schema.branch).values({ garageId: id.g, code: "MAIN", name: "Main" }).returning();
     id.b = b!.id;
+    const [st] = await db.insert(schema.staff).values({ garageId: id.g, employeeCode: "EMP-1", name: "Neha Kulkarni" }).returning();
+    id.staff = st!.id;
     const [c] = await db.insert(schema.customer).values({ garageId: id.g, code: "CU-0001", name: "Rahul Sharma", phone: "+919820125533" }).returning();
     id.c = c!.id;
     const [make] = await db.insert(schema.vehicleMake).values({ name: `ZZ Make ${stamp}` }).returning();
@@ -125,10 +127,10 @@ describe.skipIf(!url)("detailing studio (integration)", () => {
   });
 
   it("prices services for the car: suggested from its model, then as set on the job card", async () => {
-    const [wo] = await db.select({ jobId: schema.workOrder.jobId }).from(schema.workOrder).where(eq(schema.workOrder.id, id.woD));
     const options = async () => {
-      const o = await sheetQueries.jobSheetEditOptions(id.b, wo!.jobId);
-      return { size: o.carSize, price: o.services.find((s) => s.id === id.service)!.price, bySize: o.pricedBySize };
+      const o = await sheetQueries.jobSheetLineOptions(h.ctx as never, id.woD, "service");
+      const { pricedBySize, ...size } = await sheetQueries.jobSheetCarSize(id.g, id.b, id.v);
+      return { size, price: o!.services.find((x) => x.id === id.service)!.price, bySize: pricedBySize };
     };
     expect(await options()).toEqual({ size: { size: "suv", suggested: true }, price: 799_50, bySize: true });
     expect(await sheets.setCarSize(id.woD, "truck")).toMatchObject({ ok: false });
@@ -136,6 +138,24 @@ describe.skipIf(!url)("detailing studio (integration)", () => {
     expect(await options()).toEqual({ size: { size: "luxury", suggested: false }, price: 1299_00, bySize: true });
     await sheets.setCarSize(id.woD, "sedan");
     expect((await options()).price).toBe(499_00); // no sedan price: the service's own
+  });
+
+  it("opens a visit from Create Estimate for the chosen line, priced for the car", async () => {
+    const estimates = await import("@bms-carvolf/core/features/estimates/actions");
+    const o = await estimates.loadEstimateOptions(id.v);
+    if (!o.ok) throw new Error(o.message);
+    expect(o.data.services.find((x) => x.id === id.service)!.unitPrice).toBe(499_00); // a sedan, as just set
+    const create = async (productKey?: "garage" | "detailing") => {
+      const r = await estimates.createEstimateForVehicle({
+        vehicleId: id.v, odometerIn: "1300", source: "walk_in", productKey, allowSecondOpenJob: true, intent: "draft",
+        services: [{ custom: false, garageServiceId: id.service, description: "Foam Wash", minutes: "45", unitPrice: "499", taxRate: "1800" }], parts: [], charges: [], discountMode: "amount", discountValue: "", withGst: true, notes: "",
+      });
+      if (!r.ok || !("jobNumber" in r.data)) throw new Error(JSON.stringify(r));
+      const [j] = await db.select({ line: schema.job.productKey }).from(schema.job).where(and(eq(schema.job.garageId, id.g), eq(schema.job.jobNumber, r.data.jobNumber)));
+      return j!.line;
+    };
+    expect(await create("detailing")).toBe("detailing");
+    expect(await create()).toBe("garage");
   });
 
   it("adds before and after photos, and keeps view-only people from changing them or the size", async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitsLabel, fittingCatalogue, hiddenMatches, partFits, partMisfits, pickerParts, type CarFit } from "@bms-carvolf/core/features/job-sheets/fitment";
+import { fitmentFor, fitsLabel, fittingCatalogue, hiddenMatches, partFits, partMisfits, pickerParts, type CarFit } from "@bms-carvolf/core/features/job-sheets/fitment";
 
 const maruti = "make-maruti";
 const hyundai = "make-hyundai";
@@ -106,5 +106,15 @@ describe("fits label", () => {
     expect(fitsLabel({ isUniversal: false, fits })).toBe("Hyundai i20; Maruti Suzuki Swift, Dzire");
     expect(fitsLabel({ isUniversal: true, fits })).toBe("Universal");
     expect(fitsLabel({ isUniversal: false, fits: [] })).toBe("");
+  });
+});
+
+describe("fitmentFor", () => {
+  const part = { isUniversal: false, modelIds: ["swift", "city"], makeIds: ["maruti", "honda"] };
+  it("keeps only the car's own ids, so partFits answers the same", () => {
+    for (const car of [{ modelId: "swift", makeId: "maruti" }, { modelId: "dzire", makeId: "maruti" }, { modelId: null, makeId: "honda" }, { modelId: null, makeId: null }, null]) {
+      expect(partFits({ isUniversal: false, ...fitmentFor(part, car) }, car)).toBe(partFits(part, car));
+    }
+    expect(fitmentFor(part, { modelId: "swift", makeId: "maruti" })).toEqual({ modelIds: ["swift"], makeIds: ["maruti"] });
   });
 });

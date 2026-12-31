@@ -75,7 +75,7 @@ export function EstimatesTable({ rows, view, searching, canCreate }: { rows: Est
               view === "open"
                 ? "Estimates stay here until the customer decides. Approved ones are on Job Cards and under Approved."
                 : canCreate
-                  ? "Create one for a checked-in vehicle, or use Send to Estimate on the check-in."
+                  ? "Create one from the vehicle, or use Send to Estimate on a check-in."
                   : "Estimates appear here once service advisors raise them."
             }
             action={

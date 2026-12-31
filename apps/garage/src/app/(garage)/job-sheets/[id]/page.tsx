@@ -16,7 +16,7 @@ import { lineStockOf } from "@bms-carvolf/core/features/job-sheets/line-stock";
 import { JobStrip } from "@/features/jobs/job-strip";
 import { JobTimeline } from "@/features/jobs/job-timeline";
 import { CreatePoButton, RemoveLineButton } from "@/features/job-sheets/line-controls";
-import { getJobSheet, jobSheetEditOptions, type JobSheetDetail } from "@bms-carvolf/core/features/job-sheets/queries";
+import { getJobSheet, jobSheetCarSize, jobSheetEditOptions, type JobSheetDetail } from "@bms-carvolf/core/features/job-sheets/queries";
 import { AddLineButton } from "@/features/job-sheets/quick-actions";
 import { repairTimes, type Span } from "@bms-carvolf/core/features/job-sheets/repair-time";
 import { SheetActions } from "@/features/job-sheets/sheet-actions";
@@ -79,7 +79,8 @@ export default async function JobSheetPage({ params }: PageProps<"/job-sheets/[i
   const data = await getJobSheet(id);
   if (!data) notFound();
   const { wo, job } = data;
-  const options = await jobSheetEditOptions(job.branchId, wo.jobId);
+  const servicesOn = hasFeature(ctx.access, "job_services");
+  const [options, carSize] = await Promise.all([jobSheetEditOptions(job.branchId), servicesOn ? jobSheetCarSize(ctx.garage.id, job.branchId, job.vehicle.id) : null]);
   const now = new Date();
   const photos = splitPoints(data.inspectionPoints);
   const detailing = data.productKey === "detailing";
@@ -111,7 +112,6 @@ export default async function JobSheetPage({ params }: PageProps<"/job-sheets/[i
 
   const partLines = data.lines.filter((l) => l.kind === "part");
   const serviceLines = data.lines.filter((l) => l.kind === "service");
-  const servicesOn = hasFeature(ctx.access, "job_services");
   const showServices = servicesOn || serviceLines.length > 0;
   const otherLines = data.lines.filter((l) => l.kind === "labour" || l.kind === "other");
   const pendingParts = partLines.filter((l) => l.availability === "pending").length;
@@ -318,11 +318,11 @@ export default async function JobSheetPage({ params }: PageProps<"/job-sheets/[i
               <CardTitle>Services</CardTitle>
               {editable && servicesOn && (
                 <CardAction>
-                  <AddLineButton kind="service" woId={wo.id} services={options.services} parts={options.parts} car={options.car} />
+                  <AddLineButton kind="service" woId={wo.id} />
                 </CardAction>
               )}
             </CardHeader>
-            {servicesOn && options.carSize && (options.pricedBySize || detailing) && <CarSizeSelect woId={wo.id} size={options.carSize.size} suggested={options.carSize.suggested} editable={editable} />}
+            {carSize && (carSize.pricedBySize || detailing) && <CarSizeSelect woId={wo.id} size={carSize.size} suggested={carSize.suggested} editable={editable} />}
             {amountTable(serviceLines, { empty: editable && servicesOn ? "No services. Use Add Service." : "No services." })}
           </Card>
           )}
@@ -342,7 +342,7 @@ export default async function JobSheetPage({ params }: PageProps<"/job-sheets/[i
               {editable && (
                 <CardAction className="flex gap-2">
                   {unordered > 0 && canCreatePo && <CreatePoButton woId={wo.id} pendingCount={unordered} />}
-                  <AddLineButton kind="part" woId={wo.id} services={options.services} parts={options.parts} car={options.car} />
+                  <AddLineButton kind="part" woId={wo.id} />
                 </CardAction>
               )}
             </CardHeader>
@@ -359,7 +359,7 @@ export default async function JobSheetPage({ params }: PageProps<"/job-sheets/[i
               <CardTitle>Service & Other Charges</CardTitle>
               {editable && (
                 <CardAction>
-                  <AddLineButton kind="labour" woId={wo.id} services={options.services} parts={options.parts} car={options.car} />
+                  <AddLineButton kind="labour" woId={wo.id} />
                 </CardAction>
               )}
             </CardHeader>

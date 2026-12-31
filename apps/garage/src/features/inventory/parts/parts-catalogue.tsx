@@ -20,7 +20,7 @@ import { AdjustStockDialog } from "./adjust-stock-dialog";
 import { ImportFromMasterDialog } from "./import-dialog";
 import { PartForm } from "./part-form";
 import { RemovePartsDialog } from "./remove-parts-dialog";
-import type { AdjustablePart, PartFormOptions, PartRow } from "@bms-carvolf/core/features/inventory/parts/queries";
+import type { PartFormOptions, PartRow } from "@bms-carvolf/core/features/inventory/parts/queries";
 import type { PartInput } from "@bms-carvolf/core/features/inventory/parts/schemas";
 import { fitsLabel, stockView } from "@bms-carvolf/core/features/inventory/parts/stock-helpers";
 import { Presence } from "@bms-carvolf/ui/presence";
@@ -29,12 +29,12 @@ import { ClearFiltersButton } from "@/components/data-table/clear-filters";
 
 type Rights = { create: boolean; edit: boolean; export: boolean; delete: boolean };
 /** trackQuantity off (Track Inventory on the Parts Catalogue): no quantities, no Adjust Stock; parts are marked In Stock / Out of Stock by hand. */
-type Shared = { options: PartFormOptions; parts: AdjustablePart[]; branchName: string; can: Rights; trackQuantity: boolean };
+type Shared = { options: PartFormOptions; branchName: string; can: Rights; trackQuantity: boolean };
 
 const col = columnHelper<PartRow>();
 
 /** Header buttons: Export, Adjust Stock, Add Part (each only with its right). */
-export function PartsHeaderActions({ options, parts, branchName, can, trackQuantity }: Shared) {
+export function PartsHeaderActions({ options, branchName, can, trackQuantity }: Shared) {
   const params = useSearchParams();
   const [addOpen, setAddOpen] = useState(false);
   const [adjustOpen, setAdjustOpen] = useState(false);
@@ -62,7 +62,7 @@ export function PartsHeaderActions({ options, parts, branchName, can, trackQuant
       )}
       <Presence open={addOpen}>{(o) => <PartForm open={o} onOpenChange={setAddOpen} options={options} branchName={branchName} trackQuantity={trackQuantity} />}</Presence>
       <Presence open={importOpen}>{(o) => <ImportFromMasterDialog open={o} onOpenChange={setImportOpen} branchName={branchName} />}</Presence>
-      <Presence open={adjustOpen}>{(o) => <AdjustStockDialog open={o} onOpenChange={setAdjustOpen} parts={parts} branchName={branchName} />}</Presence>
+      <Presence open={adjustOpen}>{(o) => <AdjustStockDialog open={o} onOpenChange={setAdjustOpen} branchName={branchName} />}</Presence>
     </>
   );
 }
@@ -81,7 +81,6 @@ export function PartsTable({
   filtered,
   archived = false,
   options,
-  parts,
   branchName,
   can,
   trackQuantity,
@@ -351,7 +350,7 @@ export function PartsTable({
         )}
       </PresenceFor>
       <PresenceFor value={adjusting}>
-        {(id, o) => <AdjustStockDialog open={o} onOpenChange={(next) => !next && setAdjusting(null)} parts={parts} partId={id} branchName={branchName} />}
+        {(id, o) => <AdjustStockDialog open={o} onOpenChange={(next) => !next && setAdjusting(null)} partId={id} branchName={branchName} />}
       </PresenceFor>
     </>
   );
