@@ -10,6 +10,9 @@ import { RWR_REASONS } from "../../config/checklists";
 import { releaseWorkOrderReservations } from "../job-sheets/service";
 import { notify } from "../notifications/notify";
 import { addJobEvent } from "./events";
+import { newJobProduct } from "./lines";
+import { readProducts } from "../../server/auth/products";
+import type { JobProductKey } from "@bms-carvolf/config/products";
 import { inBranches, scopeOf, type RecordScope } from "../../server/db/record-scope";
 
 /*
@@ -102,6 +105,8 @@ export type CheckInInput = {
   customerId: string;
   vehicleId: string;
   source: (typeof job.source.enumValues)[number];
+  /** The product line the job is for; left out, the branch's first one that uses job cards. */
+  productKey?: JobProductKey;
   /** Required at Check-In; optional on Create Job Card (empty is stored as no complaint). */
   complaint: string;
   odometerIn: number;
@@ -140,6 +145,9 @@ export async function checkInVehicle(tx: Tx, ctx: ServiceActor, input: CheckInIn
     .from(branch)
     .where(and(eq(branch.id, input.branchId), eq(branch.garageId, g), eq(branch.status, "active"), sql`${branch.deletedAt} is null`));
   if (!b) throw new JobError("Branch not found.");
+  // The job's own branch decides, not the one the person has open.
+  const product = newJobProduct((await readProducts(tx, g, b.id)).branchProducts, input.productKey);
+  if ("error" in product) throw new JobError(product.error);
   if (input.advisorStaffId) {
     const [s] = await tx.select({ id: staff.id }).from(staff).where(and(eq(staff.id, input.advisorStaffId), eq(staff.garageId, g)));
     if (!s) throw new JobError("Service advisor not found.");
@@ -174,6 +182,7 @@ export async function checkInVehicle(tx: Tx, ctx: ServiceActor, input: CheckInIn
     .values({
       garageId: g,
       branchId: b.id,
+      productKey: product.line,
       jobNumber,
       customerId: c.id,
       vehicleId: v.id,

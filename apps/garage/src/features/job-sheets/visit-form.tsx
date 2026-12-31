@@ -9,7 +9,8 @@ import { Input } from "@bms-carvolf/ui/input";
 import { FormField } from "@/components/forms/form-field";
 import { PointsInput } from "@/components/forms/points-input";
 import { FormSelect } from "@/components/forms/fields";
-import { SOURCE_OPTIONS, VehiclePicker, VehicleSearch, type Can } from "@/features/check-in/new-check-in";
+import { lineOptions, SOURCE_OPTIONS, VehiclePicker, VehicleSearch, type Can } from "@/features/check-in/new-check-in";
+import type { JobProductKey } from "@bms-carvolf/config/products";
 import { CustomerVehicleForm } from "@/features/customers/customer-vehicle-form";
 import type { CustomerVehicleResult } from "@bms-carvolf/core/features/customers/customer-vehicle-schema";
 import type { VehicleMasterOptions } from "@bms-carvolf/core/features/master/vehicle-master";
@@ -38,6 +39,7 @@ export type VisitFields = Pick<
   | "broughtByAuthorized"
   | "odometerIn"
   | "source"
+  | "productKey"
   | "complaint"
   | "advisorStaffId"
   | "allowSecondOpenJob"
@@ -49,6 +51,8 @@ export type VisitStaff = { id: string; name: string }[];
 /** What both pages load for the visit steps. */
 export type VisitProps = {
   staff: VisitStaff;
+  /** The branch's product lines that use job cards; asked only when there are two or more. */
+  lines: JobProductKey[];
   prefill: CheckInVehicleOption | null;
   defaultAdvisorId: string | null;
   can: VisitCan;
@@ -59,7 +63,7 @@ export type VisitProps = {
 
 const NO_BROUGHT_BY: BroughtByDraft = { name: "", phone: "", relation: "", authorized: false };
 
-export function visitDefaults({ prefill, staff, defaultAdvisorId }: Pick<VisitProps, "prefill" | "staff" | "defaultAdvisorId">) {
+export function visitDefaults({ prefill, staff, lines, defaultAdvisorId }: Pick<VisitProps, "prefill" | "staff" | "lines" | "defaultAdvisorId">) {
   return {
     vehicleId: prefill?.id ?? "",
     expectedOwnerId: prefill?.customerId ?? "",
@@ -70,6 +74,7 @@ export function visitDefaults({ prefill, staff, defaultAdvisorId }: Pick<VisitPr
     broughtByAuthorized: false,
     odometerIn: prefill?.lastOdometerKm != null ? String(prefill.lastOdometerKm) : "",
     source: "walk_in" as const,
+    productKey: lines[0],
     complaint: "",
     advisorStaffId: defaultAdvisorId && staff.some((s) => s.id === defaultAdvisorId) ? defaultAdvisorId : "",
     allowSecondOpenJob: false,
@@ -279,8 +284,8 @@ export function VehicleCard({
   );
 }
 
-/** Odometer, source, work requested and service advisor. */
-export function VisitCard({ visit, form, staff, children }: { visit: Visit; form: VisitForm; staff: VisitStaff; /** More fields in the advisor's row. */ children?: ReactNode }) {
+/** Product line (when there is a choice), odometer, source, work requested and service advisor. */
+export function VisitCard({ visit, form, staff, lines, children }: { visit: Visit; form: VisitForm; staff: VisitStaff; lines: JobProductKey[]; /** More fields in the advisor's row. */ children?: ReactNode }) {
   const { control, register, formState } = form;
   const errors = formState.errors;
   const lastKm = visit.picked?.lastOdometerKm;
@@ -290,6 +295,11 @@ export function VisitCard({ visit, form, staff, children }: { visit: Visit; form
         <CardTitle>Visit</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
+        {lines.length > 1 && (
+          <FormField label="Product Line" required error={errors.productKey?.message}>
+            {(p) => <FormSelect {...p} control={control} name="productKey" options={lineOptions(lines)} />}
+          </FormField>
+        )}
         <div className="grid gap-5 sm:grid-cols-2">
           <FormField label="Odometer (km)" required error={errors.odometerIn?.message} help={lastKm != null ? `Last saved: ${lastKm.toLocaleString("en-IN")} km` : undefined}>
             {(p) => <Input {...p} {...register("odometerIn")} inputMode="numeric" autoComplete="off" placeholder="45210" className="tabular-nums" />}

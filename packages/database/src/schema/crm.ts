@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { date, index, integer, pgTable, smallint, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { check, date, index, integer, pgTable, smallint, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { contactChannel, customerType, vehicleStatus } from "./enums";
 import { pk, rowVersion, softDelete, timestamps, tstz } from "./_columns";
 import { user } from "./auth";
@@ -76,6 +76,8 @@ export const vehicle = pgTable(
     fuel: text().references(() => fuelMaster.code, { onDelete: "restrict", onUpdate: "cascade" }),
     transmission: text().references(() => transmissionMaster.code, { onDelete: "restrict", onUpdate: "cascade" }),
     colour: text(),
+    /** For services priced by size. Null until someone sets it; the Vehicle Master suggests one. */
+    carSize: text(),
     odometerKm: integer(),
     insuranceProvider: text(),
     insurancePolicyNo: text(),
@@ -95,6 +97,7 @@ export const vehicle = pgTable(
     ...softDelete,
   },
   (t) => [
+    check("vehicle_car_size_check", sql`${t.carSize} in ('hatchback', 'sedan', 'suv', 'luxury')`),
     uniqueIndex("vehicle_garage_reg_uq").on(t.garageId, t.registrationKey).where(sql`${t.deletedAt} is null`),
     uniqueIndex("vehicle_qr_token_uq").on(t.qrToken),
     // Service history across garages: every garage's row for one registration.

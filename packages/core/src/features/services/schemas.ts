@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { TAX_RATE_OPTIONS } from "../settings/settings-schemas";
+import { CAR_SIZES, type CarSize } from "./car-size";
 
 /* The garage's services (Settings → Services). Runs in the dialog and again in the action. */
 
@@ -23,6 +24,14 @@ export function timeForForm(minutes: number): { minutes: string; timeUnit: TimeU
 }
 
 const categoryName = z.string().trim().max(60, "Keep the category under 60 characters.").transform(spaced);
+
+const RUPEES = /^\d{1,7}(\.\d{1,2})?$/;
+/** Rupees for one car size, or blank to charge the service's own price. */
+const sizePrice = z
+  .string()
+  .trim()
+  .refine((s) => s === "" || RUPEES.test(s.replace(/,/g, "")), "Enter an amount in rupees, e.g. 1499.")
+  .optional();
 
 /** A part from the garage's inventory that goes on the job card with the service. */
 const servicePart = z.object({
@@ -49,7 +58,9 @@ export const garageServiceSchema = z
       .string()
       .trim()
       .min(1, "Enter the price.")
-      .refine((s) => /^\d{1,7}(\.\d{1,2})?$/.test(s.replace(/,/g, "")), "Enter an amount in rupees, e.g. 1499 or 1499.50."),
+      .refine((s) => RUPEES.test(s.replace(/,/g, "")), "Enter an amount in rupees, e.g. 1499 or 1499.50."),
+    /** Left out: the service keeps the size prices it has. */
+    sizePrices: z.object(Object.fromEntries(CAR_SIZES.map((s) => [s, sizePrice])) as Record<CarSize, typeof sizePrice>).optional(),
     minutes: z.string().trim().min(1, "Enter the time."),
     timeUnit: z.enum(TIME_UNITS).default("min"),
     taxRate: z.coerce.number().refine((v) => (TAX_RATE_OPTIONS as readonly number[]).includes(v), "Choose a GST rate."),

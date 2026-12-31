@@ -9,6 +9,7 @@ import { workOrderStatus } from "@bms-carvolf/core/config/status";
 import { formatDate, formatDateTime, formatINR } from "@bms-carvolf/utils/format";
 import { formatMobile } from "@bms-carvolf/core/lib/validation";
 import type { JobSheetRow } from "@bms-carvolf/core/features/job-sheets/queries";
+import { productLabel, type ProductKey } from "@bms-carvolf/config/products";
 import { ClearFiltersButton } from "@/components/data-table/clear-filters";
 
 const col = columnHelper<JobSheetRow>();
@@ -62,11 +63,14 @@ const columns: Columns<JobSheetRow> = [
   col.accessor("estimatedTotal", { header: "Amount", cell: ({ row }) => <span className="tabular-nums whitespace-nowrap">{formatINR(row.original.estimatedTotal / 100)}</span> }),
 ];
 
-export function JobSheetsTable({ rows, filtered, mine, canCreate = false }: { rows: JobSheetRow[]; filtered: boolean; mine: boolean; canCreate?: boolean }) {
+const lineColumn = col.accessor("productKey", { header: "Product Line", cell: ({ row }) => <span className="whitespace-nowrap">{productLabel(row.original.productKey as ProductKey)}</span> });
+const withLine: Columns<JobSheetRow> = [...columns.slice(0, 3), lineColumn, ...columns.slice(3)];
+
+export function JobSheetsTable({ rows, filtered, mine, canCreate = false, showLine = false }: { rows: JobSheetRow[]; filtered: boolean; mine: boolean; canCreate?: boolean; /** The branch has two job lines. */ showLine?: boolean }) {
   const router = useRouter();
   return (
     <DataTable
-      columns={columns}
+      columns={showLine ? withLine : columns}
       data={rows}
       getRowId={(r) => r.id}
       onRowClick={(r) => router.push(`/job-sheets/${r.id}`)}

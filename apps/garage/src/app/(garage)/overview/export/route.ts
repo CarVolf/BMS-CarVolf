@@ -1,3 +1,4 @@
+import { jobProducts, productLabel } from "@bms-carvolf/config/products";
 import { todayIST } from "@bms-carvolf/core/features/invoices/billing";
 import { overviewCsv } from "@bms-carvolf/core/features/overview/export";
 import { ALL_BRANCHES, OVERVIEW_PERIOD_LABELS, overviewRange, parseOverviewFilters } from "@bms-carvolf/core/features/overview/periods";
@@ -28,11 +29,14 @@ export function GET(request: Request) {
       const today = todayIST();
       const { f, name } = branchOf(sp, ctx);
       const range = overviewRange(f.period, today);
-      const scope = { garageId: ctx.garage.id, branchIds: f.branchIds };
+      // Only where the branch has two job lines; anything else exports everything, as the page shows it.
+      const lines = jobProducts(ctx.branchProducts ?? []);
+      const line = lines.length > 1 ? lines.find((l) => l === sp.get("line")) : undefined;
+      const scope = { garageId: ctx.garage.id, branchIds: f.branchIds, product: line };
       const [h, series] = await Promise.all([headline(scope, range, today), revenueSeries(scope, today)]);
       const period = OVERVIEW_PERIOD_LABELS[f.period];
       return {
-        csv: overviewCsv({ garage: ctx.garage.name, branch: name, period, range, headline: h, series }),
+        csv: overviewCsv({ garage: ctx.garage.name, branch: name, period, line: line && productLabel(line), range, headline: h, series }),
         audit: { entityType: "dashboard", summary: `Exported the overview (${name}, ${period.toLowerCase()})` },
       };
     },

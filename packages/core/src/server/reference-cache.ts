@@ -69,6 +69,7 @@ export async function cachedServiceCatalogue(garageId: string, branchId: string)
       category: garageService.category,
       sacCode: garageService.sacCode,
       price: garageService.price,
+      sizePrices: garageService.sizePrices,
       priceIncludesTax: garageService.priceIncludesTax,
       minutes: garageService.minutes,
       taxRate: garageService.taxRate,

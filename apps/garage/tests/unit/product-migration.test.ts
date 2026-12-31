@@ -24,5 +24,10 @@ it("upgrades the live 0055 schema and backfills existing businesses and jobs wit
     expect((await db.query<{product_key:string}>("select product_key from garage_product where garage_id=$1 order by product_key", [g])).rows.map((r) => r.product_key)).toEqual(["garage", "inventory"]);
     expect((await db.query("select job_number, product_key from job where id=$1", [j])).rows).toEqual([{job_number:"OLD_1",product_key:"garage"}]);
     expect((await db.query("select inherit_products from branch where id=$1", [b])).rows).toEqual([{inherit_products:true}]);
+    // 0059 lets a job name another line; existing jobs stay Garage and can still be changed.
+    for (const entry of journal.entries.slice(journal.entries.indexOf(migration) + 1)) await db.exec(readFileSync(path.join(folder, `${entry.tag}.sql`), "utf8"));
+    await db.query("update job set complaint = 'Brake noise' where id=$1", [j]);
+    expect((await db.query("select product_key, complaint from job where id=$1", [j])).rows).toEqual([{product_key:"garage",complaint:"Brake noise"}]);
+    expect((await db.query("select 1 from garage_product where product_key = 'detailing'")).rows).toEqual([]);
   } finally { await db.close(); }
 }, 30_000);

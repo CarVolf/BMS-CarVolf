@@ -22,6 +22,17 @@ describe("Job Cards section", () => {
     expect(entry?.href).toBe("/job-sheets/payments");
   });
 
+  it("drops the section when the garage itself has no Job Cards (Inventory only)", () => {
+    const visible = only("payments", "invoices", "inventory");
+    const garage = ["payments", "invoices", "inventory"] as const;
+    const keys = buildNav(visible, garage).flatMap((s) => s.items).map((i) => i.key);
+    expect(keys).not.toContain("service_order");
+    expect(keys).toEqual(expect.arrayContaining(["billing", "inventory"]));
+    expect(sectionTabs("service_order", visible, garage)).toEqual([]);
+    // Someone who only takes payments, in a garage that does have Job Cards, keeps it.
+    expect(buildNav(visible, [...garage, "job_sheets"]).flatMap((s) => s.items).map((i) => i.key)).toContain("service_order");
+  });
+
   it("hides Payments from people without the payments module", () => {
     expect(sectionTabs("service_order", only("job_sheets", "delivery")).map((t) => t.label)).not.toContain("Payments");
   });

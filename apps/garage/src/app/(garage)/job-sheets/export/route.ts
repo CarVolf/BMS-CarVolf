@@ -1,3 +1,4 @@
+import { jobProducts, productLabel, type ProductKey } from "@bms-carvolf/config/products";
 import { workOrderStatus } from "@bms-carvolf/core/config/status";
 import { JOB_SHEET_SORT, listJobSheets } from "@bms-carvolf/core/features/job-sheets/queries";
 import { JOB_SHEET_TABS, type JobSheetTab } from "@bms-carvolf/core/features/job-sheets/schemas";
@@ -17,10 +18,11 @@ export function GET(request: Request) {
     build: async (ctx, sp) => {
       const rawTab = param(sp, "tab") ?? "";
       const tab: JobSheetTab = (JOB_SHEET_TABS as readonly string[]).includes(rawTab) ? (rawTab as JobSheetTab) : JOB_SHEET_TABS[0];
+      const twoLines = jobProducts(ctx.branchProducts ?? []).length > 1;
       const engineer = param(sp, "engineer") ?? "all";
-      const { rows, total } = await listJobSheets(exportListParams(sp, JOB_SHEET_SORT), { tab, status: param(sp, "status"), engineer, date: param(sp, "date") }, ctx);
+      const { rows, total } = await listJobSheets(exportListParams(sp, JOB_SHEET_SORT), { tab, status: param(sp, "status"), engineer, date: param(sp, "date"), line: twoLines ? param(sp, "line") : undefined }, ctx);
       return {
-        header: ["Job Card No.", "Job ID", "Customer", "Vehicle", "Registration", "Engineer", "Bay", "Started", "Expected", "Overdue", "Status", "Est. Total"],
+        header: ["Job Card No.", "Job ID", "Customer", "Vehicle", "Registration", "Engineer", "Bay", "Started", "Expected", "Overdue", "Status", "Est. Total", ...(twoLines ? ["Product Line"] : [])],
         rows: rows.map((r) => [
           r.number,
           r.jobNumber,
@@ -34,6 +36,7 @@ export function GET(request: Request) {
           yesNo(r.overdue),
           workOrderStatus[r.status].label,
           paiseToCsv(r.estimatedTotal),
+          ...(twoLines ? [productLabel(r.productKey as ProductKey)] : []),
         ]),
         audit: { entityType: "work_order", summary: `Exported ${exportedCount(rows.length, total, "job card")} (${ctx.branch.name})` },
       };

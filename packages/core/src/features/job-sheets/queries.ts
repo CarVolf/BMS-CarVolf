@@ -1,4 +1,7 @@
 import "server-only";
+import { JOB_PRODUCT_KEYS } from "@bms-carvolf/config/products";
+import { cleanSizePrices, priceForSize } from "../services/car-size";
+import { carSizeOf } from "../services/car-size-queries";
 import { getInventorySettings } from "../settings/settings-store";
 import { stockOption } from "../inventory/parts/stock-helpers";
 import { resolveServiceParts } from "../service-parts/resolve";
@@ -71,9 +74,10 @@ export type JobSheetRow = {
   overdue: boolean;
   status: WoStatus;
   estimatedTotal: number;
+  productKey: string;
 };
 
-export type JobSheetFilters = { tab: JobSheetTab; status?: string; engineer?: string; date?: string };
+export type JobSheetFilters = { tab: JobSheetTab; status?: string; engineer?: string; date?: string; line?: string };
 
 /** "me" resolves to the person's own staff record. */
 function engineerFilter(engineer: string | undefined, staffId: string): SQL | undefined {
@@ -104,6 +108,7 @@ export async function listJobSheets(params: ListParams, filters: JobSheetFilters
     status ? eq(workOrder.status, status) : undefined,
     engineerFilter(filters.engineer, ctx.staff.id),
     dateFilter(filters.date),
+    (JOB_PRODUCT_KEYS as readonly string[]).includes(filters.line ?? "") ? eq(job.productKey, filters.line!) : undefined,
     q
       ? or(
           ilike(workOrder.number, `%${q}%`),
@@ -136,6 +141,7 @@ export async function listJobSheets(params: ListParams, filters: JobSheetFilters
       overdue: sql<boolean>`(${workOrder.expectedDeliveryAt} < now() and ${workOrder.status} not in ('completed','delivered','rwr','cancelled'))`,
       status: workOrder.status,
       estimatedTotal: workOrder.estimatedTotal,
+      productKey: job.productKey,
     })
     .from(workOrder)
     .innerJoin(job, eq(job.id, workOrder.jobId))
@@ -184,6 +190,7 @@ export async function listJobSheets(params: ListParams, filters: JobSheetFilters
         overdue: Boolean(r.overdue),
         status: r.status,
         estimatedTotal: r.estimatedTotal,
+        productKey: r.productKey,
       }),
     ),
   };
@@ -246,6 +253,7 @@ export async function getJobSheet(id: string) {
     .select({
       wo: workOrder,
       branchId: job.branchId,
+      productKey: job.productKey,
       engineer: staff.name,
       bayName: bay.name,
       inspectionNumber: inspection.number,
@@ -305,6 +313,7 @@ export async function getJobSheet(id: string) {
   if (!summary) return null;
   return {
     wo: sheet,
+    productKey: wo.productKey,
     engineer: wo.engineer,
     bayName: wo.bayName,
     inspection: sheet.sourceInspectionId && wo.inspectionNumber ? { id: sheet.sourceInspectionId, number: wo.inspectionNumber } : null,
@@ -330,6 +339,7 @@ export async function inspectionPoints(garageId: string, woId: string) {
       result: workOrderInspectionPoint.result,
       note: workOrderInspectionPoint.note,
       photoUrl: workOrderInspectionPoint.photoUrl,
+      phase: workOrderInspectionPoint.phase,
       author: user.name,
       createdAt: workOrderInspectionPoint.createdAt,
     })
@@ -350,6 +360,15 @@ export async function jobSheetEditOptions(branchId: string) {
     engineerOptions(),
   ]);
   return { bays, engineers };
+}
+
+/**
+ * The car size to show on a job card, and whether any of the branch's services has a price by size.
+ * Cheap enough for the page: the service list is cached and the parts aren't read.
+ */
+export async function jobSheetCarSize(garageId: string, branchId: string, vehicleId: string) {
+  const [carSize, catalogue] = await Promise.all([carSizeOf(garageId, vehicleId), cachedServiceCatalogue(garageId, branchId)]);
+  return { ...carSize, pricedBySize: catalogue.some((s) => s.isActive && cleanSizePrices(s.sizePrices) !== null) };
 }
 
 export type JobSheetLineOptions = NonNullable<Awaited<ReturnType<typeof jobSheetLineOptions>>>;
@@ -373,6 +392,8 @@ export async function jobSheetLineOptions(ctx: Pick<GarageContext, "garage" | "b
     .where(and(eq(workOrder.id, woId), eq(workOrder.garageId, g)));
   if (!sheet || !ctx.branches.some((b) => b.id === sheet.branchId)) return null;
   const { branchId } = sheet;
+  // Services are priced for the car as its size is now, so a change on the card counts from the next opening.
+  const { size } = kind === "service" ? await carSizeOf(g, sheet.vehicleId) : { size: null };
   const [catalogue, parts, fits, car, inventory] = await Promise.all([
     kind === "service" ? cachedServiceCatalogue(g, branchId) : Promise.resolve([]),
     db
@@ -399,7 +420,7 @@ export async function jobSheetLineOptions(ctx: Pick<GarageContext, "garage" | "b
   ]);
   const services = catalogue
     .filter((s) => s.isActive)
-    .map(({ id, name, category, price, priceIncludesTax, taxRate, minutes }) => ({ id, name, category, price, priceIncludesTax, taxRate, minutes }))
+    .map(({ id, name, category, price, sizePrices, priceIncludesTax, taxRate, minutes }) => ({ id, name, category, price: priceForSize(price, sizePrices, size), priceIncludesTax, taxRate, minutes }))
     .sort((a, b) => a.name.localeCompare(b.name));
   // The parts each service brings onto the job card (Settings → Services, else suggested).
   const serviceParts = await resolveServiceParts(db, g, branchId, services.map((s) => s.id));

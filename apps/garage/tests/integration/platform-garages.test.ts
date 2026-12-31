@@ -98,7 +98,7 @@ describe.skipIf(!url)("platform garages (integration)", () => {
     },
   };
 
-  const input = (over: { code?: string; owner?: string; requiresApproval?: boolean; members?: ProvisionInput["team"]["members"] } = {}): ProvisionInput => ({
+  const input = (over: { code?: string; owner?: string; requiresApproval?: boolean; products?: ProvisionInput["products"]; members?: ProvisionInput["team"]["members"] } = {}): ProvisionInput => ({
     basic: {
       name: "Shree Ganesh Motors",
       code: over.code ?? "",
@@ -111,6 +111,7 @@ describe.skipIf(!url)("platform garages (integration)", () => {
       cityId: "",
       pincode: "302015",
     },
+    products: over.products,
     team: {
       owner: { name: "Mahesh Sharma", email: `${over.owner ?? "owner"}@${emailDomain}`, phone: "98290 12345" },
       members: over.members ?? [],
@@ -272,6 +273,45 @@ describe.skipIf(!url)("platform garages (integration)", () => {
     const [log] = await db.select().from(schema.activityLog).where(and(eq(schema.activityLog.garageId, garageId), eq(schema.activityLog.entityType, "garage")));
     expect(log!.action).toBe("create");
     expect(log!.actorLabel).toContain("CarVolf");
+  });
+
+  it("gives a garage only the product lines chosen, and starter parts only with Inventory", async () => {
+    const [item] = await db.insert(schema.inventoryMaster).values({ partNumber: `PGM-${stamp}`, name: "Oil Filter" }).returning({ id: schema.inventoryMaster.id });
+    try {
+      const lines = async (garageId: string) => {
+        const rows = await db.select({ key: schema.garageProduct.productKey, enabled: schema.garageProduct.enabled }).from(schema.garageProduct).where(eq(schema.garageProduct.garageId, garageId));
+        return rows.filter((r) => r.enabled).map((r) => r.key).sort();
+      };
+      const parts = (garageId: string) => db.select({ id: schema.part.id }).from(schema.part).where(eq(schema.part.garageId, garageId));
+
+      const garageOnly = await create(input({ owner: "lines-garage", products: ["garage"] }));
+      if (!garageOnly.ok) throw new Error(JSON.stringify(garageOnly));
+      expect(await lines(garageOnly.result.garageId)).toEqual(["garage"]);
+      expect(await parts(garageOnly.result.garageId)).toHaveLength(0);
+
+      const inventoryOnly = await create(input({ owner: "lines-inventory", products: ["inventory"] }));
+      if (!inventoryOnly.ok) throw new Error(JSON.stringify(inventoryOnly));
+      expect(await lines(inventoryOnly.result.garageId)).toEqual(["inventory"]);
+      expect((await parts(inventoryOnly.result.garageId)).length).toBeGreaterThan(0);
+
+      const both = await create(input({ owner: "lines-both" }));
+      if (!both.ok) throw new Error(JSON.stringify(both));
+      expect(await lines(both.result.garageId)).toEqual(["garage", "inventory"]);
+    } finally {
+      await db.update(schema.part).set({ inventoryMasterId: null }).where(eq(schema.part.inventoryMasterId, item!.id));
+      await db.delete(schema.inventoryMaster).where(eq(schema.inventoryMaster.id, item!.id));
+    }
+  });
+
+  it("lets only a Super Admin choose product lines; other admins' garages get both", async () => {
+    const admin: PlatformContext = { ...ctx, platform: { role: "admin", areas: ["garages"] } };
+    const refused = await provision.createGarage(db, admin, provisionSchema.parse(input({ owner: "lines-refused", products: ["garage"] })), directory);
+    expect(refused).toMatchObject({ ok: false, fieldErrors: { products: [expect.stringMatching(/Super Admin/)] } });
+    expect(await db.select().from(schema.user).where(eq(schema.user.email, `lines-refused@${emailDomain}`))).toHaveLength(0);
+
+    const allowed = await provision.createGarage(db, admin, provisionSchema.parse(input({ owner: "lines-admin" })), directory);
+    if (!allowed.ok) throw new Error(JSON.stringify(allowed));
+    garageIds.push(allowed.result.garageId);
   });
 
   it("keeps garage codes unique and cleans up logins when the create fails", async () => {

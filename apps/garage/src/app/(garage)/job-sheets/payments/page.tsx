@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PageTabs } from "@/components/layout/page-tabs";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { PageHeader } from "@/components/layout/page-header";
 import { AwaitingPayment } from "@/features/payments/awaiting-payment";
@@ -13,6 +14,9 @@ export const metadata: Metadata = { title: "Payments" };
  */
 export default async function ServiceOrderPaymentsPage() {
   const ctx = await requireModule("payments");
+  // Payments is shared by every product line; this step belongs to Job Cards. It asks whether the
+  // garage has Job Cards, not the person: someone who only takes payments works here.
+  if (!ctx.access.modules.includes("job_sheets")) redirect("/no-access?module=job_sheets");
   await connection(); // the list changes with every payment
 
   return (

@@ -16,6 +16,7 @@ import { rupeesInputToPaise } from "../platform/masters/schemas";
 import { assertManageServices } from "./guard";
 import { garageServiceSchema, renameCategorySchema, type GarageServiceInput, type RenameCategoryInput } from "./schemas";
 import { isOwnService } from "./scope";
+import { CAR_SIZES, cleanSizePrices } from "./car-size";
 
 const GONE = "This service no longer exists. Reload the page.";
 const CATEGORY_GONE = "This category no longer exists. Reload the page.";
@@ -89,10 +90,14 @@ export async function saveGarageService(id: string | null, input: GarageServiceI
     if (dup) return { taken: true };
 
     const category = v.category ? ((await categoryInUse(tx, g, v.category)) ?? v.category) : null;
-    const values = { name: v.name, category, sacCode: v.sacCode, price: rupeesInputToPaise(v.price), priceIncludesTax: false, minutes: v.minutes, taxRate: v.taxRate, isActive: v.isActive };
+    const typed = v.sizePrices;
+    const sizePrices = typed
+      ? cleanSizePrices(Object.fromEntries(CAR_SIZES.flatMap((s) => (typed[s] ? [[s, rupeesInputToPaise(typed[s])]] : []))))
+      : cleanSizePrices(before?.sizePrices);
+    const values = { sizePrices, name: v.name, category, sacCode: v.sacCode, price: rupeesInputToPaise(v.price), priceIncludesTax: false, minutes: v.minutes, taxRate: v.taxRate, isActive: v.isActive };
     const summary = `${v.name} at ${formatINR(values.price / 100)}`;
     if (before) {
-      const changed = Object.fromEntries(Object.entries(values).filter(([k, x]) => before[k as keyof typeof values] !== x));
+      const changed = Object.fromEntries(Object.entries(values).filter(([k, x]) => (k === "sizePrices" ? JSON.stringify(cleanSizePrices(before.sizePrices)) !== JSON.stringify(x) : before[k as keyof typeof values] !== x)));
       const parts = v.parts ? await setParts(tx, g, ctx.user.id, before.id, v.parts) : null;
       if (Object.keys(changed).length === 0 && !parts) return { id: before.id };
       await tx.update(garageService).set({ ...values, updatedAt: new Date() }).where(liveInGarage(garageService, g, isOwnService, eq(garageService.id, before.id)));

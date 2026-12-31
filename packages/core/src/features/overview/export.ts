@@ -7,7 +7,7 @@ import type { Headline, MonthPoint, Range } from "./queries";
  * Overview CSV: the period's headline numbers, then the six-month series, as two blocks
  * separated by a blank line. Money is rupees with two decimals so spreadsheets read numbers.
  */
-export function overviewCsv(o: { garage: string; branch: string; period: string; range: Range; headline: Headline; series: MonthPoint[] }): string {
+export function overviewCsv(o: { garage: string; branch: string; period: string; line?: string; range: Range; headline: Headline; series: MonthPoint[] }): string {
   const h = o.headline;
   const summary = toCsv(
     ["Metric", "Value"],
@@ -15,6 +15,7 @@ export function overviewCsv(o: { garage: string; branch: string; period: string;
       ["Garage", o.garage],
       ["Branch", o.branch],
       ["Period", o.period],
+      ...(o.line ? [["Product Line", o.line]] : []),
       ["From", o.range.from],
       ["To", addDays(o.range.to, -1)],
       ["Total Revenue (issued in period)", paiseToCsv(h.revenue.value)],

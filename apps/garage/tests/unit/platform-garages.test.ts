@@ -164,6 +164,13 @@ describe("provisionSchema", () => {
     expect(paths).toEqual(expect.arrayContaining(["basic.code", "basic.gstin", "team.members.0.email"]));
   });
 
+  it("defaults to both product lines, needs at least one and drops repeats", () => {
+    expect(provisionSchema.parse(input()).products).toEqual(["garage", "inventory"]);
+    expect(provisionSchema.parse(input({ products: ["inventory", "inventory"] })).products).toEqual(["inventory"]);
+    expect(provisionSchema.safeParse(input({ products: [] })).error!.issues[0]!.path).toEqual(["products"]);
+    expect(provisionSchema.safeParse(input({ products: ["used_cars"] as never })).success).toBe(false);
+  });
+
   it("requires a reason to block a garage but not to activate it", () => {
     expect(garageStatusSchema.safeParse({ status: "inactive", reason: "" }).success).toBe(false);
     expect(garageStatusSchema.safeParse({ status: "suspended", reason: "Dues unpaid since August" }).success).toBe(true);

@@ -22,6 +22,7 @@ import { switchState } from "@bms-carvolf/core/config/status";
 import { formatRateBp, TAX_RATE_OPTIONS } from "@bms-carvolf/core/features/settings/settings-schemas";
 import { paiseToRupeesInput } from "@bms-carvolf/core/features/platform/masters/schemas";
 import { deleteGarageService, deleteServiceCategory, renameServiceCategory, saveGarageService, setGarageServiceActive } from "@bms-carvolf/core/features/services/actions";
+import { CAR_SIZE_LABELS, CAR_SIZES, type CarSize, type SizePrices } from "@bms-carvolf/core/features/services/car-size";
 import { fromMilli, toMilli } from "@bms-carvolf/core/lib/quantity";
 import type { OwnServiceRow, ServicePartOption } from "@bms-carvolf/core/features/services/queries";
 import { garageServiceSchema, renameCategorySchema, timeForForm, toMinutes, type GarageServiceInput, type RenameCategoryInput } from "@bms-carvolf/core/features/services/schemas";
@@ -35,9 +36,13 @@ const TIME_UNIT_OPTIONS = [
   { value: "hr", label: "Hours" },
 ];
 
+const sizeInputs = (prices: SizePrices | null) => Object.fromEntries(CAR_SIZES.map((s) => [s, prices?.[s] != null ? paiseToRupeesInput(prices[s]) : ""])) as Record<CarSize, string>;
+/** "SUV ₹1,999.00 · Luxury ₹2,499.00": the sizes that differ from the service's price. */
+const sizePriceText = (prices: SizePrices) => CAR_SIZES.flatMap((s) => (prices[s] != null ? [`${CAR_SIZE_LABELS[s]} ${formatINR(prices[s] / 100)}`] : [])).join(" · ");
+
 const categoriesOf = (rows: OwnServiceRow[]) => [...new Set(rows.flatMap((r) => (r.category ? [r.category] : [])))].sort((a, b) => a.localeCompare(b));
 
-export function ServicesTable({ rows, all, parts, canEdit }: { rows: OwnServiceRow[]; all: OwnServiceRow[]; parts: ServicePartOption[]; canEdit: boolean }) {
+export function ServicesTable({ rows, all, parts, canEdit, bySize }: { rows: OwnServiceRow[]; all: OwnServiceRow[]; parts: ServicePartOption[]; canEdit: boolean; /** Offer a price per car size. */ bySize: boolean }) {
   const [editing, setEditing] = useState<OwnServiceRow | null>(null);
   const [removing, setRemoving] = useState<RemoveTarget | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -72,7 +77,7 @@ export function ServicesTable({ rows, all, parts, canEdit }: { rows: OwnServiceR
         icon={Wrench}
         title="No services yet"
         description={canEdit ? "Add the services your garage offers, with their price and time. They can then be picked on job cards, estimates and invoices." : "A Garage Admin adds the services your garage offers."}
-        action={canEdit ? <AddServiceButton categories={[]} parts={parts} /> : undefined}
+        action={canEdit ? <AddServiceButton categories={[]} parts={parts} bySize={bySize} /> : undefined}
       />
     );
   }
@@ -129,7 +134,10 @@ export function ServicesTable({ rows, all, parts, canEdit }: { rows: OwnServiceR
                   )}
                 </TableCell>
                 <TableCell className="text-right whitespace-nowrap tabular-nums">{formatDuration(s.minutes)}</TableCell>
-                <TableCell className="text-right whitespace-nowrap tabular-nums">{formatINR(s.price / 100)}</TableCell>
+                <TableCell className="text-right whitespace-nowrap tabular-nums">
+                  {formatINR(s.price / 100)}
+                  {s.sizePrices && <div className="text-xs text-muted-foreground">{sizePriceText(s.sizePrices)}</div>}
+                </TableCell>
                 <TableCell className="text-right tabular-nums">{formatRateBp(s.taxRate)}</TableCell>
                 <TableCell>
                   {canEdit ? (
@@ -149,7 +157,7 @@ export function ServicesTable({ rows, all, parts, canEdit }: { rows: OwnServiceR
         ))}
       </Table>
 
-      <PresenceFor value={editing}>{(row, o) => <ServiceDialog row={row} categories={categories} parts={parts} open={o} onClose={() => setEditing(null)} />}</PresenceFor>
+      <PresenceFor value={editing}>{(row, o) => <ServiceDialog row={row} categories={categories} parts={parts} bySize={bySize} open={o} onClose={() => setEditing(null)} />}</PresenceFor>
       <PresenceFor value={renaming}>{(name, o) => <RenameCategoryDialog name={name} open={o} onClose={() => setRenaming(null)} />}</PresenceFor>
       <DeleteDialog
         target={removing}
@@ -169,7 +177,7 @@ export function ServicesTable({ rows, all, parts, canEdit }: { rows: OwnServiceR
   );
 }
 
-export function AddServiceButton({ categories, parts }: { categories: string[]; parts: ServicePartOption[] }) {
+export function AddServiceButton({ categories, parts, bySize }: { categories: string[]; parts: ServicePartOption[]; bySize: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -177,23 +185,23 @@ export function AddServiceButton({ categories, parts }: { categories: string[]; 
         <Plus />
         Add Service
       </Button>
-      <PresenceFor value={open ? "new" : null}>{(_, o) => <ServiceDialog row={null} categories={categories} parts={parts} open={o} onClose={() => setOpen(false)} />}</PresenceFor>
+      <PresenceFor value={open ? "new" : null}>{(_, o) => <ServiceDialog row={null} categories={categories} parts={parts} bySize={bySize} open={o} onClose={() => setOpen(false)} />}</PresenceFor>
     </>
   );
 }
 
-function ServiceDialog({ row, categories, parts, open, onClose }: { row: OwnServiceRow | null; categories: string[]; parts: ServicePartOption[]; open: boolean; onClose: () => void }) {
+function ServiceDialog({ row, categories, parts, bySize, open, onClose }: { row: OwnServiceRow | null; categories: string[]; parts: ServicePartOption[]; bySize: boolean; open: boolean; onClose: () => void }) {
   const { register, handleSubmit, control, formState, setError, setValue } = useForm<GarageServiceInput>({
     resolver: zodResolver(garageServiceSchema, undefined, { raw: true }) as never,
     defaultValues: row
-      ? { name: row.name, category: row.category ?? "", sacCode: row.sacCode ?? "", price: paiseToRupeesInput(row.price), ...timeForForm(row.minutes), taxRate: String(row.taxRate), isActive: row.isActive, parts: row.parts.map((p) => ({ partId: p.partId, quantity: fromMilli(toMilli(p.quantity)).replace(/\.?0+$/, "") })) }
-      : { name: "", category: "", sacCode: "9987", price: "", minutes: "", timeUnit: "min", taxRate: "1800", isActive: true, parts: [] },
+      ? { name: row.name, category: row.category ?? "", sacCode: row.sacCode ?? "", price: paiseToRupeesInput(row.price), ...timeForForm(row.minutes), taxRate: String(row.taxRate), isActive: row.isActive, ...(bySize && { sizePrices: sizeInputs(row.sizePrices) }), parts: row.parts.map((p) => ({ partId: p.partId, quantity: fromMilli(toMilli(p.quantity)).replace(/\.?0+$/, "") })) }
+      : { name: "", category: "", sacCode: "9987", price: "", minutes: "", timeUnit: "min", taxRate: "1800", isActive: true, ...(bySize && { sizePrices: sizeInputs(null) }), parts: [] },
   });
   const partRows = useFieldArray({ control, name: "parts" });
   const partOptions = useMemo(() => parts.map((p) => ({ value: p.id, label: p.name, group: p.category || "Other Parts", sub: `${p.partNumber} · ${p.unit}` })), [parts]);
   const e = formState.errors;
   const { pending, run } = useSave(setError, onClose);
-  const [typed, unit, category] = useWatch({ control, name: ["minutes", "timeUnit", "category"] });
+  const [typed, unit, category, basePrice] = useWatch({ control, name: ["minutes", "timeUnit", "category", "price"] });
   const total = toMinutes(typed ?? "", unit ?? "min");
   // A category typed here isn't in the garage's list until the service is saved.
   const categoryOptions = useMemo(() => [...new Set([...categories, ...(category ? [category] : [])])].map((c) => ({ value: c, label: c })), [categories, category]);
@@ -226,7 +234,7 @@ function ServiceDialog({ row, categories, parts, open, onClose }: { row: OwnServ
         )}
       </FormField>
       <div className="grid gap-4 sm:grid-cols-2">
-        <FormField label="Price (₹)" required error={e.price?.message} help="Before GST">
+        <FormField label="Price (₹)" required error={e.price?.message} help={bySize ? "Before GST. Used for any size left blank below" : "Before GST"}>
           {(p) => <Input {...p} {...register("price")} inputMode="decimal" placeholder="1499" className="tabular-nums" />}
         </FormField>
         <FormField label="Time" required error={e.minutes?.message} help={total && total >= 60 && !(unit === "hr" && total % 60 === 0) ? `= ${formatDuration(total)}` : undefined}>
@@ -246,6 +254,19 @@ function ServiceDialog({ row, categories, parts, open, onClose }: { row: OwnServ
           {(p) => <FormSelect {...p} control={control} name="taxRate" options={GST_OPTIONS} />}
         </FormField>
       </div>
+      {bySize && (
+        <fieldset className="flex flex-col gap-3 rounded-lg border border-border p-4">
+          <legend className="px-1 text-sm font-medium">Price by Car Size (₹)</legend>
+          <p className="-mt-1 text-xs text-muted-foreground">Before GST. The car&apos;s size is suggested from its model and can be changed on the job card.</p>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            {CAR_SIZES.map((size) => (
+              <FormField key={size} label={CAR_SIZE_LABELS[size]} error={e.sizePrices?.[size]?.message}>
+                {(p) => <Input {...p} {...register(`sizePrices.${size}`)} inputMode="decimal" placeholder={basePrice || "1499"} className="tabular-nums" />}
+              </FormField>
+            ))}
+          </div>
+        </fieldset>
+      )}
       <fieldset className="flex flex-col gap-3 rounded-lg border border-border p-4">
         <legend className="px-1 text-sm font-medium">Parts for This Service</legend>
         <p className="-mt-1 text-xs text-muted-foreground">Added with the service on a job card, at their selling price. Any of them can be left out or removed there.</p>

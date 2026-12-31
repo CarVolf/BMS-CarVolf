@@ -1,6 +1,9 @@
 import "server-only";
+import { CAR_SIZE_LABELS, type CarSize } from "../services/car-size";
+import type { PhotoPhase } from "./photos";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
-import { bay, invoice, job, staff, workOrder, workOrderInspectionPoint, workOrderLine, workOrderRecommendation, workOrderTask } from "@bms-carvolf/database/schema";
+import { bay, invoice, job, staff, workOrder, workOrderInspectionPoint, workOrderLine, workOrderRecommendation, workOrderTask, vehicle } from "@bms-carvolf/database/schema";
+import { liveInGarage } from "@bms-carvolf/database/scope";
 import type { Tx } from "../../server/db/types";
 import { logActivity } from "../../server/audit";
 import { can, type Access } from "@bms-carvolf/authorization/access";
@@ -452,12 +455,12 @@ export async function deleteRecommendation(tx: Tx, ctx: ServiceActor, woId: stri
 // ---------- Inspection points (added from a phone through the job card's QR) ----------
 
 export type InspectionResult = (typeof workOrderInspectionPoint.result.enumValues)[number];
-export type InspectionPointInput = { title: string; result: InspectionResult; note: string | null; photoUrl: string | null };
+export type InspectionPointInput = { title: string; result: InspectionResult; note: string | null; photoUrl: string | null; /** Set for a before or after photo. */ phase?: PhotoPhase };
 
 /** Points can be recorded until the job card is locked or the visit is closed. */
 function assertInspectable(wo: WorkOrderRow) {
   if (["delivered", "rwr", "cancelled"].includes(wo.status)) throw new WorkOrderError(`${wo.number} is closed.`);
-  if (wo.isLocked) throw new WorkOrderError(`${wo.number} is completed and locked. Reopen it to add inspection points.`);
+  if (wo.isLocked) throw new WorkOrderError(`${wo.number} is completed and locked. Reopen it to change its inspection or photos.`);
 }
 
 export async function addInspectionPoint(tx: Tx, ctx: ServiceActor, woId: string, input: InspectionPointInput) {
@@ -467,10 +470,10 @@ export async function addInspectionPoint(tx: Tx, ctx: ServiceActor, woId: string
   if (!title) throw new WorkOrderError("Name the part or area checked.");
   const [row] = await tx
     .insert(workOrderInspectionPoint)
-    .values({ garageId: ctx.garage.id, workOrderId: wo.id, title, result: input.result, note: input.note?.trim() || null, photoUrl: input.photoUrl, createdBy: ctx.user.id })
+    .values({ garageId: ctx.garage.id, workOrderId: wo.id, title, result: input.result, note: input.note?.trim() || null, photoUrl: input.photoUrl, phase: input.phase ?? null, createdBy: ctx.user.id })
     .returning({ id: workOrderInspectionPoint.id });
-  await addJobEvent(tx, ctx, jobRow.id, "inspection_point_added", `Inspection: ${title}`, { workOrderId: wo.id, result: input.result });
-  await logActivity(tx, ctx, { action: "create", entityType: "work_order_inspection_point", entityId: row!.id, summary: `Inspection point "${title}" on ${wo.number}` });
+  await addJobEvent(tx, ctx, jobRow.id, input.phase ? "photo_added" : "inspection_point_added", input.phase ? `Photo added · ${title}` : `Inspection: ${title}`, { workOrderId: wo.id, result: input.result });
+  await logActivity(tx, ctx, { action: "create", entityType: "work_order_inspection_point", entityId: row!.id, summary: `${input.phase ? "Photo" : "Inspection point"} "${title}" on ${wo.number}` });
   return { id: row!.id, number: wo.number };
 }
 
@@ -486,4 +489,19 @@ export async function deleteInspectionPoint(tx: Tx, ctx: ServiceActor, woId: str
   await tx.delete(workOrderInspectionPoint).where(and(eq(workOrderInspectionPoint.id, point.id), eq(workOrderInspectionPoint.garageId, ctx.garage.id)));
   await logActivity(tx, ctx, { action: "delete", entityType: "work_order_inspection_point", entityId: point.id, summary: `Removed inspection point "${point.title}" from ${wo.number}` });
   return { title: point.title, photoUrl: point.photoUrl };
+}
+
+// ---------- Car size (services priced by size) ----------
+
+/** Save the visiting car's size on its vehicle record, from an open job card. */
+export async function setVehicleCarSize(tx: Tx, ctx: ServiceActor, woId: string, size: CarSize): Promise<{ registrationNo: string }> {
+  const { wo, job: jobRow } = await lockSheet(tx, ctx, woId);
+  assertInspectable(wo);
+  const mine = liveInGarage(vehicle, ctx.garage.id, eq(vehicle.id, jobRow.vehicleId));
+  const [car] = await tx.select({ id: vehicle.id, registrationNo: vehicle.registrationNo, size: vehicle.carSize }).from(vehicle).where(mine).for("update");
+  if (!car) throw new WorkOrderError("This vehicle is no longer in your garage.");
+  if (car.size === size) return car;
+  await tx.update(vehicle).set({ carSize: size, updatedAt: sql`now()` }).where(mine);
+  await logActivity(tx, ctx, { action: "update", entityType: "vehicle", entityId: car.id, summary: `Set the car size of ${car.registrationNo} to ${CAR_SIZE_LABELS[size]}`, before: { carSize: car.size }, after: { carSize: size } });
+  return car;
 }

@@ -31,7 +31,7 @@ export function PageTabs({
   className?: string;
   matchSubpages?: boolean;
 } & ({ section: NavEntryKey; access: Access; tabs?: never } | { tabs: Tab[]; section?: never; access?: never })) {
-  const tabs = source.section ? sectionTabs(source.section, visibleModules(source.access)) : source.tabs;
+  const tabs = source.section ? sectionTabs(source.section, visibleModules(source.access), source.access.modules) : source.tabs;
   // A section someone can open only one page of shows no tab bar, just the buttons.
   const show = source.section ? tabs.length >= 2 : tabs.length > 0;
   if (!show && !actions) return null;
