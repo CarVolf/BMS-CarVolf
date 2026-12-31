@@ -133,3 +133,23 @@ export function sortEngineers(rows: EngineerRow[], sort: EngineerSort): Engineer
     return a.name.localeCompare(b.name);
   });
 }
+
+// ---------- Tabs ----------
+
+export type OverviewTab = "overview" | "engineers" | "inventory";
+
+/**
+ * The dashboard's tabs, one view per product line at the active branch. `garage`: the branch runs
+ * the Garage line. `inventory`: it runs Inventory Management and this person can open it. The first
+ * tab is the default, and one tab alone shows no tab bar. Empty: neither line, only shared figures.
+ */
+export function overviewTabs(has: { garage: boolean; inventory: boolean }): { value: OverviewTab; label: string }[] {
+  const inventory = { value: "inventory", label: "Inventory" } as const;
+  if (!has.garage) return has.inventory ? [inventory] : [];
+  return [{ value: "overview", label: has.inventory ? "Garage" : "Overview" }, { value: "engineers", label: "Engineer Performance" }, ...(has.inventory ? [inventory] : [])];
+}
+
+/** The open tab from ?tab=; one this person doesn't have falls back to their first. */
+export function openOverviewTab(tabs: readonly { value: OverviewTab }[], asked: unknown): OverviewTab | null {
+  return (tabs.find((t) => t.value === asked) ?? tabs[0])?.value ?? null;
+}

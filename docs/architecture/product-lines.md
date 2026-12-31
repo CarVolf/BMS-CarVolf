@@ -16,6 +16,10 @@ For this foundation release, deactivation is blocked when the product has operat
 
 Changes lock the business row. Operational insert/update triggers take a conflicting shared row lock and verify the product selection, preventing requests authorized before deactivation from inserting disabled work. New-business defaults are supplied by a database trigger, including seeds and older onboarding code. Add Garage then stores the Super Admin's choice over those defaults in the same transaction, before any starter data, and copies the starter parts only when Inventory is chosen.
 
+## Dashboard
+
+`/overview` shows one view per line at the active branch (`overviewTabs` in `packages/core/src/features/overview/periods.ts`): the Garage view with Engineer Performance, and Inventory for people who can view it. A single line has no line tabs. A new line adds its tab there.
+
 ## Backups
 
 Product and branch assignments are reference-only in `.cvg` files. Restore never changes live product access. Existing job rows restore with the new Garage default if an older backup lacks `product_key`. Restore remains atomic and will refuse a snapshot containing operational data for a currently disabled product. Re-enable that product through authorized controls before restoring those records.

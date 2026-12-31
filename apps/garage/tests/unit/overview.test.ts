@@ -3,8 +3,10 @@ import { overviewCsv } from "@bms-carvolf/core/features/overview/export";
 import {
   addDays,
   DEFAULT_ENGINEER_SORT,
+  openOverviewTab,
   overviewQuery,
   overviewRange,
+  overviewTabs,
   parseEngineerSort,
   parseOverviewFilters,
   reworkRate,
@@ -109,5 +111,22 @@ describe("overview CSV", () => {
     expect(lines).toContain("Total Revenue (issued in period),16000.00");
     expect(lines).toContain("Pending Payments (now),15000.50");
     expect(lines.slice(-2)).toEqual(["Month,Invoiced,Collected", "Nov 2026,16000.00,9000.00"]);
+  });
+});
+
+describe("overview tabs by product line", () => {
+  const labels = (garage: boolean, inventory: boolean) => overviewTabs({ garage, inventory }).map((t) => t.label);
+  it("keeps today's tabs for a Garage-only branch and adds Inventory beside them when it has both", () => {
+    expect(labels(true, false)).toEqual(["Overview", "Engineer Performance"]);
+    expect(labels(true, true)).toEqual(["Garage", "Engineer Performance", "Inventory"]);
+    expect(labels(false, true)).toEqual(["Inventory"]);
+    expect(labels(false, false)).toEqual([]);
+  });
+  it("opens the first tab when the URL names none, or one this person doesn't have", () => {
+    const both = overviewTabs({ garage: true, inventory: true });
+    expect(openOverviewTab(both, undefined)).toBe("overview");
+    expect(openOverviewTab(both, "inventory")).toBe("inventory");
+    expect(openOverviewTab(overviewTabs({ garage: true, inventory: false }), "inventory")).toBe("overview");
+    expect(openOverviewTab([], "inventory")).toBeNull();
   });
 });
