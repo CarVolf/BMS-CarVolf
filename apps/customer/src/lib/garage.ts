@@ -3,12 +3,12 @@ import { formatPrice } from "./format";
 import { addDays, dayOf, formatTime, timeOf, weekday } from "./time";
 
 /**
- * "₹3,499 + GST", or null for no price. The only place that decides it: each garage chooses whether customers
+ * "₹3,499 + GST", "From ₹3,499 + GST", or null for no price. The only place that decides it: each garage chooses whether customers
  * see prices. A price of 0 means the garage never filled it in, not that the work is free.
  */
 export function priceLabel(g: Pick<Garage, "showPrices">, s: GarageService): string | null {
   if (!g.showPrices || !s.pricePaise) return null;
-  return `${formatPrice(s.pricePaise)}${s.priceIncludesTax === false ? " + GST" : ""}`;
+  return `${s.priceFrom ? "From " : ""}${formatPrice(s.pricePaise)}${s.priceIncludesTax === false ? " + GST" : ""}`;
 }
 
 /** "Malviya Nagar, Jaipur": only the parts the garage filled in. */

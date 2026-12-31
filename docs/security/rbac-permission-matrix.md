@@ -63,8 +63,8 @@ the same template rights but have no screens yet.
 **Appointments is on trial** (`optIn` in `packages/config/src/modules.ts`): a plan that lists it doesn't switch it
 on. It appears only for a garage where CarVolf turned it on in Garage Features. Accepting a registration from the
 customer app needs `appointments/edit`, plus `customers/create` to add a new customer and `vehicles/create` to add
-their vehicle. Linking gives that customer sight of the record's visits, so only staff do it; a matching mobile
-number is shown as a hint. Opening the visit still needs `check_in/create` or `job_sheets/create`. Customers are a
+their vehicle. Linking gives that customer sight of the record's visits, so only staff do it; a matching email
+or mobile number is shown as a hint, and the email itself isn't shown. Opening the visit still needs `check_in/create` or `job_sheets/create`. Customers are a
 separate identity (`customer_account`) and never resolve to a staff `user`.
 
 Feature switch `job_services` (Services) carries no role rights: it is on or off per garage, off by
@@ -86,7 +86,7 @@ module, and no staff check (`assertCan`, `getContext`) ever sees one
 | A garage can be seen and booked only if it is trial or active, has Online Bookings and the `appointments` module on, and has an active branch. By id too | `features/customer-app/garages.ts → findBookable` |
 | A service price leaves the server only while the garage has Service Prices on (Garage Profile, off by default) | `features/customer-app/garages.ts → serviceView` |
 | A customer can request and cancel. Only staff with `appointments/edit` confirm, decline or accept a registration | `features/appointments`, `features/customer-app/appointments.ts` |
-| A mobile number the garage already has gives no access. Customers never see garage records, `notes` or staff names | `features/customer-app/appointments.ts → own, view` |
+| An email or mobile number the garage already has gives no access. Customers never see garage records, `notes` or staff names | `features/customer-app/appointments.ts → own, view` |
 | Staff with `appointments/view` at the branch are notified of a request; those with it anywhere in the garage, of a registration | `features/notifications/notify.ts` |
 | Off unless `CUSTOMER_API_ENABLED=true` | `env.ts` |
 

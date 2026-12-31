@@ -51,8 +51,8 @@ export class HttpApi implements CustomerApi {
     throw new DataError(message, status === 404 ? "not_found" : status >= 500 ? "unavailable" : "rejected");
   }
 
-  private signedInAs(v: { state: "signed_in" | "needs_details"; customer: { mobile: string; name: string } }) {
-    this.changed(v.state === "signed_in" ? { state: "signed_in", customer: v.customer } : { state: "needs_details", mobile: v.customer.mobile });
+  private signedInAs(v: { state: "signed_in" | "needs_details"; customer: { email: string; mobile: string | null; name: string | null } }) {
+    this.changed({ state: v.state, customer: { email: v.customer.email, mobile: v.customer.mobile ?? "", name: v.customer.name ?? "" } });
   }
 
   reloadSession = async () => {
@@ -63,12 +63,15 @@ export class HttpApi implements CustomerApi {
     }
   };
 
-  requestCode = (mobile: string) => this.call<void>("POST", "auth/code", { mobile });
-  async verifyCode(mobile: string, code: string) {
-    this.signedInAs(await this.call("POST", "auth/verify", { mobile, code }));
+  requestCode = (email: string) => this.call<void>("POST", "auth/code", { email });
+  async verifyCode(email: string, code: string) {
+    this.signedInAs(await this.call("POST", "auth/verify", { email, code }));
   }
-  async saveName(name: string, consentVersion?: string) {
-    this.signedInAs(await this.call("PATCH", "me", { name, consentVersion }));
+  async signInWithGoogle(idToken: string) {
+    this.signedInAs(await this.call("POST", "auth/google", { idToken }));
+  }
+  async saveDetails(d: Parameters<CustomerApi["saveDetails"]>[0]) {
+    this.signedInAs(await this.call("PATCH", "me", d));
   }
   async signOut() {
     await this.call("POST", "auth/sign-out");

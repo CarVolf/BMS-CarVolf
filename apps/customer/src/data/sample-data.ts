@@ -8,7 +8,9 @@ import { DAYS, type Appointment, type BusinessHours, type Day, type Garage, type
  */
 
 /** Signs in as a customer who already has a car and appointments. */
-export const RETURNING = { mobile: "9829012345", name: "Ramesh Sharma" };
+export const RETURNING = { email: "ramesh@example.com", mobile: "9829012345", name: "Ramesh Sharma" };
+/** Who the sample Google button signs in: new here, with the name Google knows. */
+export const GOOGLE = { email: "asha@example.com", mobile: "", name: "Asha Verma" };
 
 export const VEHICLES: Vehicle[] = [{ id: "vehicle-1", registration: "RJ14CB7781", make: "Maruti Suzuki", model: "Swift VXi", fuel: "Petrol", year: 2021 }];
 

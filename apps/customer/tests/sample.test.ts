@@ -5,7 +5,7 @@ import { past, timeline, upcoming } from "@/lib/appointment";
 const NOW = "2026-12-31T18:00"; // Thursday
 const booking = { garageId: "shree-auto-care", branchId: "shree-auto-care-main", vehicleId: "vehicle-1", serviceIds: ["periodic"], preferredTime: "2027-01-02T10:00" };
 let api: SampleApi;
-const signIn = (a = api) => a.verifyCode("98290 12345", "123456");
+const signIn = (a = api) => a.verifyCode(" Ramesh@Example.com ", "123456");
 
 beforeEach(() => {
   api = new SampleApi(null, () => NOW, 0);
@@ -13,16 +13,21 @@ beforeEach(() => {
 
 describe("sign-in", () => {
   it("asks a new customer for a name, then signs in", async () => {
-    await api.verifyCode("9000000001", "123456");
+    await api.verifyCode("Asha@Example.com", "123456");
     expect(api.session().state).toBe("needs_details");
     await expect(api.vehicles()).rejects.toThrow("Sign in again.");
-    await expect(api.saveName("Asha Verma")).rejects.toThrow("Agree");
-    await api.saveName(" Asha Verma ", "v1");
-    expect(api.session()).toEqual({ state: "signed_in", customer: { mobile: "9000000001", name: "Asha Verma" } });
+    await expect(api.saveDetails({ name: "Asha Verma", mobile: "9000000001" })).rejects.toThrow("Agree");
+    await api.saveDetails({ name: " Asha Verma ", mobile: "+91 90000 00001", consentVersion: "v1" });
+    expect(api.session()).toEqual({ state: "signed_in", customer: { email: "asha@example.com", mobile: "9000000001", name: "Asha Verma" } });
     expect(await api.appointments()).toEqual([]);
   });
+  it("fills in what Google knows, and still needs a number and consent", async () => {
+    await api.signInWithGoogle("token");
+    expect(api.session()).toMatchObject({ state: "needs_details", customer: { name: "Asha Verma", mobile: "" } });
+    await expect(api.saveDetails({ name: "Asha Verma", mobile: "", consentVersion: "v1" })).rejects.toThrow("mobile number");
+  });
   it("refuses an incomplete code", async () => {
-    await expect(api.verifyCode("9829012345", "123")).rejects.toThrow("6-digit");
+    await expect(api.verifyCode("ramesh@example.com", "123")).rejects.toThrow("6-digit");
   });
   it("leaves nothing behind after signing out or deleting", async () => {
     await signIn();

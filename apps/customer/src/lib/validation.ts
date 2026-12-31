@@ -5,6 +5,15 @@ export const RESEND_SECONDS = 30;
 export const NAME_MAX = 60;
 export const PROBLEM_MAX = 500;
 
+export const EMAIL_MAX = 254;
+/** The same address however it was typed: " Asha@Example.com " is "asha@example.com". */
+export const normaliseEmail = (input: string) => input.trim().toLowerCase();
+export function emailError(input: string): string | null {
+  const email = normaliseEmail(input);
+  if (!email) return "Enter your email.";
+  return email.length <= EMAIL_MAX && /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(email) ? null : "Enter a full email, such as name@example.com.";
+}
+
 /** The ten digits from anything typed or pasted: "+91 98290-12345", "098290 12345". */
 export function normaliseMobile(input: string): string {
   const d = input.replace(/[^0-9]/g, "");

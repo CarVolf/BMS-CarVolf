@@ -1,5 +1,5 @@
-/** `mobile` is the ten digits, without +91. */
-export type Customer = { mobile: string; name: string };
+/** `email` is who they are, proven by a code or by Google. `mobile` is the ten digits, without +91, and nobody checks it. */
+export type Customer = { email: string; mobile: string; name: string };
 
 export const FUELS = ["Petrol", "Diesel", "CNG", "Electric"] as const;
 export type Fuel = (typeof FUELS)[number];
@@ -12,7 +12,7 @@ export const CATEGORIES = ["Periodic", "AC", "Brakes", "Body work", "Tyres", "En
 export type Category = (typeof CATEGORIES)[number];
 
 /** Null price: the garage gave none, or keeps prices to itself. priceLabel decides what is shown. */
-export type GarageService = { id: string; name: string; minutes: number; pricePaise: number | null; priceIncludesTax: boolean | null };
+export type GarageService = { id: string; name: string; minutes: number; pricePaise: number | null; priceIncludesTax: boolean | null; /** The price differs by car size, and this is the lowest. */ priceFrom?: boolean };
 
 export const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export type Day = (typeof DAYS)[number];
@@ -68,8 +68,8 @@ export type BookingRequest = { garageId: string; branchId: string; vehicleId: st
 
 export type Session =
   | { state: "signed_out" }
-  /** The code was right, but this is a new customer who has not given a name yet. */
-  | { state: "needs_details"; mobile: string }
+  /** They proved their email, but a name, a mobile number or their consent is missing. What is known fills the form. */
+  | { state: "needs_details"; customer: Customer }
   | { state: "signed_in"; customer: Customer }
   /** Who is signed in couldn't be read, for example without a connection. */
   | { state: "unavailable"; message: string };
@@ -92,10 +92,13 @@ export interface CustomerApi {
   reloadSession(): Promise<void>;
   /** Called after any change; returns the unsubscribe function. */
   subscribe(listener: () => void): () => void;
-  requestCode(mobile: string): Promise<void>;
-  verifyCode(mobile: string, code: string): Promise<void>;
-  /** Finishes registration, which needs the consent wording they agreed to, or changes the name later. */
-  saveName(name: string, consentVersion?: string): Promise<void>;
+  /** Emails a one-time code. */
+  requestCode(email: string): Promise<void>;
+  verifyCode(email: string, code: string): Promise<void>;
+  /** `idToken` is what Google's button gives back. */
+  signInWithGoogle(idToken: string): Promise<void>;
+  /** Finishes registration, which needs the consent wording they agreed to, or changes the details later. */
+  saveDetails(d: { name: string; mobile: string; consentVersion?: string }): Promise<void>;
   signOut(): Promise<void>;
   /** Removes the account, its vehicles and its links to garages. Garages keep their own job and invoice records. */
   deleteAccount(): Promise<void>;

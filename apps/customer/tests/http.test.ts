@@ -17,11 +17,13 @@ const COOKIE = { cookie: "a=b; __Host-carvolf_customer=tok%2Ben" };
 
 describe("the way to the API", () => {
   it("keeps the token in an HttpOnly cookie and out of the answer", async () => {
-    const { send } = upstream(() => json({ data: { token: "tok+en", expiresAt: "x", state: "signed_in", customer: { mobile: "9829012345", name: "R" } } }));
-    const r = await proxyToApi(ask("POST", "auth/verify", {}, "{}"), "auth/verify", config, send);
+    const { send } = upstream(() => json({ data: { token: "tok+en", expiresAt: "x", state: "signed_in", customer: { email: "r@example.com", mobile: "9829012345", name: "R" } } }));
+    for (const path of ["auth/verify", "auth/google"]) {
+    const r = await proxyToApi(ask("POST", path, {}, "{}"), path, config, send);
     expect(await r.text()).not.toContain("tok");
     const cookie = r.headers.get("set-cookie")!;
     for (const part of ["__Host-carvolf_customer=tok%2Ben", "HttpOnly", "Secure", "SameSite=Lax", "Path=/"]) expect(cookie).toContain(part);
+    }
   });
 
   it("adds the token and the visitor's address, and passes nothing else on", async () => {
@@ -58,11 +60,11 @@ describe("HttpApi", () => {
   const booking = { garageId: ID, branchId: ID, vehicleId: ID, serviceIds: [ID], preferredTime: "2027-01-02T10:00" };
 
   it("reads who is signed in, and says when it can't", async () => {
-    let reply = () => json({ data: { state: "needs_details", customer: { mobile: "9000000001", name: "" } } });
+    let reply = () => json({ data: { state: "needs_details", customer: { email: "a@example.com", mobile: null, name: null } } });
     const api = new HttpApi((async () => reply()) as unknown as typeof fetch);
     expect(api.session()).toBeNull();
     await api.reloadSession();
-    expect(api.session()).toEqual({ state: "needs_details", mobile: "9000000001" });
+    expect(api.session()).toEqual({ state: "needs_details", customer: { email: "a@example.com", mobile: "", name: "" } });
     reply = () => json({ error: { message: "Down." } }, 503);
     await api.reloadSession();
     expect(api.session()).toEqual({ state: "unavailable", message: "Down." });
@@ -93,7 +95,7 @@ describe("HttpApi", () => {
   });
 
   it("asks for the session once, when the first screen subscribes", () => {
-    const send = vi.fn(async () => json({ data: { state: "signed_in", customer: { mobile: "1", name: "R" } } }));
+    const send = vi.fn(async () => json({ data: { state: "signed_in", customer: { email: "r@example.com", mobile: "1", name: "R" } } }));
     const api = new HttpApi(send as unknown as typeof fetch);
     api.subscribe(() => {});
     api.subscribe(() => {});

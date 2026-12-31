@@ -1,14 +1,14 @@
 import { canBecome, isActive, STATUS_LABEL } from "@/lib/appointment";
 import { isBookable } from "@/lib/garage";
 import { indiaNow } from "@/lib/time";
-import { mobileError, nameError, normaliseMobile, normaliseRegistration, problemError, registrationError } from "@/lib/validation";
-import { GARAGES, garageSnapshot, RETURNING, sampleAppointments, VEHICLES, vehicleSnapshot } from "./sample-data";
-import { DataError, type Appointment, type AppointmentStatus, type CustomerApi, type Session, type Vehicle } from "./types";
+import { emailError, mobileError, nameError, normaliseEmail, normaliseMobile, normaliseRegistration, problemError, registrationError } from "@/lib/validation";
+import { GARAGES, garageSnapshot, GOOGLE, RETURNING, sampleAppointments, VEHICLES, vehicleSnapshot } from "./sample-data";
+import { DataError, type Appointment, type AppointmentStatus, type Customer, type CustomerApi, type Session, type Vehicle } from "./types";
 
 type State = { session: Session; vehicles: Vehicle[]; appointments: Appointment[]; nextId: number };
 type Store = Pick<Storage, "getItem" | "setItem">;
 
-const KEY = "carvolf-customer-sample";
+const KEY = "carvolf-customer-sample-2";
 const EMPTY: State = { session: { state: "signed_out" }, vehicles: [], appointments: [], nextId: 1 };
 
 /**
@@ -58,31 +58,37 @@ export class SampleApi implements CustomerApi {
     if (this.state.session.state !== "signed_in") this.refuse("Sign in again.");
   }
 
-  async requestCode(mobile: string) {
+  async requestCode(email: string) {
     await this.call();
-    this.check(mobileError(mobile));
+    this.check(emailError(email));
   }
 
-  async verifyCode(input: string, code: string) {
+  async verifyCode(email: string, code: string) {
     await this.call();
-    this.check(mobileError(input));
+    this.check(emailError(email));
     if (!/^[0-9]{6}$/.test(code)) this.refuse("Enter the 6-digit code.");
-    const mobile = normaliseMobile(input);
-    if (mobile === RETURNING.mobile) {
-      this.set({ session: { state: "signed_in", customer: { ...RETURNING } }, vehicles: VEHICLES, appointments: sampleAppointments(this.now()) });
-    } else {
-      this.set({ ...EMPTY, session: { state: "needs_details", mobile } });
-    }
+    this.enter({ email: normaliseEmail(email), mobile: "", name: "" });
   }
 
-  async saveName(input: string, consentVersion?: string) {
+  /** Nothing is asked of Google: any token signs in the sample Google customer. */
+  async signInWithGoogle(idToken: string) {
     await this.call();
-    this.check(nameError(input));
+    if (!idToken) this.refuse("Google didn't finish the sign-in. Try again.");
+    this.enter({ ...GOOGLE });
+  }
+
+  private enter(customer: Customer) {
+    if (customer.email === RETURNING.email) this.set({ session: { state: "signed_in", customer: { ...RETURNING } }, vehicles: VEHICLES, appointments: sampleAppointments(this.now()) });
+    else this.set({ ...EMPTY, session: { state: "needs_details", customer } });
+  }
+
+  async saveDetails({ name, mobile, consentVersion }: Parameters<CustomerApi["saveDetails"]>[0]) {
+    await this.call();
+    this.check(nameError(name) ?? mobileError(mobile));
     const s = this.state.session;
     if (s.state !== "signed_in" && s.state !== "needs_details") this.refuse("Sign in again.");
     if (s.state === "needs_details" && !consentVersion) this.refuse("Agree to how CarVolf uses your details first.");
-    const mobile = s.state === "signed_in" ? s.customer.mobile : s.mobile;
-    this.set({ session: { state: "signed_in", customer: { mobile, name: input.trim() } } });
+    this.set({ session: { state: "signed_in", customer: { email: s.customer.email, name: name.trim(), mobile: normaliseMobile(mobile) } } });
   }
 
   async signOut() {

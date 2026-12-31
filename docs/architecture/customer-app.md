@@ -1,12 +1,12 @@
 # Customer app: plan and design
 
-Status: 31 Dec 2026. The customer website is built in `apps/customer` with sample data (`pnpm dev:customer`, port 6004). The owner asked for it that day, after first choosing Android; the Android project stays in its own folder. The sign-in approach is tested (section 3). The tables (migration 0059) and the garage's Appointments and Registrations screens are built, on trial and off for every garage. The customer API is built in CarVolf/API-CarVolf (`docs/architecture/customer-api-v1.md` there), off and not released. The website can use it (`NEXT_PUBLIC_CUSTOMER_DATA=live`); by default it still runs on sample data. On 31 Dec 2026 the whole journey was run in a browser across the website, the API and the garage screens on a throwaway database: register, book, accept, confirm, open the job card, cancel, sign out and delete the account. Points marked **Open** still need a decision.
+Status: 31 Dec 2026. The customer website is built in `apps/customer` with sample data (`pnpm dev:customer`, port 6004). The owner asked for it that day, after first choosing Android; the Android project stays in its own folder. Customers sign in with Google or an emailed code (section 3); mobile codes were dropped that day. The tables (migration 0061) and the garage's Appointments and Registrations screens are built, on trial and off for every garage. The customer API is built in CarVolf/API-CarVolf (`docs/architecture/customer-api-v1.md` there), off and not released. The website can use it (`NEXT_PUBLIC_CUSTOMER_DATA=live`); by default it still runs on sample data. With the earlier mobile sign-in, the whole journey was run in a browser across the website, the API and the garage screens on a throwaway database that day: register, book, accept, confirm, open the job card, cancel, sign out and delete the account. It has to be run again with the new sign-in. Points marked **Open** still need a decision.
 
 Car owners register themselves, choose a garage, request a service and follow the request. The garage sees the registration and the request on its dashboard, and checks the vehicle in from it.
 
 ## 1. Scope of the first version
 
-In: sign-in with a mobile number and one-time code, the customer's own vehicles, finding a garage by city or pincode, registering with it, requesting an appointment, its status, cancelling, and deleting the account.
+In: sign-in with Google or an emailed code, the customer's own vehicles, finding a garage by city or pincode, registering with it, requesting an appointment, its status, cancelling, and deleting the account.
 
 Later, each as its own release: service history, live job status, estimate approval, reminders, garages near me, pick-up and drop, online payment, iOS.
 
@@ -17,28 +17,22 @@ Later, each as its own release: service history, live job status, estimate appro
 | Schema, migrations, garage screens, business rules | `CarVolf/BMS-CarVolf` |
 | Endpoints under `/api/customer/v1` and the customer sign-in | `CarVolf/API-CarVolf` |
 | The website: `apps/customer`, the same screens, rules and sample data as the Android app | `CarVolf/BMS-CarVolf` |
-| The Android app: Kotlin Multiplatform with Compose, Android first, as the BMS app | Its own folder beside this one, `Customer-CarVolf App`. Its `docs/decisions.md` holds the approved design decisions |
+| The Android app: Kotlin Multiplatform with Compose, Android first, as the BMS app | Its own folder beside this one, `CarVolf-App`. Its `docs/decisions.md` holds the approved design decisions |
 
 Customer endpoints never share a handler with the staff `/api/v1`. The app uses a single `MainActivity` with `Theme.SplashScreen`; there is no separate splash activity.
 
 ## 3. Sign-in
 
-A second Better Auth instance with its own tables: `customer_account`, `customer_session`, `customer_auth_account`, `customer_verification` (`api-platform-database.md` §4.7).
+The owner chose Google and an emailed code on 31 Dec 2026, with no SMS for now.
 
-Tested on 31 Dec 2026 with the installed Better Auth 1.7.22, the `phone-number` and signed `bearer` plugins, and an in-memory Postgres:
+- **The verified email is the customer**, by either route. It is stored in lower case and is unique.
+- **The mobile number is only for garages to call.** Nobody checks it, so it never signs anyone in, finds an account or opens a record. Two customers can give the same number, and garage screens say it isn't verified.
+- **Garages aren't given the email.** The consent wording doesn't share it. Staff learn only that it matches a customer they already have.
+- Registration needs a name, a mobile number and consent (`apps/customer/src/lib/consent.ts`, the same wording and version as the Android app).
 
-- A verified code creates a customer account and session in the customer tables only. The same number returns to the same account.
-- A customer token is refused by the staff instance and a staff token by the customer instance, even when both share one secret. Production still uses separate secrets.
-- A used code is refused. After three wrong codes the right one is refused too. Two simultaneous uses of one code create one account.
-- Numbers other than Indian mobiles are refused, email sign-up is closed, and sign-out ends the token.
+Customers have their own Better Auth instance and tables (`customer_account`, `customer_session`, `customer_auth_account`, `customer_verification`), so a customer token can never resolve to a staff user. Codes are kept only as keyed hashes. How codes, limits and Google's tokens are checked is in `docs/architecture/customer-api-v1.md` in CarVolf/API-CarVolf.
 
-What the test showed must be handled in the build:
-
-- **Codes are stored in clear text** (`088346:0` in the verification row). Store only a keyed hash: issue our own code in `sendOTP` and check it in the plugin's `verifyOTP`. That path makes single use and the wrong-code limit our job, so the cases above must be tested again.
-- **Each new code resets the wrong-code count.** Limit sends and checks per number and per IP in `rate_limit`, with a daily cap per number, which also limits SMS cost.
-- **An email is mandatory in Better Auth.** Use a random address at a `.invalid` domain, never the phone number, and never send to it.
-
-`server/notify/sms.ts` has no production provider. Sending codes in India needs a provider and DLT registration of the sender and message template. **Open:** the provider. This blocks launch, not development.
+**Before launch:** a Google OAuth client for the web and one for Android, and an email plan that allows enough codes a day (Resend's free plan stops at 100).
 
 ## 4. Data
 
@@ -51,7 +45,7 @@ What the test showed must be handled in the build:
 This changes §4.7: a customer can now ask for the link, but only the garage can grant it.
 
 - **Only the chosen garage sees a registration.** Other garages never see the name or number.
-- **A matching number is a hint, not a link.** Staff see "Possible existing customer" and choose to link it or create a new customer. Numbers are reissued and shared in families. Until staff link it, the customer sees none of the garage's earlier records.
+- **A match is a hint, not a link.** Staff see "Possible existing customer", those with the same email first and then the same mobile number, and choose to link one or create a new customer. Staff can mistype an email and nobody checks the number, so a wrong link would show one person's visits to another. Until staff link it, the customer sees none of the garage's earlier records. **Open:** whether an exact email match may link without staff; the proposed answer is no.
 - **A vehicle's owner never changes automatically.** A registration number is unique within a garage, so one already held by another customer is shown to staff to resolve.
 
 ## 5. Appointment flow
@@ -73,7 +67,7 @@ A garage without its own service list shows Services Offered from its profile, a
 
 ## 7. Screens
 
-**App:** Mobile Number, One-Time Code, Your Details, Add Vehicle, Find a Garage, Garage Details, Request Service, Appointments, Appointment Details, Account.
+**App:** Sign In (email or Google), Code, Your Details, Add Vehicle, Find a Garage, Garage Details, Request Service, Appointments, Appointment Details, Account.
 
 **Brand colour:** `#FFD600`, for the customer app only; the garage app, console and BMS app keep CarVolf blue. It is the app's primary colour token, never a hex value in a screen.
 
@@ -87,7 +81,7 @@ A garage without its own service list shows Services Offered from its profile, a
 
 | Phase | Work | Done when |
 |---|---|---|
-| 0 | Sign-in test, this document, screen designs, SMS provider and DLT started | Designs approved |
+| 0 | Sign-in test, this document, screen designs | Designs approved |
 | 1 | Schema and migration. **Done 31 Dec 2026** | Migration and backup guardrail pass |
 | 2 | Garage appointments and registrations. **Done 31 Dec 2026, not released** | Staff can take a phone booking through to check-in |
 | 3 | Customer sign-in and endpoints | Isolation tests pass |
@@ -103,5 +97,5 @@ Release order is garage (its build migrates), console, API, then the app. There 
 - **Access:** `appointments` rights and the customer principal are added to `docs/security/rbac-permission-matrix.md`.
 - **Privacy:** consent is recorded at registration. Account deletion removes sign-in data and links; the garage keeps its own invoices and job records.
 - **Abuse:** limits on codes, open requests per customer, and requests per garage per day.
-- **Website:** build it with `NEXT_PUBLIC_CUSTOMER_DATA=live`, set `CUSTOMER_API_ORIGIN` and `CUSTOMER_WEB_KEY`, have the consent wording approved (`apps/customer/src/lib/consent.ts`), link the Terms and Privacy Policy at registration, and remove `noindex`.
+- **Website:** build it with `NEXT_PUBLIC_CUSTOMER_DATA=live`, set `CUSTOMER_API_ORIGIN`, `CUSTOMER_WEB_KEY` and `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, have the consent wording approved (`apps/customer/src/lib/consent.ts`), link the Terms and Privacy Policy at registration, and remove `noindex`.
 - **Monitoring:** code send failures, code checks refused, requests waiting too long, and API errors.

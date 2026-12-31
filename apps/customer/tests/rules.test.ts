@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { formatDuration, formatPrice, initials } from "@/lib/format";
 import { bookingTimes, hoursLines, isBookable, openStatus, priceLabel } from "@/lib/garage";
 import { addDays, formatWeekdayTime, indiaNow } from "@/lib/time";
-import { displayRegistration, mobileError, nameError, normaliseMobile, problemError, registrationError } from "@/lib/validation";
+import { displayRegistration, emailError, mobileError, normaliseEmail, nameError, normaliseMobile, problemError, registrationError } from "@/lib/validation";
 import { GARAGES } from "@/data/sample-data";
 import { DAYS, type BusinessHours } from "@/data/types";
 import type { Calendar } from "@/lib/garage";
@@ -11,6 +11,11 @@ const week = (from: string, to = "19:30") => Object.fromEntries(DAYS.map((d) => 
 const hours: Calendar = { hours: week("09:30"), holidays: [{ day: "2027-01-05", name: "Garage holiday" }] };
 
 describe("validation", () => {
+  it("reads an email however it is typed, and refuses part of one", () => {
+    expect(normaliseEmail(" Asha@Example.com ")).toBe("asha@example.com");
+    expect(emailError("asha@example.co.in")).toBeNull();
+    for (const s of ["", "asha", "asha@example", "asha@example.", "a b@example.com"]) expect(emailError(s)).not.toBeNull();
+  });
   it("reads a mobile number however it is typed", () => {
     for (const s of ["9829012345", "+91 98290-12345", "098290 12345", "0091 9829012345"]) expect(normaliseMobile(s)).toBe("9829012345");
   });
@@ -66,6 +71,7 @@ it("shows a price only when the garage chose to", () => {
   expect(priceLabel(shows, shows.services[0])).toBe("₹3,499 + GST");
   expect(priceLabel(shows, { ...shows.services[0], priceIncludesTax: true })).toBe("₹3,499");
   expect(priceLabel(shows, { ...shows.services[0], pricePaise: 0 })).toBeNull();
+  expect(priceLabel(shows, { ...shows.services[0], priceFrom: true })).toBe("From ₹3,499 + GST");
   expect(priceLabel(hides, hides.services[0])).toBeNull();
 });
 

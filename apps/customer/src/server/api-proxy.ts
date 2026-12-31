@@ -15,7 +15,7 @@ export type ProxyConfig = {
 
 const ID = "[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}";
 const ALLOWED = [
-  "POST auth/code", "POST auth/verify", "POST auth/sign-out",
+  "POST auth/code", "POST auth/verify", "POST auth/google", "POST auth/sign-out",
   "GET me", "PATCH me", "DELETE me",
   "GET vehicles", "POST vehicles", `DELETE vehicles/${ID}`, `POST vehicles/${ID}/current`,
   "POST garages/search", "GET garages/recent", `GET garages/${ID}`, `POST garages/${ID}/registration`,
@@ -64,7 +64,8 @@ export async function proxyToApi(request: Request, path: string, config: ProxyCo
   const secure = (request.headers.get("x-forwarded-proto") ?? new URL(request.url).protocol.replace(":", "")) === "https";
   const signedOut = { "set-cookie": setCookie(secure, "", 0) };
   const token = readToken(request, secure);
-  const signIn = path === "auth/code" || path === "auth/verify";
+  const makesSession = path === "auth/verify" || path === "auth/google";
+  const signIn = path === "auth/code" || makesSession;
   if (!signIn && !token) return answer(401, { error: { code: "unauthenticated", message: "Sign in again." } });
 
   const headers = new Headers({ accept: "application/json" });
@@ -96,7 +97,7 @@ export async function proxyToApi(request: Request, path: string, config: ProxyCo
   if (response.ok && path === "me" && request.method === "DELETE") Object.assign(out, signedOut);
   // Each visit extends the API's session, so it extends the cookie too.
   if (response.ok && path === "me" && request.method === "GET" && token) out["set-cookie"] = setCookie(secure, token, SESSION_SECONDS);
-  if (response.ok && path === "auth/verify") {
+  if (response.ok && makesSession) {
     const { token: made, state, customer } = (data as { data: { token: string; state: unknown; customer: unknown } }).data;
     return answer(response.status, { data: { state, customer } }, { ...out, "set-cookie": setCookie(secure, made, SESSION_SECONDS) });
   }

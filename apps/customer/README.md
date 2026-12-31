@@ -1,12 +1,12 @@
 # CarVolf customer website
 
-Car owners register, add a car, choose a garage, request a service and follow the request. By default it runs on sample data in the browser: nothing is sent and no SMS goes out. It can also use the real customer API. It isn't deployed.
+Car owners register, add a car, choose a garage, request a service and follow the request. By default it runs on sample data in the browser: nothing is sent and no email goes out. It can also use the real customer API. It isn't deployed.
 
 ```bash
 pnpm dev:customer
 ```
 
-Run it from the repository root; it opens on http://localhost:6004. Any 6-digit code signs in. `98290 12345` is a customer with a car and bookings; any other Indian mobile number registers a new one. On an appointment, Sample Controls reply as the garage.
+Run it from the repository root; it opens on http://localhost:6004. Any 6-digit code signs in. `ramesh@example.com` is a customer with a car and bookings; any other email registers a new one. Continue with Google signs in a made-up customer without asking Google. On an appointment, Sample Controls reply as the garage.
 
 ## With the real API
 

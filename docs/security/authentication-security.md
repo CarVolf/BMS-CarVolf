@@ -65,17 +65,19 @@ Better Auth 1.7 (`apps/garage/src/server/auth/auth.ts`), one instance per deploy
 
 ## Customers (off, not released)
 
-Car owners sign in with a mobile number and one-time code through a separate Better Auth instance
-(`docs/architecture/customer-api-v1.md` §2 in CarVolf/API-CarVolf).
+Car owners sign in with Google or an emailed one-time code, through a separate Better Auth instance and
+tables (`customer_account` and others). The rules for codes, limits and Google's tokens are in
+`docs/security/authentication-security.md` in CarVolf/API-CarVolf, where that code lives.
+
+On the website (`apps/customer`):
 
 | Requirement | How it is met |
 |---|---|
-| Code storage | HMAC-SHA256 of number and code, keyed from `CUSTOMER_AUTH_SECRET`; the number beside it is hashed too |
-| Single use, wrong tries | Row lock while checking; 5 wrong tries, 5 minutes. Holds for simultaneous requests (tested) |
-| Guessing across codes | 10 checks an hour per number, whatever code they are for |
-| SMS flooding and cost | 3 codes in 10 minutes and 8 a day per number, 20 in 15 minutes per IP |
-| Enumeration | Asking for a code answers the same for every number; one message for wrong, used, expired and locked codes |
-| Session | 30 days from the last day of use, bearer only, ended by sign-out or account deletion |
+| Token out of reach of scripts | An `HttpOnly`, `SameSite=Lax` cookie, `__Host-` and `Secure` on HTTPS; the browser never receives the token (`src/server/api-proxy.ts`) |
+| Requests from other sites | Changes are accepted only when `Origin` is this site |
+| What can be reached | A fixed list of calls; every other path answers 404 |
+| Google | Its script, frame and styles are allowed by the Content Security Policy only when a client ID is set. The website doesn't trust Google's answer; CarVolf-API checks the token |
+| Mobile number | A contact detail nobody checks. It never identifies anyone |
 
 ## Open items
 
