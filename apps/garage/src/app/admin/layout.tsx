@@ -86,7 +86,7 @@ async function ConsoleShell({ children }: { children: React.ReactNode }) {
     <AppShell
       context="Platform Console"
       groups={visible}
-      user={{ name: ctx.user.name, subtitle: ctx.platform.role === "super_admin" ? "Super Admin" : "Admin", profileHref: "/admin/profile" }}
+      user={{ name: ctx.user.name, image: ctx.user.image, subtitle: ctx.platform.role === "super_admin" ? "Super Admin" : "Admin", profileHref: "/admin/profile" }}
     >
       <SuperAdminProvider value={ctx.platform.role === "super_admin"}>{children}</SuperAdminProvider>
     </AppShell>
