@@ -13,6 +13,7 @@ import {
 } from "../../../lib/validation";
 import { GARAGE_CODE_PATTERN } from "../../../lib/numbering";
 import { ROLE_TEMPLATES } from "@bms-carvolf/config/role-templates";
+import { DEFAULT_PRODUCTS, PRODUCT_KEYS } from "@bms-carvolf/config/products";
 
 import { BILLING_CYCLES } from "../../subscription/rules";
 import { optionalWebsite } from "../../settings/settings-schemas";
@@ -92,8 +93,16 @@ export const preferencesSchema = z.object({
   requiresApproval: z.boolean(),
 });
 
+/** The product lines the garage starts with. Left out, it gets the defaults, as before this step existed. */
+export const productsStepSchema = z
+  .array(z.enum(PRODUCT_KEYS))
+  .min(1, "Choose at least one product line.")
+  .transform((keys) => PRODUCT_KEYS.filter((k) => keys.includes(k)))
+  .default([...DEFAULT_PRODUCTS]);
+
 export const provisionSchema = z.object({
   basic: basicInfoSchema,
+  products: productsStepSchema,
   team: teamSchema,
   plan: planStepSchema,
   preferences: preferencesSchema,
@@ -103,6 +112,7 @@ export type ProvisionValues = z.output<typeof provisionSchema>;
 
 export const WIZARD_STEPS = [
   { key: "basic", label: "Basic Info" },
+  { key: "products", label: "Product Lines" },
   { key: "team", label: "Owner & Team" },
   { key: "plan", label: "Plan & Cycle" },
   { key: "preferences", label: "Preferences" },

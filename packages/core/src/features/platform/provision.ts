@@ -5,6 +5,7 @@ import {
   branch,
   city,
   garage,
+  garageProduct,
   garageSubscription,
   plan,
   platformAdmin,
@@ -25,6 +26,7 @@ import { copyMasterItems } from "../../server/inventory/master-import";
 import type { PlatformContext } from "../../server/auth/session";
 import { defaultGarageCode } from "../../lib/numbering";
 import { ROLE_TEMPLATES } from "@bms-carvolf/config/role-templates";
+import { DEFAULT_PRODUCTS, PRODUCT_KEYS, PRODUCTS } from "@bms-carvolf/config/products";
 import { hashInviteToken, INVITE_TTL_MS, inviteIdentifier, newInviteToken } from "../staff/invite-token";
 import { cycleRefusal, limitBreaches, offersCycle, periodEnd, periodPrice, trialEnd } from "../subscription/rules";
 import type { ProvisionValues } from "./garages/schemas";
@@ -140,8 +142,12 @@ async function nextDefaultCode(tx: Tx): Promise<string> {
 
 /** Step 2: the whole tenant in the caller's transaction. Throws ProvisionError with field errors. */
 export async function provisionGarage(tx: Tx, ctx: PlatformContext, input: ProvisionValues, logins: PreparedLogin[] = []): Promise<ProvisionResult> {
-  const { basic, team, plan: planStep, preferences } = input;
+  const { basic, products, team, plan: planStep, preferences } = input;
   const errors: Record<string, string[]> = {};
+
+  // Same rule as changing them later (setBusinessProduct): other admins create garages with the defaults.
+  const defaultLines = PRODUCT_KEYS.every((k) => products.includes(k) === DEFAULT_PRODUCTS.includes(k));
+  if (!defaultLines && ctx.platform.role !== "super_admin") errors.products = ["Only a Super Admin can choose product lines."];
 
   // Serialise garage creation so two creates can't pick the same default code.
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext('carvolf:garage_code'))`);
@@ -197,6 +203,16 @@ export async function provisionGarage(tx: Tx, ctx: PlatformContext, input: Provi
     })
     .returning({ id: garage.id });
   const garageId = g!.id;
+
+  // A database trigger has just given the garage every default line; store the choice over it.
+  // Before anything a line owns is written: the parts copy below is refused without Inventory.
+  await tx
+    .insert(garageProduct)
+    .values(PRODUCT_KEYS.map((productKey) => ({ garageId, productKey, enabled: products.includes(productKey), reason: "Chosen when the garage was added", updatedBy: ctx.user.id })))
+    .onConflictDoUpdate({
+      target: [garageProduct.garageId, garageProduct.productKey],
+      set: { enabled: sql`excluded.enabled`, reason: sql`excluded.reason`, updatedBy: sql`excluded.updated_by`, updatedAt: now },
+    });
 
   const [main] = await tx
     .insert(branch)
@@ -277,14 +293,15 @@ export async function provisionGarage(tx: Tx, ctx: PlatformContext, input: Provi
   // Console Settings → Default Tax Rates.
   await tx.insert(taxRate).values((await taxDefaults(tx)).map((t) => ({ garageId, ...t })));
   // Every active CarVolf Inventory Master item, as the garage's own parts (stock 0, MRP as price).
-  const starter = await copyMasterItems(tx, garageId, null);
+  // Without Inventory there are none; if it's turned on later, the garage imports them from Parts.
+  const starterParts = products.includes("inventory") ? (await copyMasterItems(tx, garageId, null)).added.length : 0;
 
   await logPlatformActivity(tx, ctx, garageId, {
     action: "create",
     entityType: "garage",
     entityId: garageId,
-    summary: `Created ${basic.name} (${code}) on ${p!.name}, ${status === "pending" ? "waiting for approval" : status}`,
-    after: { code, status, planId: p!.id, plan: p!.name, cycle: planStep.cycle, trial, staff: headcount, parts: starter.added.length },
+    summary: `Created ${basic.name} (${code}) on ${p!.name} with ${PRODUCTS.filter((x) => products.includes(x.key)).map((x) => x.label).join(" and ")}, ${status === "pending" ? "waiting for approval" : status}`,
+    after: { code, status, products, planId: p!.id, plan: p!.name, cycle: planStep.cycle, trial, staff: headcount, parts: starterParts },
   });
 
   return { garageId, code: code!, name: basic.name, status, invites };

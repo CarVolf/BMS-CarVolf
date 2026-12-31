@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MODULE_KEYS } from "../src/modules";
-import { effectiveProducts, MODULE_PRODUCTS, moduleInProducts, PRODUCT_KEYS } from "../src/products";
+import { effectiveProducts, MODULE_PRODUCTS, moduleInProducts, PRODUCT_KEYS, productsMissingFromPlan } from "../src/products";
 
 describe("product registry", () => {
   it("classifies every module explicitly using only released products", () => {
@@ -17,5 +17,10 @@ describe("product registry", () => {
     expect(moduleInProducts("invoices", [])).toBe(true);
     expect(moduleInProducts("job_sheets", ["inventory"])).toBe(false);
     expect(moduleInProducts("inventory", ["inventory"])).toBe(true);
+  });
+  it("names the chosen lines a plan has no module for", () => {
+    expect(productsMissingFromPlan(["garage", "inventory"], ["job_sheets", "payments"])).toEqual(["inventory"]);
+    expect(productsMissingFromPlan(["garage"], ["job_sheets", "payments"])).toEqual([]);
+    expect(productsMissingFromPlan(["inventory"], ["inventory", "not_a_module"])).toEqual([]);
   });
 });

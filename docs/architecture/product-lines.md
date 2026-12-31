@@ -1,6 +1,6 @@
 # Garage and Inventory product foundation
 
-This release assigns Garage and Inventory Management to every existing and newly created business. Branches inherit both by default. Plans and module overrides still determine entitlement, workflow settings still narrow it, and role rights remain required. Product selection never grants a module.
+The foundation release assigned Garage and Inventory Management to every existing business. Add Garage asks which lines a new one gets, both by default. Branches inherit both by default. Plans and module overrides still determine entitlement, workflow settings still narrow it, and role rights remain required. Product selection never grants a module.
 
 ## Ownership and compatibility
 
@@ -14,7 +14,7 @@ The API returns `products`, `branchProducts`, and the already narrowed `access.m
 
 For this foundation release, deactivation is blocked when the product has operational records, including history. Garage checks jobs. Inventory checks parts, suppliers, stock and purchasing records; branch narrowing checks branch stock and purchasing records. This is intentionally stricter than only blocking open work. A later retirement workflow can provide historical read-only access before that restriction is relaxed.
 
-Changes lock the business row. Operational insert/update triggers take a conflicting shared row lock and verify the product selection, preventing requests authorized before deactivation from inserting disabled work. New-business defaults are supplied by a database trigger, including seeds and older onboarding code.
+Changes lock the business row. Operational insert/update triggers take a conflicting shared row lock and verify the product selection, preventing requests authorized before deactivation from inserting disabled work. New-business defaults are supplied by a database trigger, including seeds and older onboarding code. Add Garage then stores the Super Admin's choice over those defaults in the same transaction, before any starter data, and copies the starter parts only when Inventory is chosen.
 
 ## Backups
 

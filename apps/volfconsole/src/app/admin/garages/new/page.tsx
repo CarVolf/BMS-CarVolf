@@ -8,12 +8,12 @@ import { requirePlatform } from "@/server/auth/session";
 export const metadata: Metadata = { title: "Add Garage" };
 
 export default async function NewGaragePage() {
-  await requirePlatform("garages");
+  const ctx = await requirePlatform("garages");
   const [plans, locations] = await Promise.all([plansForConsole(), getLocationOptions()]);
   return (
     <>
-      <PageHeader back="/admin/garages" title="Add Garage" description="Garage, main branch, owner login and plan." />
-      <GarageWizard plans={plans} locations={locations} />
+      <PageHeader back="/admin/garages" title="Add Garage" description="Garage, main branch, product lines, owner login and plan." />
+      <GarageWizard plans={plans} locations={locations} canChooseProducts={ctx.platform.role === "super_admin"} />
     </>
   );
 }

@@ -4,8 +4,8 @@ import type { ModuleKey } from "./modules";
 export const PRODUCT_KEYS = ["garage", "inventory"] as const;
 export type ProductKey = (typeof PRODUCT_KEYS)[number];
 export const PRODUCTS = [
-  { key: "garage", label: "Garage" },
-  { key: "inventory", label: "Inventory Management" },
+  { key: "garage", label: "Garage", description: "Job cards from check-in to delivery, estimates and quality control." },
+  { key: "inventory", label: "Inventory Management", description: "Parts, stock, suppliers and purchase orders." },
 ] as const;
 export const DEFAULT_PRODUCTS: readonly ProductKey[] = PRODUCT_KEYS;
 
@@ -26,6 +26,13 @@ export function isProductKey(value: string): value is ProductKey {
 export function moduleInProducts(module: ModuleKey, products: readonly string[]): boolean {
   const owners: readonly ProductKey[] = MODULE_PRODUCTS[module];
   return owners.length === 0 || owners.some((p) => products.includes(p));
+}
+/**
+ * Of these lines, the ones a plan has no module for. A line never adds modules, so turning one on
+ * under such a plan opens nothing until the plan changes or Garage Features adds the module.
+ */
+export function productsMissingFromPlan(products: readonly ProductKey[], planModules: readonly string[]): ProductKey[] {
+  return PRODUCT_KEYS.filter((p) => products.includes(p) && !planModules.some((m) => m in MODULE_PRODUCTS && (MODULE_PRODUCTS[m as ModuleKey] as readonly ProductKey[]).includes(p)));
 }
 /** null means inherit. An explicit empty selection means no product-specific modules. */
 export function effectiveProducts(business: readonly string[], branch: readonly string[] | null): ProductKey[] {

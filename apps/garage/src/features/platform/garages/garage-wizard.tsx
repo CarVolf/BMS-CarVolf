@@ -17,6 +17,7 @@ import { useUnsavedChanges } from "@/components/forms/use-unsaved-changes";
 import { ComboboxInput, FormSelect } from "@/components/forms/fields";
 import { gstinChecksumValid } from "@bms-carvolf/core/lib/validation";
 import { cn } from "@bms-carvolf/ui/utils";
+import { DEFAULT_PRODUCTS, PRODUCTS, productsMissingFromPlan, type ProductKey } from "@bms-carvolf/config/products";
 import type { LocationOptions } from "@bms-carvolf/core/features/master/locations";
 import { BILLING_CYCLES, cycleFor, cycleOption, planCycles, planLimitsText, yearlySavingPercent, type BillingCycle } from "@bms-carvolf/core/features/subscription/rules";
 import { createGarageAction, type InviteLink } from "@bms-carvolf/core/features/platform/garages/actions";
@@ -24,7 +25,7 @@ import { InviteLinkList, planPriceText } from "./garage-dialogs";
 import { GARAGE_TYPE_LABELS, GARAGE_TYPES, provisionSchema, ROLE_OPTIONS, WIZARD_STEPS, type ProvisionInput } from "@bms-carvolf/core/features/platform/garages/schemas";
 import type { ConsolePlan } from "@bms-carvolf/core/features/platform/garages/queries";
 
-type Props = { plans: ConsolePlan[]; locations: LocationOptions };
+type Props = { plans: ConsolePlan[]; locations: LocationOptions; canChooseProducts: boolean };
 type StepKey = (typeof WIZARD_STEPS)[number]["key"];
 
 const TYPE_OPTIONS = GARAGE_TYPES.map((t) => ({ value: t, label: GARAGE_TYPE_LABELS[t] }));
@@ -36,9 +37,10 @@ function stepOf(field: string): number {
   return i < 0 ? 0 : i;
 }
 
-export function GarageWizard({ plans, locations }: Props) {
+export function GarageWizard({ plans, locations, canChooseProducts }: Props) {
   const router = useRouter();
   const [step, setStep] = useState(0);
+  const stepKey = WIZARD_STEPS[step]!.key;
   const [pending, startTransition] = useTransition();
   const [formError, setFormError] = useState<string | null>(null);
   const [created, setCreated] = useState<{ id: string; name: string; code: string; invites: InviteLink[] } | null>(null);
@@ -49,6 +51,7 @@ export function GarageWizard({ plans, locations }: Props) {
     mode: "onTouched",
     defaultValues: {
       basic: { name: "", code: "", type: "independent", gstin: "", email: "", phone: "", addressLine1: "", addressLine2: "", stateId: "", cityId: "", pincode: "" },
+      products: [...DEFAULT_PRODUCTS],
       team: { owner: { name: "", email: "", phone: "" }, members: [] },
       plan: { planId: firstPlan?.id ?? "", cycle: firstPlan ? cycleFor(firstPlan, "monthly") : "monthly", startTrial: true },
       preferences: { requiresApproval: false },
@@ -90,6 +93,10 @@ export function GarageWizard({ plans, locations }: Props) {
   const stateOptions = useMemo(() => locations.states.map((s) => ({ value: s.id, label: s.name })), [locations.states]);
   const cityOptions = useMemo(() => locations.cities.filter((c) => c.stateId === stateId).map((c) => ({ value: c.id, label: c.name })), [locations.cities, stateId]);
   const selectedPlan = plans.find((p) => p.id === planId);
+  const products = (useWatch({ control, name: "products" }) ?? []) as ProductKey[];
+  const lineNames = (keys: readonly ProductKey[]) => PRODUCTS.filter((p) => keys.includes(p.key)).map((p) => p.label).join(", ");
+  const missingLines = selectedPlan ? productsMissingFromPlan(products, selectedPlan.modules) : [];
+  const planGap = selectedPlan && missingLines.length > 0 ? `${selectedPlan.name} doesn't include ${lineNames(missingLines)}. Choose another plan, or add it in Garage Features after creating the garage.` : null;
 
   /** Client-side checks the schema can't do alone (GSTIN state prefix needs the state list). */
   function extraChecks(key: StepKey): boolean {
@@ -209,7 +216,7 @@ export function GarageWizard({ plans, locations }: Props) {
             void handleSubmit(submit)(e);
           }}
         >
-          {step === 0 && (
+          {stepKey === "basic" && (
             <>
               <div className="grid gap-4 sm:grid-cols-[1fr_200px]">
                 <FormField label="Garage Name" required error={errors.basic?.name?.message}>
@@ -280,7 +287,31 @@ export function GarageWizard({ plans, locations }: Props) {
             </>
           )}
 
-          {step === 1 && (
+          {stepKey === "products" && (
+            <fieldset className="flex flex-col gap-3" disabled={!canChooseProducts} aria-describedby="products-help">
+              <legend className="text-sm font-medium text-foreground">Product Lines</legend>
+              <p id="products-help" className="text-sm text-muted-foreground">
+                {canChooseProducts ? "Choose everything this business does. Screens for a line you leave out stay hidden." : "New garages start with these. Only a Super Admin can change them."}
+              </p>
+              {PRODUCTS.map((p) => (
+                <label key={p.key} className="flex items-start gap-2 rounded-md border border-border p-4 text-sm text-foreground">
+                  <Checkbox
+                    className="mt-0.5"
+                    disabled={!canChooseProducts}
+                    checked={products.includes(p.key)}
+                    onCheckedChange={(on) => setValue("products", on ? [...products, p.key] : products.filter((k) => k !== p.key), { shouldDirty: true, shouldValidate: true })}
+                  />
+                  <span>
+                    <span className="font-medium">{p.label}</span>
+                    <span className="block text-muted-foreground">{p.description}</span>
+                  </span>
+                </label>
+              ))}
+              {errors.products?.message && <p role="alert" className="text-sm text-destructive">{errors.products.message}</p>}
+            </fieldset>
+          )}
+
+          {stepKey === "team" && (
             <>
               <div>
                 <h2 className="text-sm font-medium text-foreground">Owner</h2>
@@ -350,7 +381,7 @@ export function GarageWizard({ plans, locations }: Props) {
             </>
           )}
 
-          {step === 2 && (
+          {stepKey === "plan" && (
             <>
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
@@ -394,6 +425,7 @@ export function GarageWizard({ plans, locations }: Props) {
                   );
                 })}
               </div>
+              {planGap && <p role="status" className="text-sm text-foreground">{planGap}</p>}
               {selectedPlan && selectedPlan.trialDays > 0 && (
                 <Controller
                   control={control}
@@ -409,7 +441,7 @@ export function GarageWizard({ plans, locations }: Props) {
             </>
           )}
 
-          {step === 3 && (
+          {stepKey === "preferences" && (
             <>
               <Controller
                 control={control}
@@ -427,9 +459,9 @@ export function GarageWizard({ plans, locations }: Props) {
             </>
           )}
 
-          {step === 4 && (
+          {stepKey === "review" && (
             <div className="flex flex-col gap-4">
-              <ReviewSection title="Basic Info" onEdit={() => setStep(0)}>
+              <ReviewSection title="Basic Info" onEdit={() => setStep(stepOf("basic"))}>
                 <DetailList
                   items={[
                     ["Garage", v.basic.name],
@@ -442,7 +474,11 @@ export function GarageWizard({ plans, locations }: Props) {
                   ]}
                 />
               </ReviewSection>
-              <ReviewSection title="Owner & Team" onEdit={() => setStep(1)}>
+              <ReviewSection title="Product Lines" onEdit={() => setStep(stepOf("products"))}>
+                <DetailList items={[["Product Lines", lineNames(products)]]} />
+                {planGap && <p className="text-sm text-foreground">{planGap}</p>}
+              </ReviewSection>
+              <ReviewSection title="Owner & Team" onEdit={() => setStep(stepOf("team"))}>
                 <DetailList
                   items={[
                     ["Owner", `${v.team.owner.name} · ${v.team.owner.email}`],
@@ -453,7 +489,7 @@ export function GarageWizard({ plans, locations }: Props) {
                   ]}
                 />
               </ReviewSection>
-              <ReviewSection title="Plan & Cycle" onEdit={() => setStep(2)}>
+              <ReviewSection title="Plan & Cycle" onEdit={() => setStep(stepOf("plan"))}>
                 <DetailList
                   items={[
                     ["Plan", selectedPlan?.name],
@@ -462,7 +498,7 @@ export function GarageWizard({ plans, locations }: Props) {
                   ]}
                 />
               </ReviewSection>
-              <ReviewSection title="Preferences" onEdit={() => setStep(3)}>
+              <ReviewSection title="Preferences" onEdit={() => setStep(stepOf("preferences"))}>
                 <DetailList items={[["Initial Status", v.preferences.requiresApproval ? "Pending Approval" : selectedPlan && v.plan.startTrial && selectedPlan.trialDays > 0 ? "Trial" : "Active"]]} />
               </ReviewSection>
             </div>

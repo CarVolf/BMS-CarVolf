@@ -170,6 +170,8 @@ export async function plansForConsole() {
       maxStaff: plan.maxStaff,
       maxVehiclesPerMonth: plan.maxVehiclesPerMonth,
       isPublic: plan.isPublic,
+      /** Module keys in the plan, so Add Garage can say when it lacks a chosen product line. */
+      modules: sql<string[]>`coalesce((select json_agg(pm.module_key) from plan_module pm where pm.plan_id = "plan"."id"), '[]'::json)`,
     })
     .from(plan)
     .where(eq(plan.isActive, true))

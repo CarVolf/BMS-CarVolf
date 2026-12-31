@@ -392,10 +392,12 @@ a garage's behalf may fall under RBI's payment aggregator rules (`api-platform-d
 Each garage has product lines (`garage_product`), and a branch inherits them unless it has its own list
 (`branch_product`). They only narrow access: a module opens when the plan and overrides allow it, the
 active branch has one of the module's product lines (`MODULE_PRODUCTS` in `packages/config/src/products.ts`;
-shared modules need none) and the role has the right. Every garage starts with both.
+shared modules need none) and the role has the right. A garage starts with the lines chosen in Add Garage,
+both unless a Super Admin changes them.
 
 | Action | Who | Enforced by |
 |---|---|---|
+| Choose a new garage's product lines in Add Garage | Super Admin only; other admins' garages get both | `provisionGarage` refuses anything but the defaults from other admins; logged with the garage's creation |
 | Turn a product line on or off for a garage | Super Admin only, with a reason | `changeBusinessProduct`: `assertPlatform("features", { superAdmin: true })`; logged |
 | Choose a branch's product lines | Garage Admin with branches:settings; never in support mode; only lines the garage has | `changeBranchProducts`: `assertCan("branches", "settings")`, role check in `setBranchProducts`; logged |
 | Turn off a line that has records | Nobody | `assertUnused` |
