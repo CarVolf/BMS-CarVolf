@@ -11,8 +11,8 @@ export type Vehicle = NewVehicle & { id: string; year?: number };
 export const CATEGORIES = ["Periodic", "AC", "Brakes", "Body work", "Tyres", "Engine"] as const;
 export type Category = (typeof CATEGORIES)[number];
 
-/** Null price: the garage gave none. Whether to show one is visiblePrice's decision. */
-export type GarageService = { id: string; name: string; minutes: number; pricePaise: number | null };
+/** Null price: the garage gave none, or keeps prices to itself. priceLabel decides what is shown. */
+export type GarageService = { id: string; name: string; minutes: number; pricePaise: number | null; priceIncludesTax: boolean | null };
 
 export const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export type Day = (typeof DAYS)[number];

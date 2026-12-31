@@ -9,8 +9,7 @@ import { ChipGroup, Empty, ErrorText, Loadable, PageTitle, Plate, SectionTitle, 
 import { api, useAction, useLoad } from "@/data/api";
 import type { Garage, Vehicle } from "@/data/types";
 import { carName } from "@/lib/cars";
-import { formatPrice } from "@/lib/format";
-import { bookingDays, bookingTimes, isOpenOn, placeLine, visiblePrice } from "@/lib/garage";
+import { bookingDays, bookingTimes, isOpenOn, placeLine, priceLabel } from "@/lib/garage";
 import { dayNumber, dayOf, formatDate, formatTime, indiaNow, weekday } from "@/lib/time";
 import { displayRegistration, PROBLEM_MAX, problemError } from "@/lib/validation";
 
@@ -87,11 +86,11 @@ function Form({ garage, vehicles, startAt }: { garage: Garage; vehicles: Vehicle
           <div className="card divide-y divide-line py-0!">
             {offered.map((s) => {
               const on = services.includes(s.id);
-              const price = visiblePrice(garage, s);
+              const price = priceLabel(garage, s);
               return (
                 <label key={s.id} className="tick flex min-h-[56px] items-center gap-3 rounded-md py-2">
                   <span className="flex-1 font-semibold">{s.name}</span>
-                  {price !== null && <span className="num text-soft">{formatPrice(price)}</span>}
+                  {price !== null && <span className="num text-soft">{price}</span>}
                   <input type="checkbox" className="sr-only" checked={on} onChange={() => { setServices(on ? services.filter((x) => x !== s.id) : [...services, s.id]); setWorkError(null); }} />
                   <span aria-hidden className={`grid size-6 place-items-center rounded-md border ${on ? "border-ink bg-brand" : "border-line-strong"}`}>{on && <Check size={16} strokeWidth={3} />}</span>
                 </label>

@@ -84,6 +84,7 @@ module, and no staff check (`assertCan`, `getContext`) ever sees one
 | Bearer only; cookies are never read or set | `server/api/customer-handler.ts`, `tests/guardrails/api-customer-routes.test.ts` |
 | A customer reads and changes only their own account, vehicles, registrations and appointments. Someone else's id answers 404 | `features/customer-app` |
 | A garage can be seen and booked only if it is trial or active, has Online Bookings and the `appointments` module on, and has an active branch. By id too | `features/customer-app/garages.ts → findBookable` |
+| A service price leaves the server only while the garage has Service Prices on (Garage Profile, off by default) | `features/customer-app/garages.ts → serviceView` |
 | A customer can request and cancel. Only staff with `appointments/edit` confirm, decline or accept a registration | `features/appointments`, `features/customer-app/appointments.ts` |
 | A mobile number the garage already has gives no access. Customers never see garage records, `notes` or staff names | `features/customer-app/appointments.ts → own, view` |
 | Staff with `appointments/view` at the branch are notified of a request; those with it anywhere in the garage, of a registration | `features/notifications/notify.ts` |

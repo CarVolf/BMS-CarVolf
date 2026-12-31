@@ -8,8 +8,8 @@ import { Page } from "@/components/shell";
 import { ChipGroup, Empty, ErrorText, Initials, Loadable, PageTitle, SectionTitle } from "@/components/ui";
 import { api, useAction, useLoad } from "@/data/api";
 import { CATEGORIES, type Category, type Garage } from "@/data/types";
-import { formatDuration, formatPrice } from "@/lib/format";
-import { hoursLines, openStatus, placeLine, visiblePrice } from "@/lib/garage";
+import { formatDuration } from "@/lib/format";
+import { hoursLines, openStatus, placeLine, priceLabel } from "@/lib/garage";
 import { indiaNow } from "@/lib/time";
 
 export function FindGarage() {
@@ -79,11 +79,11 @@ function Details({ g }: { g: Garage }) {
           <>
             <ul className="card divide-y divide-line py-1!">
               {services.map((s) => {
-                const price = visiblePrice(g, s);
+                const price = priceLabel(g, s);
                 return (
                   <li key={s.id} className="flex items-center justify-between gap-4 py-3">
                     <div><h3>{s.name}</h3><p className="text-soft">{formatDuration(s.minutes)}</p></div>
-                    {price !== null && <span className="num font-semibold">{formatPrice(price)}</span>}
+                    {price !== null && <span className="num font-semibold">{price}</span>}
                   </li>
                 );
               })}

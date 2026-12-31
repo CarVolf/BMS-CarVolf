@@ -1,8 +1,15 @@
 import { DAYS, type BusinessHours, type Day, type Garage, type GarageService, type Holiday } from "@/data/types";
+import { formatPrice } from "./format";
 import { addDays, dayOf, formatTime, timeOf, weekday } from "./time";
 
-/** The price to show, or null. The only place that decides it: each garage chooses whether customers see prices. */
-export const visiblePrice = (g: Garage, s: GarageService) => (g.showPrices ? s.pricePaise : null);
+/**
+ * "₹3,499 + GST", or null for no price. The only place that decides it: each garage chooses whether customers
+ * see prices. A price of 0 means the garage never filled it in, not that the work is free.
+ */
+export function priceLabel(g: Pick<Garage, "showPrices">, s: GarageService): string | null {
+  if (!g.showPrices || !s.pricePaise) return null;
+  return `${formatPrice(s.pricePaise)}${s.priceIncludesTax === false ? " + GST" : ""}`;
+}
 
 /** "Malviya Nagar, Jaipur": only the parts the garage filled in. */
 export const placeLine = (...parts: string[]) => parts.filter(Boolean).join(", ");

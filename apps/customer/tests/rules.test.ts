@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatDuration, formatPrice, initials } from "@/lib/format";
-import { bookingTimes, hoursLines, isBookable, openStatus, visiblePrice } from "@/lib/garage";
+import { bookingTimes, hoursLines, isBookable, openStatus, priceLabel } from "@/lib/garage";
 import { addDays, formatWeekdayTime, indiaNow } from "@/lib/time";
 import { displayRegistration, mobileError, nameError, normaliseMobile, problemError, registrationError } from "@/lib/validation";
 import { GARAGES } from "@/data/sample-data";
@@ -63,8 +63,10 @@ describe("hours and times", () => {
 
 it("shows a price only when the garage chose to", () => {
   const [shows, hides] = GARAGES;
-  expect(visiblePrice(shows, shows.services[0])).toBe(349900);
-  expect(visiblePrice(hides, hides.services[0])).toBeNull();
+  expect(priceLabel(shows, shows.services[0])).toBe("₹3,499 + GST");
+  expect(priceLabel(shows, { ...shows.services[0], priceIncludesTax: true })).toBe("₹3,499");
+  expect(priceLabel(shows, { ...shows.services[0], pricePaise: 0 })).toBeNull();
+  expect(priceLabel(hides, hides.services[0])).toBeNull();
 });
 
 it("formats prices, durations and initials", () => {

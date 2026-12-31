@@ -10,5 +10,5 @@
 - `src/lib/consent.ts` holds the wording customers agree to. Change its version with its text. It is a draft until a lawyer approves it.
 - The sample data and rules match the Android app (`Customer-CarVolf App/shared`). Change both, each in its own session.
 - Never import `@bms-carvolf/core` or `@bms-carvolf/database`: customers reach data only through the customer API, never staff code.
-- A booking is a request until the garage confirms it. `visiblePrice` alone decides whether a price shows. Reasons are dropdowns.
+- A booking is a request until the garage confirms it. `priceLabel` alone decides whether a price shows. Reasons are dropdowns.
 - Times are India time, as plain text (`src/lib/time.ts`).
