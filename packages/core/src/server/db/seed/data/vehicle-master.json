@@ -1913,7 +1913,7 @@
    },
    {
     "name": "Urban Cruiser Ebella",
-    "body": "Sedan",
+    "body": "SUV",
     "status": "Active",
     "variants": [
      {
@@ -2735,7 +2735,7 @@
    },
    {
     "name": "Tekton",
-    "body": "Pickup",
+    "body": "SUV",
     "status": "Upcoming",
     "variants": [
      {
