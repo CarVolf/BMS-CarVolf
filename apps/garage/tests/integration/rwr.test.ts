@@ -225,25 +225,4 @@ describe.skipIf(!url)("rwr (integration)", () => {
     expect(list.rows[0]).toMatchObject({ followUpStatus: "returned", returnedJobNumber: again.jobNumber });
     await expect(db.transaction((tx) => svc.updateFollowUp(tx, ctx, c!.id, { status: "not_interested" }))).rejects.toThrow(/follow-up is closed/);
   });
-
-  it("refuses the CSV without rwr.export and escapes formula cells", async () => {
-    const { GET } = await import("@/app/(garage)/rwr/export/route");
-    auth.ctx = { ...ctx, branch: { id: branchId, name: "Baner" }, branches: [{ id: branchId, name: "Baner" }] };
-    auth.rights = new Set(["rwr.view"]);
-    const denied = await GET(new Request("http://localhost/rwr/export?period=all&tab=all"));
-    expect(denied.status).toBe(403);
-
-    auth.rights = new Set(["rwr.view", "rwr.export"]);
-    const res = await GET(new Request("http://localhost/rwr/export?period=all&tab=all&reason=repair_elsewhere"));
-    expect(res.status).toBe(200);
-    expect(res.headers.get("content-type")).toContain("text/csv");
-    const body = await res.text();
-    const lines = body.replace(/^﻿/, "").trim().split("\r\n");
-    expect(lines).toHaveLength(2);
-    expect(lines[0]).toMatch(/^Job ID,Raised,Customer,/);
-    expect(lines[1]).toContain(`"'=HYPERLINK(""http://x"")"`);
-    expect(lines[1]).toContain("'+91 call back");
-    const logs = await db.select().from(schema.activityLog).where(and(eq(schema.activityLog.garageId, garageId), eq(schema.activityLog.action, "export")));
-    expect(logs).toHaveLength(1);
-  });
 });

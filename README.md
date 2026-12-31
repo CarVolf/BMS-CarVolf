@@ -91,7 +91,7 @@ You need Node 24 (`.nvmrc`) and pnpm through Corepack. Postgres doesn't need to 
    pnpm install && pnpm dev
    ```
 
-   It serves http://localhost:6003, where both apps forward `/api/*` locally.
+   It serves http://localhost:6003, where both apps forward `/api/*`, and every download, upload and file beside a page, locally.
 
 7. Run the apps, each in its own terminal:
 

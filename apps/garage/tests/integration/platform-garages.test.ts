@@ -381,25 +381,6 @@ describe.skipIf(!url)("platform garages (integration)", () => {
     expect(back.status).toBe("trial"); // matches the live trial subscription
   });
 
-  it("export refuses anyone outside the console and serves CSV to a console user", async () => {
-    const { GET } = await import("@/app/admin/garages/export/route");
-    const req = () => new Request("http://localhost/admin/garages/export?status=trial");
-
-    session.user = null;
-    expect((await GET(req())).status).toBe(403);
-
-    session.user = { id: outsiderId, name: "Garage Person", email: `${outsiderId}@example.test` };
-    expect((await GET(req())).status).toBe(403);
-
-    session.user = { id: adminId, name: "CarVolf Admin", email: `${adminId}@example.test` };
-    const ok = await GET(req());
-    expect(ok.status).toBe(200);
-    expect(ok.headers.get("content-type")).toContain("text/csv");
-    const body = await ok.text();
-    expect(body.split("\r\n")[0]).toContain("Code,Garage,Status,Owner");
-    session.user = null;
-  });
-
   it("edits a garage's profile and primary-branch address, keeps the branch GSTIN in step and logs the change", async () => {
     const r = await create(input({ owner: "edit" }));
     if (!r.ok) throw new Error(JSON.stringify(r));

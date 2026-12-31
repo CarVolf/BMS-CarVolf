@@ -14,7 +14,7 @@ import { DayCode, DayLegend } from "@/features/attendance/day-badge";
 import { MonthSwitcher } from "@/features/attendance/month-switcher";
 import { dayIST, durationLabel, monthLabel, monthParam } from "@bms-carvolf/core/features/attendance/rules";
 import { attendanceTabs } from "@bms-carvolf/core/features/attendance/tabs";
-import { monthRegister } from "@/features/attendance/view";
+import { monthRegister } from "@bms-carvolf/core/features/attendance/register";
 import { cn } from "@bms-carvolf/ui/utils";
 import { requireModule } from "@bms-carvolf/core/server/auth/session";
 

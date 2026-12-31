@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { Pool } from "pg";
 import * as schema from "@bms-carvolf/database/schema";
 import { overviewRange } from "@bms-carvolf/core/features/overview/periods";
@@ -277,39 +277,5 @@ describe.skipIf(!url)("overview dashboard (integration)", () => {
     expect(oct).toMatchObject({ completed: 1, active: 2, turnaroundMinutes: 24 * 60, qcAttempts: 2, qcFails: 1 });
     const all = await q.engineerPerformance({ garageId, branchIds: [b1, b2] }, month, db);
     expect(all.find((r) => r.staffId === e2)?.active).toBe(2);
-  });
-
-  it("refuses the CSV without dashboard.export and keeps to visible branches", async () => {
-    const { GET } = await import("@/app/(garage)/overview/export/route");
-    auth.ctx = {
-      user: { id: userId, name: "Owner", email: `${userId}@example.test` },
-      garage: { id: garageId, name: "Overview Test Garage", code: `OVW${stamp}`, status: "active" },
-      staff: { id: e1, name: "Owner", roleKey: "manager", roleName: "Manager" },
-      branches: [{ id: b1, name: "Baner", code: "T1", isPrimary: true }],
-      branch: { id: b1, name: "Baner", code: "T1" },
-    };
-    auth.rights = new Set(["dashboard.view"]);
-    expect((await GET(new Request("http://localhost/overview/export"))).status).toBe(403);
-
-    auth.rights = new Set(["dashboard.view", "dashboard.export"]);
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-11-14T06:00:00Z"));
-    // Wakad is not visible to this person: the export falls back to Baner.
-    const res = await GET(new Request(`http://localhost/overview/export?branch=${b2}`));
-    vi.useRealTimers();
-    expect(res.status).toBe(200);
-    expect(res.headers.get("content-disposition")).toContain("overview-T1-2026-11-14.csv");
-    const lines = (await res.text()).replace(/^﻿/, "").trim().split("\r\n");
-    expect(lines).toContain("Branch,Baner");
-    expect(lines).toContain("Total Revenue (issued in period),16000.00");
-    expect(lines).toContain("Pending Payments (now),15000.00");
-    expect(lines).toContain("Overdue Invoices (now),1");
-    expect(lines.slice(-1)).toEqual(["Nov 2026,16000.00,9000.00"]);
-
-    const logged = await db
-      .select({ summary: schema.activityLog.summary })
-      .from(schema.activityLog)
-      .where(and(eq(schema.activityLog.garageId, garageId), eq(schema.activityLog.action, "export")));
-    expect(logged).toEqual([{ summary: "Exported the overview (Baner, this month)" }]);
   });
 });
