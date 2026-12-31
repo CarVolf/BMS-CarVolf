@@ -414,6 +414,13 @@
       "when": 1798105251260,
       "tag": "0058_open_doctor_doom",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798694169956,
+      "tag": "0059_job_product_lines",
+      "breakpoints": true
     }
   ]
 }

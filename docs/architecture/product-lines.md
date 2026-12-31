@@ -4,7 +4,9 @@ The foundation release assigned Garage and Inventory Management to every existin
 
 ## Ownership and compatibility
 
-`packages/config/src/products.ts` explicitly classifies every module. Only Garage and Inventory are released. Jobs carry `product_key = garage`, enforced by a database constraint. Introducing another job product requires a later migration and record-level authorization changes before that product can be enabled.
+`packages/config/src/products.ts` explicitly classifies every module. Only Garage and Inventory are released. Each job carries the line it is for in `product_key`: one of `JOB_PRODUCT_KEYS`, Garage by default. `newJobProduct` (`packages/core/src/features/jobs/lines.ts`) picks it from the lines of the job's own branch, and a trigger checks the garage and that branch use it on every write.
+
+Detailing Studio is accepted by the database (migration 0059) but not released: it isn't in `PRODUCT_KEYS`, so no one can give it to a business. Before it is, CarVolf-API must take 0059's schema and `newJobProduct`, because today it writes every job as Garage, which a business with only Detailing Studio would have refused. Release also needs the module owners in `MODULE_PRODUCTS`, a line picker where a branch has two job lines, and `.max(2)` in `products/actions.ts` raised.
 
 `garage_product` stores audited platform entitlements. `branch.inherit_products` distinguishes inheritance from an explicit empty selection in `branch_product`. The composite branch foreign key prevents cross-business assignments. Business product changes require a Super Admin. Branch narrowing requires the business Garage Admin and branch settings permission. Support mode cannot change it.
 
@@ -12,7 +14,7 @@ The API returns `products`, `branchProducts`, and the already narrowed `access.m
 
 ## Initial deactivation policy
 
-For this foundation release, deactivation is blocked when the product has operational records, including history. Garage checks jobs. Inventory checks parts, suppliers, stock and purchasing records; branch narrowing checks branch stock and purchasing records. This is intentionally stricter than only blocking open work. A later retirement workflow can provide historical read-only access before that restriction is relaxed.
+For this foundation release, deactivation is blocked when the product has operational records, including history. Garage checks Garage jobs. Inventory checks parts, suppliers, stock and purchasing records; branch narrowing checks branch stock and purchasing records. This is intentionally stricter than only blocking open work. A later retirement workflow can provide historical read-only access before that restriction is relaxed.
 
 Changes lock the business row. Operational insert/update triggers take a conflicting shared row lock and verify the product selection, preventing requests authorized before deactivation from inserting disabled work. New-business defaults are supplied by a database trigger, including seeds and older onboarding code. Add Garage then stores the Super Admin's choice over those defaults in the same transaction, before any starter data, and copies the starter parts only when Inventory is chosen.
 

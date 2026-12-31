@@ -14,7 +14,7 @@ export class ProductError extends Error {}
 async function assertUnused(tx: Tx, garageId: string, product: ProductKey, branchId?: string) {
   const branchFilter = branchId ? sql`and branch_id = ${branchId}::uuid` : sql``;
   const result = product === "garage"
-    ? await tx.execute(sql`select 1 from job where garage_id = ${garageId}::uuid ${branchFilter} limit 1`)
+    ? await tx.execute(sql`select 1 from job where garage_id = ${garageId}::uuid and product_key = ${product} ${branchFilter} limit 1`)
     : await tx.execute(sql`select 1 from (
         select garage_id from stock_movement where garage_id = ${garageId}::uuid ${branchFilter}
         union all select garage_id from purchase_order where garage_id = ${garageId}::uuid ${branchFilter}

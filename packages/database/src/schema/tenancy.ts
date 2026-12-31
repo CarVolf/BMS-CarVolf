@@ -108,7 +108,7 @@ export const garageProduct = pgTable("garage_product", {
   updatedBy: text().references(() => user.id, { onDelete: "set null" }),
   updatedAt: tstz().notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.garageId, t.productKey] }),
-  check("garage_product_key_check", sql`${t.productKey} in ('garage', 'inventory')`)]);
+  check("garage_product_key_check", sql`${t.productKey} in ('garage', 'inventory', 'detailing')`)]);
 
 /** Only used when branch.inheritProducts is false. Empty then means no products. */
 export const branchProduct = pgTable("branch_product", {
@@ -117,7 +117,7 @@ export const branchProduct = pgTable("branch_product", {
   productKey: text().notNull(),
 }, (t) => [primaryKey({ columns: [t.garageId, t.branchId, t.productKey] }),
   foreignKey({ columns: [t.garageId, t.branchId], foreignColumns: [branch.garageId, branch.id] }).onDelete("cascade"),
-  check("branch_product_key_check", sql`${t.productKey} in ('garage', 'inventory')`)]);
+  check("branch_product_key_check", sql`${t.productKey} in ('garage', 'inventory', 'detailing')`)]);
 
 // ---------- Subscription ----------
 

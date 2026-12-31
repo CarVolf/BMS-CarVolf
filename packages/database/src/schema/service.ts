@@ -48,6 +48,7 @@ export const job = pgTable(
     branchId: uuid()
       .notNull()
       .references(() => branch.id, { onDelete: "restrict" }),
+    /** The product line this job is for (JOB_PRODUCT_KEYS). A trigger checks the garage and branch use it. */
     productKey: text().notNull().default("garage"),
     jobNumber: text().notNull(), // CVG001_0142
     customerId: uuid()
@@ -85,7 +86,7 @@ export const job = pgTable(
     ...timestamps,
   },
   (t) => [
-    check("job_product_key_check", sql`${t.productKey} = 'garage'`),
+    check("job_product_key_check", sql`${t.productKey} in ('garage', 'detailing')`),
     uniqueIndex("job_garage_number_uq").on(t.garageId, t.jobNumber),
     // Workboard queries: open jobs per branch by stage.
     index("job_branch_stage_idx").on(t.garageId, t.branchId, t.stage, t.checkedInAt),

@@ -9,6 +9,21 @@ export const PRODUCTS = [
 ] as const;
 export const DEFAULT_PRODUCTS: readonly ProductKey[] = PRODUCT_KEYS;
 
+/**
+ * Lines whose work is done on job cards: what job.product_key can hold, first one the default.
+ * The database accepts Detailing Studio before it is released, so the API can follow the migration;
+ * no business has a detailing job until the line joins PRODUCT_KEYS and can be assigned. A new
+ * line here also needs the job, garage_product and branch_product checks widened in a migration.
+ */
+export const JOB_PRODUCT_KEYS = ["garage", "detailing"] as const;
+export type JobProductKey = (typeof JOB_PRODUCT_KEYS)[number];
+export const JOB_PRODUCT_LABELS: Record<JobProductKey, string> = { garage: "Garage", detailing: "Detailing Studio" };
+
+/** Of these lines, the ones a job can be for, in order. */
+export function jobProducts(products: readonly string[]): JobProductKey[] {
+  return JOB_PRODUCT_KEYS.filter((k) => products.includes(k));
+}
+
 /** Explicit and exhaustive: a new module must deliberately choose its owners or be shared. */
 export const MODULE_PRODUCTS = {
   dashboard: [], notifications: [], check_in: ["garage"], inspections: ["garage"],
