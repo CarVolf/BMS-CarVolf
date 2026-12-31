@@ -1,7 +1,7 @@
 "use server";
 
 import { emailAfterResponse } from "../../server/email/later";
-import { emailEstimate } from "../../server/email/customer";
+import { emailEstimate, emailJobUpdate } from "../../server/email/customer";
 import { db } from "../../server/db";
 import { assertCan, ForbiddenError } from "../../server/auth/session";
 import { StockError } from "../../server/inventory/stock";
@@ -118,12 +118,14 @@ export async function createEstimateForVehicle(input: CreateEstimateInput): Prom
     const r = await db.transaction(async (tx) => {
       const visit = await openVisit(tx, ctx, planned.plan, v);
       const saved = await createEstimate(tx, ctx, visit.id, draft, send);
-      return { id: saved.id, number: saved.number, jobNumber: visit.jobNumber };
+      return { id: saved.id, number: saved.number, jobNumber: visit.jobNumber, jobId: visit.id };
     });
+    // The customer hears the vehicle is in, as from Check-In and Create Job Card, then the estimate if it was sent.
+    emailAfterResponse(() => emailJobUpdate(ctx.garage.id, "checked_in", { jobId: r.jobId }));
     if (send) emailAfterResponse(() => emailEstimate(ctx.garage.id, r.id));
     return {
       ok: true,
-      data: r,
+      data: { id: r.id, number: r.number, jobNumber: r.jobNumber },
       message: send ? `${r.number} saved and sent. It's emailed to the customer if they have an email; print it for them otherwise.` : `${r.number} saved as a draft.`,
     };
   } catch (err) {
