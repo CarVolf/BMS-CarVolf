@@ -16,7 +16,8 @@ test("Create Job Card: someone else brings the vehicle, and an open job asks bef
     await option.getByRole("button").click();
     return registration;
   };
-  const registration = await find("RJ-14-EE", { hasNotText: "Open job" });
+  // Its own vehicle: the shared search lists only the first 10, which the check-in tests use up.
+  const registration = await find("E2E Customer 23", { hasNotText: "Open job" });
 
   // On a phone both answers stay in view.
   await page.setViewportSize({ width: 375, height: 812 });
