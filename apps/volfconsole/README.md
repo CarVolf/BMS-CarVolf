@@ -26,7 +26,6 @@ src/
     admin/…                 Console pages: garages, approvals, plans, masters, branding, users, profile
     (auth)/login            Sign-in ("CarVolf Console")
     set-password, change-password, no-access
-    api/auth, api/health    Better Auth handler, health check
   features/platform/…       Console features: queries, actions, forms
   server/
     auth/session.ts         Data access layer: pages call requirePlatform(area), actions assertPlatform(area)
@@ -34,6 +33,12 @@ src/
   lib/surface.ts            Who may sign in here: active console admins only
   proxy.ts                  Redirects to /admin and to sign-in (convenience, not a security check)
 ```
+
+## The API
+
+This app has no `/api` routes. `next.config.ts` forwards `/api/*` (sign-in, health) to CarVolf-API, which lives in [CarVolf/API-CarVolf](https://github.com/CarVolf/API-CarVolf), as `/console/api/*`.
+
+Signing in locally needs that API running on http://localhost:6003 (or wherever `API_ORIGIN` points) as the console, with the same database and secret as this app: `APP_SURFACE=console`, `BETTER_AUTH_URL=http://localhost:6001`, and this app's `DATABASE_URL` and `BETTER_AUTH_SECRET`. To serve the garage app from the same API, use `APP_SURFACE=api` with `CONSOLE_APP_URL` and `CONSOLE_BETTER_AUTH_SECRET` instead.
 
 ## Shared with the garage app
 

@@ -68,6 +68,32 @@ export function securityHeaders(opts: { dev: boolean; prod: boolean; https: bool
 
 const https = (process.env.BETTER_AUTH_URL ?? "").startsWith("https://");
 
+/*
+ * Every /api/* endpoint (sign-in, health) lives in CarVolf-API (repository CarVolf/API-CarVolf). This
+ * app forwards /api/* there, so browsers keep using this origin and its cookies. API_ORIGIN is the
+ * API's origin. Rewrites are fixed at build time, so a production build without it fails rather than
+ * shipping a console nobody can sign in to. Same rules as apps/garage/next.config.ts.
+ */
+// `next typegen` loads this config as a production build too, but only generates route types.
+const isTypegen = process.argv.includes("typegen");
+
+export function apiOrigin(source: Record<string, string | undefined> = process.env, prod = isProd && !isTypegen): string {
+  const configured = source.API_ORIGIN?.trim();
+  if (!configured) {
+    if (prod) throw new Error("API_ORIGIN is not set: the API's origin (e.g. https://api.carvolf.com). /api/* is forwarded there.");
+    return "http://localhost:6003";
+  }
+  const url = new URL(configured);
+  if (url.pathname !== "/" || url.search || url.hash) throw new Error("API_ORIGIN must be an origin only, like https://api.carvolf.com.");
+  if (prod && url.protocol !== "https:" && url.hostname !== "localhost" && url.hostname !== "127.0.0.1") throw new Error("API_ORIGIN must be https:// in production.");
+  return url.origin;
+}
+
+/** /api/* goes out under /console, so the API knows it is the console's (apiRequestRoute in packages/authorization/src/surface.ts). */
+export function apiRewrite(origin: string) {
+  return { source: "/api/:path*", destination: `${origin}/console/api/:path*` };
+}
+
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
@@ -88,6 +114,9 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+  },
+  async rewrites() {
+    return { beforeFiles: [apiRewrite(apiOrigin())], afterFiles: [], fallback: [] };
   },
   // Platform Branding moved from Master DB to Settings; keep old links and bookmarks working.
   async redirects() {
