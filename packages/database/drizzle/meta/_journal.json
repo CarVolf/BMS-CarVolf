@@ -435,6 +435,13 @@
       "when": 1798709762761,
       "tag": "0061_older_indian_models",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1798711146331,
+      "tag": "0062_ebella_tekton_suv",
+      "breakpoints": true
     }
   ]
 }

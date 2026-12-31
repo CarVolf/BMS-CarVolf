@@ -66,4 +66,33 @@ describe("vehicle master seed", () => {
       await db.close();
     }
   }, 30_000);
+
+  it("0062 makes the Ebella and Tekton SUVs and leaves every other body type alone", async () => {
+    const db = new PGlite();
+    const run = (tag: string) => db.exec(readFileSync(path.join(drizzle, `${tag}.sql`), "utf8"));
+    const journal = JSON.parse(readFileSync(path.join(drizzle, "meta/_journal.json"), "utf8")) as { entries: { tag: string }[] };
+    const at = journal.entries.findIndex((e) => e.tag.startsWith("0062_"));
+    try {
+      for (const e of journal.entries.slice(0, at)) await run(e.tag);
+      const add = async (make: string, models: [string, string][]) => {
+        const id = randomUUID();
+        await db.query("insert into vehicle_make (id, name) values ($1, $2)", [id, make]);
+        for (const [name, body] of models) await db.query("insert into vehicle_model (id, make_id, name, body_type) values ($1, $2, $3, $4)", [randomUUID(), id, name, body]);
+      };
+      await add("Toyota", [["Urban Cruiser Ebella", "sedan"], ["Camry", "sedan"], ["Hilux", "pickup"]]);
+      // Already changed by hand in the console: kept.
+      await add("Nissan", [["Tekton", "crossover"]]);
+      const bodies = async () =>
+        Object.fromEntries((await db.query<{ name: string; body_type: string }>("select name, body_type from vehicle_model")).rows.map((r) => [r.name, r.body_type]));
+
+      await run(journal.entries[at]!.tag);
+      expect(await bodies()).toEqual({ "Urban Cruiser Ebella": "suv", Camry: "sedan", Hilux: "pickup", Tekton: "crossover" });
+
+      await db.query("update vehicle_model set body_type = 'pickup' where name = 'Tekton'");
+      await run(journal.entries[at]!.tag);
+      expect((await bodies()).Tekton).toBe("suv");
+    } finally {
+      await db.close();
+    }
+  }, 30_000);
 });
