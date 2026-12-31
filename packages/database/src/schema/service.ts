@@ -50,6 +50,7 @@ export const job = pgTable(
     branchId: uuid()
       .notNull()
       .references(() => branch.id, { onDelete: "restrict" }),
+    /** The product line this job is for (JOB_PRODUCT_KEYS). A trigger checks the garage and branch use it. */
     productKey: text().notNull().default("garage"),
     jobNumber: text().notNull(), // CVG001_0142
     customerId: uuid()
@@ -87,7 +88,7 @@ export const job = pgTable(
     ...timestamps,
   },
   (t) => [
-    check("job_product_key_check", sql`${t.productKey} = 'garage'`),
+    check("job_product_key_check", sql`${t.productKey} in ('garage', 'detailing')`),
     uniqueIndex("job_garage_number_uq").on(t.garageId, t.jobNumber),
     // Workboard queries: open jobs per branch by stage.
     index("job_branch_stage_idx").on(t.garageId, t.branchId, t.stage, t.checkedInAt),
@@ -428,10 +429,12 @@ export const workOrderInspectionPoint = pgTable(
     note: text(),
     /** Public image URL from src/server/storage.ts. */
     photoUrl: text(),
+    /** before / after: a photo of the car's condition, not something checked (features/job-sheets/photos.ts). */
+    phase: text(),
     createdBy: text().references(() => user.id, { onDelete: "set null" }),
     ...timestamps,
   },
-  (t) => [index("wo_inspection_point_wo_idx").on(t.workOrderId, t.createdAt)],
+  (t) => [check("wo_inspection_point_phase_check", sql`${t.phase} in ('before', 'after')`), index("wo_inspection_point_wo_idx").on(t.workOrderId, t.createdAt)],
 );
 
 /**

@@ -14,6 +14,7 @@ import {
 import { PageHeader } from "@/components/layout/page-header";
 import { PrintButton } from "@/components/layout/print-button";
 
+import { splitPoints } from "@bms-carvolf/core/features/job-sheets/photos";
 import { inspectionResult, workOrderStatus } from "@bms-carvolf/core/config/status";
 import { getJobSheetForPrint } from "@bms-carvolf/core/features/job-sheets/queries";
 import { requestPoints } from "@bms-carvolf/core/features/job-sheets/requests";
@@ -33,6 +34,7 @@ export default async function PrintJobSheetPage({
   const { id } = await params;
   const data = await getJobSheetForPrint(id);
   if (!data) notFound();
+  const photos = splitPoints(data.inspectionPoints);
   const { wo, job, letterhead: lh } = data;
   const priced = data.lines;
   const requests = requestPoints(job.complaint);
@@ -161,7 +163,7 @@ export default async function PrintJobSheetPage({
             columns={["Charge", "SAC"]}
             empty="No service or other charges."
           />
-          {data.inspectionPoints.length > 0 && (
+          {photos.checks.length > 0 && (
             <section>
               <DocumentSectionTitle>Inspection</DocumentSectionTitle>
               <table>
@@ -175,7 +177,7 @@ export default async function PrintJobSheetPage({
                   </tr>
                 </thead>
                 <tbody>
-                  {data.inspectionPoints.map((p, i) => (
+                  {photos.checks.map((p, i) => (
                     <tr key={p.id}>
                       <td>{i + 1}</td>
                       <td>{p.title}</td>
@@ -193,6 +195,20 @@ export default async function PrintJobSheetPage({
                   ))}
                 </tbody>
               </table>
+            </section>
+          )}
+          {photos.before.length + photos.after.length > 0 && (
+            <section>
+              <DocumentSectionTitle>Condition Photos</DocumentSectionTitle>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                {[...photos.before, ...photos.after].map((p) => (
+                  <figure key={p.id} style={{ margin: 0, width: 128, breakInside: "avoid" }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- stored photo, printed as is */}
+                    {p.photoUrl && <img src={p.photoUrl} alt={p.title} style={{ width: 128, height: 96, objectFit: "cover", borderRadius: 4 }} />}
+                    <figcaption style={{ fontSize: 10 }}>{p.title}</figcaption>
+                  </figure>
+                ))}
+              </div>
             </section>
           )}
         </div>

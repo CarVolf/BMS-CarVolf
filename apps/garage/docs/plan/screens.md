@@ -345,9 +345,10 @@ Server-rendered A4 layouts in `src/components/documents/`: Inspection Report, Es
 *`/overview` · `dashboard` · owner, manager*
 
 - **Filters:** date range (Today … This Year), branch, Export.
-- **Tabs:** Overview · Engineer Performance (Branch Performance in R2).
-- **Overview:** Total Revenue · Active Jobs (n awaiting parts) · Vehicles in Workshop (n ready) · Pending Payments (n invoices); 6-month revenue bars; Workshop Status (total / in workshop / ready); Quick Operations (New Check-In, Add Customer, Add Vehicle, Create Estimate, Record Payment, Stock Entry); Pending Payments queue; Recent Activity.
+- **Tabs:** by product line at the active branch. Garage only: Overview · Engineer Performance. Garage and Inventory Management: Garage · Engineer Performance · Inventory. Inventory only: no tabs, the Inventory view is the page. Garage and Detailing Studio: a Detailing tab beside Garage with the same figures for detailing jobs. Detailing only: as Garage only. The Inventory tab needs `inventory` view (Branch Performance in R2).
+- **Garage** (named Overview when it is the only line): Total Revenue · Active Jobs (n awaiting parts) · Vehicles in Workshop (n ready) · Pending Payments (n invoices); 6-month revenue bars; Workshop Status (total / in workshop / ready); Quick Operations (New Check-In, Add Customer, Add Vehicle, Create Estimate, Record Payment, Stock Entry); Pending Payments queue; Recent Activity.
 - **Engineers:** Engineer · Jobs Completed · Active · Avg. Turnaround · Rework Rate (QC fails).
+- **Inventory:** the active branch, as it stands now (no period or branch filter: stock and access are per branch). Stock Value (needs Stock Valuation rights, else Parts in Catalogue) · Low Stock · Out of Stock · Open POs; Quick Operations (Stock Entry, Create PO); Parts to Reorder (only parts with a reorder level); Orders to Receive. A garage that doesn't count stock sees Parts in Catalogue · Out of Stock · Open POs · Awaiting Receipt.
 - **Data:** aggregates over `job`, `work_order`, `invoice`, `payment`, `qc_check`, `job_event` (materialised views if slow).
 
 ### 7.2 Notifications (header bell)

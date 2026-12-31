@@ -17,6 +17,7 @@ import { requireModule } from "@bms-carvolf/core/server/auth/session";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { Button } from "@bms-carvolf/ui/button";
+import { jobProducts, productLabel } from "@bms-carvolf/config/products";
 import { can } from "@bms-carvolf/authorization/access";
 import { TabsRow } from "@/components/layout/tabs-row";
 
@@ -35,14 +36,16 @@ export default async function JobSheetsPage({ searchParams }: PageProps<"/job-sh
   const tab: JobSheetTab = (tabKeys as readonly string[]).includes(str("tab") ?? "") ? (str("tab") as JobSheetTab) : tabKeys[0]!;
   const status = str("status");
   const date = str("date");
+  const lines = jobProducts(ctx.branchProducts ?? []);
+  const line = lines.length > 1 ? str("line") : undefined;
 
   // People who are the engineer on an open sheet here start on My Jobs (from the staff link, not the role).
   const canCreate = can(ctx.access, "job_sheets", "create");
   const [engineers, stats] = await Promise.all([engineerOptions(), jobSheetStats()]);
   const engineer = str("engineer") ?? "all";
-  const { rows, total, tabCounts } = await listJobSheets(params, { tab, status, engineer, date });
+  const { rows, total, tabCounts } = await listJobSheets(params, { tab, status, engineer, date, line });
   const TABS = tabKeys.map((t) => ({ value: t, label: JOB_SHEET_TAB_LABELS[t], count: tabCounts[t] }));
-  const filtered = Boolean(params.q || status || date || engineer !== "all");
+  const filtered = Boolean(params.q || status || date || line || engineer !== "all");
 
   return (
     <>
@@ -69,6 +72,7 @@ export default async function JobSheetsPage({ searchParams }: PageProps<"/job-sh
         filters={
           <TableToolbar inline placeholder="job card number, Job ID, registration or customer">
             <EngineerFilter value={engineer} options={engineers} showMine />
+            {lines.length > 1 && <UrlSelectFilter param="line" label="Product Line" options={lines.map((l) => ({ value: l, label: productLabel(l) }))} />}
             <UrlSelectFilter param="date" label="Opened" options={DATE_OPTIONS} />
           </TableToolbar>
         }
@@ -76,7 +80,7 @@ export default async function JobSheetsPage({ searchParams }: PageProps<"/job-sh
         <QueryTabs param="tab" label="Job Card status" tabs={TABS} value={tab} className="mb-0" />
       </TabsRow>
       <Card className="gap-0 py-0">
-        <JobSheetsTable rows={rows} filtered={filtered} mine={engineer === "me"} canCreate={canCreate} />
+        <JobSheetsTable rows={rows} filtered={filtered} mine={engineer === "me"} canCreate={canCreate} showLine={lines.length > 1} />
         <Pagination total={total} page={params.page} size={params.size} />
       </Card>
     </>

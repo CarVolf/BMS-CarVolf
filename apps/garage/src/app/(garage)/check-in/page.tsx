@@ -15,6 +15,7 @@ import { CHECK_IN_TABS, type CheckInTab } from "@bms-carvolf/core/features/check
 import { getArrival } from "@bms-carvolf/core/features/appointments/queries";
 import { ListDetailWorkspace } from "@/components/layout/list-detail-workspace";
 import { staffOptions } from "@bms-carvolf/core/features/inspections/queries";
+import { jobProducts } from "@bms-carvolf/config/products";
 import { can } from "@bms-carvolf/authorization/access";
 import { parseListParams } from "@bms-carvolf/core/lib/list-params";
 import { requireModule } from "@bms-carvolf/core/server/auth/session";
@@ -55,6 +56,7 @@ export default async function CheckInPage({ searchParams }: { searchParams: Prom
         actions={
           canCreate ? (
             <NewCheckInButton
+              lines={jobProducts(ctx.branchProducts ?? [])}
               staff={staff}
               key={arrival?.id ?? "new"}
               prefill={prefill}

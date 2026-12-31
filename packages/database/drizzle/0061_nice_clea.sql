@@ -8,6 +8,8 @@ CREATE TABLE "customer_account" (
 	"image" text,
 	"phone_number" text,
 	"phone_number_verified" boolean DEFAULT false NOT NULL,
+	"consent_at" timestamp with time zone,
+	"consent_version" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "customer_account_email_unique" UNIQUE("email"),
@@ -22,6 +24,7 @@ CREATE TABLE "customer_account_vehicle" (
 	"make" text NOT NULL,
 	"model" text NOT NULL,
 	"fuel" text,
+	"current_since" timestamp with time zone DEFAULT now() NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );

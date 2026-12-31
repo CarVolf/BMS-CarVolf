@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@bms-carvolf/ui/card";
 import { workOrderStatus } from "@bms-carvolf/core/config/status";
 import { InspectionPointForm, InspectionPointList } from "@/features/job-sheets/inspection-points";
 import { getJobSheet } from "@bms-carvolf/core/features/job-sheets/queries";
+import { splitPoints } from "@bms-carvolf/core/features/job-sheets/photos";
 import { can } from "@bms-carvolf/authorization/access";
 import { requireModule } from "@bms-carvolf/core/server/auth/session";
 
@@ -23,6 +24,7 @@ export default async function InspectJobSheetPage({ params }: PageProps<"/job-sh
   const data = await getJobSheet(id);
   if (!data) notFound();
   const { wo, job } = data;
+  const { checks } = splitPoints(data.inspectionPoints);
   const tag = workOrderStatus[wo.status];
   const canEdit = can(ctx.access, "job_sheets", "edit");
   const closed = ["delivered", "rwr", "cancelled"].includes(wo.status);
@@ -60,11 +62,11 @@ export default async function InspectJobSheetPage({ params }: PageProps<"/job-sh
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>Points on This Job Card ({data.inspectionPoints.length})</CardTitle>
+          <CardTitle>Points on This Job Card ({checks.length})</CardTitle>
         </CardHeader>
         <CardContent>
-          {data.inspectionPoints.length ? (
-            <InspectionPointList woId={wo.id} points={data.inspectionPoints} canRemove={open} large />
+          {checks.length ? (
+            <InspectionPointList woId={wo.id} points={checks} canRemove={open} large />
           ) : (
             <p className="text-sm text-muted-foreground">None yet. Each point you add appears here and on the job card.</p>
           )}

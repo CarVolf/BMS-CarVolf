@@ -20,6 +20,7 @@ test.describe("Garage Admin", () => {
 
   for (const [name, path] of [
     ["overview", "/overview"],
+    ["overview inventory tab", "/overview?tab=inventory"],
     ["payments", "/payments"],
     ["inventory parts", "/inventory/parts"],
     ["customers", "/customers"],

@@ -26,7 +26,7 @@ import { FindVehicle, staffSelectOptions, useVisit, VehicleCard, VisitCard, visi
  * where services, parts, charges and inspection points are added.
  */
 export function CreateServiceOrderForm({ arrival = null, ...props }: VisitProps & { arrival?: Arrival | null }) {
-  const { staff, prefill, can, master, locations } = props;
+  const { staff, lines, prefill, can, master, locations } = props;
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const form = useForm<CreateServiceOrderInput>({
@@ -107,7 +107,7 @@ export function CreateServiceOrderForm({ arrival = null, ...props }: VisitProps 
       <form method="post" onSubmit={handleSubmit(submit)} className="flex flex-col gap-4" noValidate>
         {arrival && <ArrivalNote arrival={arrival} />}
         <VehicleCard visit={visit} form={visitForm} can={can} />
-        <VisitCard visit={visit} form={visitForm} staff={staff}>
+        <VisitCard visit={visit} form={visitForm} staff={staff} lines={lines}>
           <FormField label="Assigned Engineer" error={errors.engineerStaffId?.message}>
             {(p) => <FormSelect {...p} control={control} name="engineerStaffId" options={staffSelectOptions(staff)} />}
           </FormField>

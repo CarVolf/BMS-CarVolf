@@ -78,9 +78,12 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
   const shownServices = q ? services.filter((s) => [s.name, s.category, s.sacCode].some((x) => x?.toLowerCase().includes(q))) : services;
   const serviceCategories = [...new Set(services.flatMap((s) => (s.category ? [s.category] : [])))];
 
+  // Detailing is priced by car size; other garages see the size prices only once a service has some.
+  const bySize = (ctx.products?.includes("detailing") ?? false) || services.some((s) => s.sizePrices);
+
   const action =
     tab === "roles" ? <NewRoleButton roles={roles.map((r) => ({ id: r.id, name: r.name }))} /> : tab === "services" && canEditServices && services.length > 0 ? (
-      <AddServiceButton categories={serviceCategories} parts={partOptions} />
+      <AddServiceButton categories={serviceCategories} parts={partOptions} bySize={bySize} />
     ) : tab === "tax" && canConfigure ? <AddTaxRateButton /> : undefined;
 
   return (
@@ -101,7 +104,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
 
       {tab === "services" && (
         <Card className="gap-0 py-0">
-          <ServicesTable rows={shownServices} all={services} parts={partOptions} canEdit={canEditServices} />
+          <ServicesTable rows={shownServices} all={services} parts={partOptions} canEdit={canEditServices} bySize={bySize} />
         </Card>
       )}
 

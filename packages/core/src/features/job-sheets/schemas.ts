@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PHOTO_PHASES } from "./photos";
 import { fromMilli, toMilli } from "../../lib/quantity";
 import { rupeesToPaise } from "../../lib/money";
 import { REOPEN_REASONS, RWR_REASONS } from "../../config/checklists";
@@ -180,6 +181,11 @@ export const inspectionPointSchema = z.object({
     .trim()
     .max(500, "Keep the note under 500 characters.")
     .transform((v) => v || null),
+});
+
+export const conditionPhotoSchema = z.object({
+  phase: z.enum(PHOTO_PHASES, "Choose before or after."),
+  area: z.string().trim().max(60, "Keep the area under 60 characters."),
 });
 
 export type InspectionPointInput = z.input<typeof inspectionPointSchema>;

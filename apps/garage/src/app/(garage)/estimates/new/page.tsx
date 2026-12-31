@@ -18,6 +18,7 @@ import { staffOptions } from "@bms-carvolf/core/features/inspections/queries";
 import { getLocationOptions } from "@bms-carvolf/core/features/master/locations";
 import { getVehicleMaster } from "@bms-carvolf/core/features/master/vehicle-master";
 import { jobStage } from "@bms-carvolf/core/config/status";
+import { jobProducts } from "@bms-carvolf/config/products";
 import { can } from "@bms-carvolf/authorization/access";
 import { requireModule } from "@bms-carvolf/core/server/auth/session";
 
@@ -53,6 +54,7 @@ export default async function NewEstimatePage({ searchParams }: Props) {
         />
         <CreateEstimateForm
           staff={staff}
+          lines={jobProducts(ctx.branchProducts ?? [])}
           prefill={prefill}
           defaultAdvisorId={ctx.staff.id}
           master={master}

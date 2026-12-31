@@ -6,6 +6,7 @@ import { can, hasFeature } from "@bms-carvolf/authorization/access";
 import { db } from "../../server/db";
 import { requireModule } from "../../server/auth/session";
 import { isOwnService } from "./scope";
+import { cleanSizePrices } from "./car-size";
 
 /**
  * Settings → Services: every service the garage has, on or off, by category then name, with the
@@ -23,6 +24,7 @@ export async function listOwnServices() {
         category: garageService.category,
         sacCode: garageService.sacCode,
         price: garageService.price,
+        sizePrices: garageService.sizePrices,
         minutes: garageService.minutes,
         taxRate: garageService.taxRate,
         isActive: garageService.isActive,
@@ -39,7 +41,7 @@ export async function listOwnServices() {
   ]);
   const byService = new Map<string, { partId: string; quantity: string }[]>();
   for (const { serviceId, ...p } of parts) byService.set(serviceId, [...(byService.get(serviceId) ?? []), p]);
-  return services.map((s) => ({ ...s, parts: byService.get(s.id) ?? [] }));
+  return services.map((s) => ({ ...s, sizePrices: cleanSizePrices(s.sizePrices), parts: byService.get(s.id) ?? [] }));
 }
 export type OwnServiceRow = Awaited<ReturnType<typeof listOwnServices>>[number];
 

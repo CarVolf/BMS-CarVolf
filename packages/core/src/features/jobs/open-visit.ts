@@ -20,6 +20,8 @@ export type VisitValues = {
   vehicleId: string;
   odometerIn: number;
   source: CheckInInput["source"];
+  /** The product line the job is for; left out, the branch's first one that uses job cards. */
+  productKey?: CheckInInput["productKey"];
   complaint: string;
   advisorStaffId?: string;
   allowSecondOpenJob?: boolean;
@@ -140,6 +142,7 @@ export async function openVisit(tx: Tx, ctx: GarageContext, plan: VisitPlan, v: 
     broughtBy: plan.broughtBy,
     vehicleId: veh.id,
     source: v.appointmentId ? "appointment" : v.source,
+    productKey: v.productKey,
     complaint: v.complaint,
     odometerIn: v.odometerIn,
     advisorStaffId: v.advisorStaffId ?? null,

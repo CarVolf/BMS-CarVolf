@@ -28,7 +28,7 @@ async function GarageShell({ children }: { children: React.ReactNode }) {
   const ctx = await requireGarage();
   // Garage roles don't get the customer list: Vehicles & Customers becomes Vehicles for them.
   const modules = seesCustomerList(ctx) ? navModules(ctx.access) : navModules(ctx.access).filter((m) => m.key !== "customers");
-  const groups: NavGroup[] = buildNav(modules).map((section) => ({
+  const groups: NavGroup[] = buildNav(modules, ctx.access.modules).map((section) => ({
     label: section.label,
     items: section.items.map((item) => {
       const Icon = NAV_ICONS[item.icon];

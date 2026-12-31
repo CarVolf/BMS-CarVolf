@@ -23,7 +23,7 @@ import { LineCards, SummaryFields, type LinesForm } from "./lines-editor";
  * together; the visit waits at Estimate until the customer decides.
  */
 export function CreateEstimateForm({ canSend, validityDays, ...props }: VisitProps & { canSend: boolean; validityDays: number }) {
-  const { staff, prefill, can, master, locations } = props;
+  const { staff, lines, prefill, can, master, locations } = props;
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const form = useForm<CreateEstimateInput>({
@@ -129,7 +129,7 @@ export function CreateEstimateForm({ canSend, validityDays, ...props }: VisitPro
               )
             }
           />
-          <VisitCard visit={visit} form={visitForm} staff={staff} />
+          <VisitCard visit={visit} form={visitForm} staff={staff} lines={lines} />
           {/* Keyed by vehicle: another car means other parts fit. */}
           <LoadOnOpen key={vehicleId} load={() => loadEstimateOptions(vehicleId)} label="Loading services and parts">
             {(options) => (

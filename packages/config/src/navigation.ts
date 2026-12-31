@@ -32,10 +32,15 @@ export type NavEntry = {
   soloLabel?: string;
 };
 
-/** A section screen guarded by `module`, at its own URL. */
-export type NavScreen = { module: ModuleKey; href: string; label: string };
+/**
+ * A section screen guarded by `module`, at its own URL. `needs` is a module the garage must also
+ * have, whatever this person's rights: Job Cards → Payments means nothing without Job Cards.
+ */
+export type NavScreen = { module: ModuleKey; href: string; label: string; needs?: ModuleKey };
 
 const screensOf = (e: NavEntry): NavScreen[] => (e.tabs ?? []).filter((t): t is NavScreen => typeof t !== "string");
+/** `garageModules` is `access.modules`; left out, every need counts as met. */
+const needMet = (sc: NavScreen, garageModules?: readonly ModuleKey[]) => !sc.needs || !garageModules || garageModules.includes(sc.needs);
 
 export const NAV_ENTRIES = [
   { key: "dashboard", label: "Dashboard", group: "operation", modules: ["dashboard"] },
@@ -48,7 +53,7 @@ export const NAV_ENTRIES = [
     group: "service",
     modules: ["check_in", "inspections", "job_sheets", "qc", "delivery", "completed"],
     // Payments holds a completed vehicle until its bill is paid; it is part of this section.
-    tabs: ["check_in", "inspections", "job_sheets", "qc", { module: "payments", href: "/job-sheets/payments", label: "Payments" }, "delivery", "completed"],
+    tabs: ["check_in", "inspections", "job_sheets", "qc", { module: "payments", href: "/job-sheets/payments", label: "Payments", needs: "job_sheets" }, "delivery", "completed"],
     icon: "job_sheets",
   },
   { key: "appointments", label: "Appointments", group: "service", modules: ["appointments"] },
@@ -90,7 +95,7 @@ export type NavSection = { key: ModuleGroup; label: string; items: NavItem[] };
  * A visible module no entry claims (a later-release screen) gets its own item in its group,
  * so a new module never goes missing from navigation.
  */
-export function buildNav(visible: readonly ModuleDef[]): NavSection[] {
+export function buildNav(visible: readonly ModuleDef[], garageModules?: readonly ModuleKey[]): NavSection[] {
   const byKey = new Map(visible.map((m) => [m.key, m]));
   const claimed = new Set<string>(NAV_ENTRIES.flatMap((e) => e.modules));
   return MODULE_GROUPS.map((g) => {
@@ -98,13 +103,13 @@ export function buildNav(visible: readonly ModuleDef[]): NavSection[] {
     for (const e of NAV_ENTRIES as readonly NavEntry[]) {
       if (e.group !== g.key) continue;
       const mods = e.modules.map((k) => byKey.get(k)).filter((m): m is ModuleDef => !!m);
-      const screens = screensOf(e).filter((sc) => byKey.has(sc.module));
+      const screens = screensOf(e).filter((sc) => byKey.has(sc.module) && needMet(sc, garageModules));
       if (mods.length === 0 && screens.length === 0) continue;
       items.push({
         key: e.key,
         label: e.soloLabel && screens.length === 0 && mods.length === 1 && mods[0]!.key === e.modules[0] ? e.soloLabel : e.label,
         // A section opens on its first tab (Payments & Invoices → Invoices), like PageTabs shows it.
-        href: e.href ?? sectionTabs(e.key as NavEntryKey, visible)[0]?.href ?? mods[0]?.href ?? screens[0]!.href,
+        href: e.href ?? sectionTabs(e.key as NavEntryKey, visible, garageModules)[0]?.href ?? mods[0]?.href ?? screens[0]!.href,
         icon: e.icon ?? ((mods[0]?.key ?? screens[0]!.module) as ModuleKey),
         match: e.match ? [...e.match] : e.href ? [e.href] : [...mods.map((m) => m.href), ...screens.map((sc) => sc.href)],
       });
@@ -132,11 +137,11 @@ export function activeNavKey(items: readonly Pick<NavItem, "key" | "match">[], p
 }
 
 /** Tabs across the pages one sidebar entry covers, limited to those this person can open. */
-export function sectionTabs(entry: NavEntryKey, visible: readonly ModuleDef[]): { href: string; label: string }[] {
+export function sectionTabs(entry: NavEntryKey, visible: readonly ModuleDef[], garageModules?: readonly ModuleKey[]): { href: string; label: string }[] {
   const e: NavEntry = NAV_ENTRIES.find((x) => x.key === entry)!;
   const byKey = new Map(visible.map((m) => [m.key, m]));
   return (e.tabs ?? e.modules).flatMap((t) => {
-    if (typeof t !== "string") return byKey.has(t.module) ? [{ href: t.href, label: t.label }] : [];
+    if (typeof t !== "string") return byKey.has(t.module) && needMet(t, garageModules) ? [{ href: t.href, label: t.label }] : [];
     const m = byKey.get(t);
     return m ? [{ href: m.href, label: m.label }] : [];
   });

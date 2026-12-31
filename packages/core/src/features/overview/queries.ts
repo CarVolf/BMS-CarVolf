@@ -1,7 +1,8 @@
 import "server-only";
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { db } from "../../server/db";
-import { activityLog, invoice, job, jobEvent, jobRating, payment, qcCheck, staff, workOrder } from "@bms-carvolf/database/schema";
+import type { JobProductKey } from "@bms-carvolf/config/products";
+import { activityLog, invoice, job, jobEvent, jobRating, payment, paymentAllocation, qcCheck, staff, workOrder } from "@bms-carvolf/database/schema";
 import type { DbOrTx } from "../../server/db/types";
 import { lastMonths } from "../payments/periods";
 import type { EngineerRow } from "./periods";
@@ -13,7 +14,15 @@ import { RECENT_ACTIVITY_LIMIT } from "../../lib/activity";
  * the branches against ctx.branches. Aggregates run in SQL; dates are India time.
  */
 
-export type Scope = { garageId: string; branchIds: string[] };
+export type Scope = {
+  garageId: string;
+  branchIds: string[];
+  /** One product line's work only, where a branch has two; left out, everything. */
+  product?: JobProductKey;
+};
+const jobLine = (s: Scope) => (s.product ? eq(job.productKey, s.product) : undefined);
+/** An invoice belongs to its job's line; one without a job (a counter sale) counts under Garage. */
+const invoiceLine = (s: Scope) => (s.product ? sql`coalesce((select j.product_key from job j where j.id = "invoice"."job_id"), 'garage') = ${s.product}` : undefined);
 export type Range = { from: string; to: string };
 
 /** IST midnight of a "YYYY-MM-DD" date as a timestamptz, so the column's index still applies. */
@@ -40,7 +49,7 @@ export async function headline(s: Scope, range: Range, today: string, q: DbOrTx 
     q
       .select({ value: sql<string>`coalesce(sum(${invoice.total}), 0)`, n: count() })
       .from(invoice)
-      .where(and(eq(invoice.garageId, s.garageId), inArray(invoice.branchId, s.branchIds), eq(invoice.status, "issued"), inRange(invoice.issuedAt, range))),
+      .where(and(eq(invoice.garageId, s.garageId), inArray(invoice.branchId, s.branchIds), invoiceLine(s), eq(invoice.status, "issued"), inRange(invoice.issuedAt, range))),
     q
       .select({
         active: sql<number>`count(*) filter (where ${workOrder.status} in ('received','in_progress','awaiting_parts','paused','awaiting_qc'))::int`,
@@ -48,11 +57,11 @@ export async function headline(s: Scope, range: Range, today: string, q: DbOrTx 
       })
       .from(workOrder)
       .innerJoin(job, eq(job.id, workOrder.jobId))
-      .where(and(eq(workOrder.garageId, s.garageId), inArray(job.branchId, s.branchIds), inArray(workOrder.status, [...OPEN_SHEET]))),
+      .where(and(eq(workOrder.garageId, s.garageId), inArray(job.branchId, s.branchIds), jobLine(s), inArray(workOrder.status, [...OPEN_SHEET]))),
     q
       .select({ stage: job.stage, n: count() })
       .from(job)
-      .where(and(eq(job.garageId, s.garageId), inArray(job.branchId, s.branchIds), inArray(job.stage, [...WORKSHOP_STAGES])))
+      .where(and(eq(job.garageId, s.garageId), inArray(job.branchId, s.branchIds), jobLine(s), inArray(job.stage, [...WORKSHOP_STAGES])))
       .groupBy(job.stage),
     q
       .select({
@@ -61,7 +70,7 @@ export async function headline(s: Scope, range: Range, today: string, q: DbOrTx 
         overdue: sql<number>`count(*) filter (where ${invoice.dueDate} < ${today}::date)::int`,
       })
       .from(invoice)
-      .where(and(eq(invoice.garageId, s.garageId), inArray(invoice.branchId, s.branchIds), eq(invoice.status, "issued"), gt(sql`${invoice.total} - ${invoice.amountPaid}`, 0))),
+      .where(and(eq(invoice.garageId, s.garageId), inArray(invoice.branchId, s.branchIds), invoiceLine(s), eq(invoice.status, "issued"), gt(sql`${invoice.total} - ${invoice.amountPaid}`, 0))),
   ]);
   const byStage = new Map(stages.map((r) => [r.stage, r.n]));
   const stageCounts = WORKSHOP_STAGES.map((stage) => ({ stage, n: byStage.get(stage) ?? 0 }));
@@ -87,7 +96,7 @@ export async function ratingSummary(s: Scope, range: Range, q: DbOrTx = db): Pro
     })
     .from(jobRating)
     .innerJoin(job, eq(job.id, jobRating.jobId))
-    .where(and(eq(jobRating.garageId, s.garageId), inArray(job.branchId, s.branchIds), isNotNull(jobRating.submittedAt), inRange(jobRating.submittedAt, range)));
+    .where(and(eq(jobRating.garageId, s.garageId), inArray(job.branchId, s.branchIds), jobLine(s), isNotNull(jobRating.submittedAt), inRange(jobRating.submittedAt, range)));
   return {
     garage: r?.garage != null ? Number(r.garage) : null,
     service: r?.service != null ? Number(r.service) : null,
@@ -107,9 +116,18 @@ export async function revenueSeries(s: Scope, today: string, q: DbOrTx = db): Pr
     q
       .select({ month: istMonth(invoice.issuedAt), value: sql<string>`sum(${invoice.total})` })
       .from(invoice)
-      .where(and(eq(invoice.garageId, s.garageId), inArray(invoice.branchId, s.branchIds), eq(invoice.status, "issued"), sql`${invoice.issuedAt} >= ${since}`))
+      .where(and(eq(invoice.garageId, s.garageId), inArray(invoice.branchId, s.branchIds), invoiceLine(s), eq(invoice.status, "issued"), sql`${invoice.issuedAt} >= ${since}`))
       .groupBy(sql`1`),
-    q
+    // For one line: what was received against its invoices. An advance not yet set against one is in neither.
+    s.product
+      ? q
+          .select({ month: istMonth(payment.receivedAt), value: sql<string>`sum(${paymentAllocation.amount})` })
+          .from(paymentAllocation)
+          .innerJoin(payment, eq(payment.id, paymentAllocation.paymentId))
+          .innerJoin(invoice, eq(invoice.id, paymentAllocation.invoiceId))
+          .where(and(eq(payment.garageId, s.garageId), eq(invoice.garageId, s.garageId), inArray(payment.branchId, s.branchIds), eq(payment.status, "received"), invoiceLine(s), sql`${payment.receivedAt} >= ${since}`))
+          .groupBy(sql`1`)
+      : q
       .select({ month: istMonth(payment.receivedAt), value: sql<string>`sum(${payment.amount})` })
       .from(payment)
       .where(and(eq(payment.garageId, s.garageId), inArray(payment.branchId, s.branchIds), eq(payment.status, "received"), sql`${payment.receivedAt} >= ${since}`))
@@ -136,7 +154,7 @@ export async function pendingQueue(s: Scope, today: string, q: DbOrTx = db): Pro
       due: sql<string>`${invoice.total} - ${invoice.amountPaid}`,
     })
     .from(invoice)
-    .where(and(eq(invoice.garageId, s.garageId), inArray(invoice.branchId, s.branchIds), eq(invoice.status, "issued"), gt(sql`${invoice.total} - ${invoice.amountPaid}`, 0)))
+    .where(and(eq(invoice.garageId, s.garageId), inArray(invoice.branchId, s.branchIds), invoiceLine(s), eq(invoice.status, "issued"), gt(sql`${invoice.total} - ${invoice.amountPaid}`, 0)))
     .orderBy(sql`${invoice.dueDate} asc nulls last`, desc(sql`${invoice.total} - ${invoice.amountPaid}`), asc(invoice.number))
     .limit(5);
   return rows.map((r) => ({ ...r, number: r.number ?? "", due: Number(r.due) }));

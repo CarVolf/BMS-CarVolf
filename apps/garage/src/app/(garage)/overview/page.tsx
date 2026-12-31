@@ -29,9 +29,12 @@ import { OverviewFilters } from "@/features/overview/overview-filters";
 import {
   ALL_BRANCHES,
   addDays,
+  openOverviewTab,
   OVERVIEW_PERIOD_LABELS,
+  overviewLine,
   overviewQuery,
   overviewRange,
+  overviewTabs,
   parseEngineerSort,
   parseOverviewFilters,
   type OverviewPeriod,
@@ -46,6 +49,9 @@ import {
   type Range,
   type Scope,
 } from "@bms-carvolf/core/features/overview/queries";
+import { InventoryOverview } from "@/features/overview/inventory-overview";
+import { QuickOperations } from "@/features/overview/quick-operations";
+import { BlockSkeleton, StatsSkeleton } from "@/features/overview/skeletons";
 import { RevenueChart } from "@/features/overview/revenue-chart";
 import { WorkshopStatus } from "@/features/overview/workshop-status";
 import { can } from "@bms-carvolf/authorization/access";
@@ -58,11 +64,6 @@ import { NEW_TAB } from "@bms-carvolf/core/lib/new-tab";
 export const metadata: Metadata = { title: "Overview" };
 
 type SP = Record<string, string | string[] | undefined>;
-
-const TABS = [
-  { value: "overview", label: "Overview" },
-  { value: "engineers", label: "Engineer Performance" },
-];
 
 /** "issued this month", "issued in the last 7 days"… */
 const PERIOD_PHRASE: Record<OverviewPeriod, string> = {
@@ -86,15 +87,16 @@ const getHeadline = cache(
     from: string,
     to: string,
     today: string,
+    product: Scope["product"],
   ) =>
     headline(
-      { garageId, branchIds: branchKey.split(",") },
+      { garageId, branchIds: branchKey.split(","), product },
       { from, to },
       today,
     ),
 );
 const headlineFor = (s: Scope, r: Range, today: string) =>
-  getHeadline(s.garageId, s.branchIds.join(","), r.from, r.to, today);
+  getHeadline(s.garageId, s.branchIds.join(","), r.from, r.to, today, s.product);
 
 export default async function OverviewPage({
   searchParams,
@@ -103,17 +105,20 @@ export default async function OverviewPage({
 }) {
   const ctx = await requireModule("dashboard");
   await connection(); // periods, "now" counts and overdue days depend on today
-  if (!ctx.branchProducts?.includes("garage")) return <>
-    <PageHeader title="Overview" description={ctx.branch.name} />
-    <QuickOperations ctx={ctx} />
-    {can(ctx.access, "invoices", "view") && <Card><CardHeader><CardTitle>Revenue Trend · Last 6 Months</CardTitle></CardHeader><CardContent><Suspense fallback={<BlockSkeleton rows={4} />}><Revenue scope={{ garageId: ctx.garage.id, branchIds: [ctx.branch.id] }} today={todayIST()} canInvoice /></Suspense></CardContent></Card>}
-  </>;
-  const sp = await searchParams;
   const today = todayIST();
+  const tabs = overviewTabs({
+    garage: ctx.branchProducts?.includes("garage") ?? false,
+    detailing: ctx.branchProducts?.includes("detailing") ?? false,
+    inventory: can(ctx.access, "inventory", "view"),
+  });
+  if (!tabs.some((t) => t.value === "overview"))
+    return <WithoutJobs ctx={ctx} today={today} inventory={tabs.length > 0} />;
+  const sp = await searchParams;
   const f = parseOverviewFilters(sp, ctx.branches, ctx.branch.id);
   const range = overviewRange(f.period, today);
-  const tab = sp.tab === "engineers" ? "engineers" : "overview";
-  const scope: Scope = { garageId: ctx.garage.id, branchIds: f.branchIds };
+  const tab = openOverviewTab(tabs, sp.tab);
+  const line = overviewLine(tabs, tab);
+  const scope: Scope = { garageId: ctx.garage.id, branchIds: f.branchIds, product: line };
   const qs = overviewQuery(f, ctx.branch.id);
   const branchName =
     f.branch === ALL_BRANCHES
@@ -133,14 +138,16 @@ export default async function OverviewPage({
     <>
       <PageHeader
         title="Overview"
-        description={`${branchName} · ${OVERVIEW_PERIOD_LABELS[f.period]}, ${span}`}
+        description={tab === "inventory" ? `${ctx.branch.name} · Stock and orders now` : `${branchName} · ${OVERVIEW_PERIOD_LABELS[f.period]}, ${span}`}
       />
       <PageTabs
         label="Overview view"
-        tabs={TABS.map((t) => ({ label: t.label, href: `/overview?${new URLSearchParams([...new URLSearchParams(qs), ...(t.value === "overview" ? [] : [["tab", t.value]])])}`.replace(/\?$/, "") }))}
-        actions={<ExportCsvButton href="/overview/export" params={new URLSearchParams(qs)} access={ctx.access} module="dashboard" />}
+        tabs={tabs.map((t) => ({ label: t.label, href: `/overview?${new URLSearchParams([...new URLSearchParams(qs), ...(t.value === "overview" ? [] : [["tab", t.value]])])}`.replace(/\?$/, "") }))}
+        actions={tab !== "inventory" && <ExportCsvButton href="/overview/export" params={new URLSearchParams([...new URLSearchParams(qs), ...(line ? [["line", line]] : [])])} access={ctx.access} module="dashboard" />}
       />
-      {tab === "overview" ? (
+      {tab === "inventory" ? (
+        <InventoryOverview ctx={ctx} today={today} />
+      ) : tab === "overview" || tab === "detailing" ? (
         <OverviewTab
           ctx={ctx}
           scope={scope}
@@ -177,7 +184,43 @@ export default async function OverviewPage({
   );
 }
 
-// ---------- Overview tab ----------
+// ---------- A branch without a line that uses job cards ----------
+
+/** No visits or job cards here: the Inventory view when they can open it, then shared revenue. */
+function WithoutJobs({
+  ctx,
+  today,
+  inventory,
+}: {
+  ctx: GarageContext;
+  today: string;
+  inventory: boolean;
+}) {
+  return (
+    <>
+      <PageHeader title="Overview" description={ctx.branch.name} />
+      {inventory ? (
+        <InventoryOverview ctx={ctx} today={today} operations={generalOperations(ctx)} />
+      ) : (
+        <QuickOperations operations={generalOperations(ctx)} />
+      )}
+      {can(ctx.access, "invoices", "view") && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Revenue Trend · Last 6 Months</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Suspense fallback={<BlockSkeleton rows={4} />}>
+              <Revenue scope={{ garageId: ctx.garage.id, branchIds: [ctx.branch.id] }} today={today} canInvoice />
+            </Suspense>
+          </CardContent>
+        </Card>
+      )}
+    </>
+  );
+}
+
+// ---------- Garage and Detailing tabs (Overview when the branch has one of them) ----------
 
 function OverviewTab({
   ctx,
@@ -201,7 +244,12 @@ function OverviewTab({
       <Suspense fallback={<StatsSkeleton />}>
         <Headlines scope={scope} range={range} today={today} period={period} />
       </Suspense>
-      <QuickOperations ctx={ctx} />
+      <QuickOperations
+        operations={[
+          ...generalOperations(ctx),
+          can(ctx.access, "inventory", "edit") && { href: "/inventory/parts", label: "Stock Entry" },
+        ]}
+      />
       <div className="mb-4 grid gap-4 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardHeader>
@@ -383,48 +431,25 @@ async function Workshop({
   return <WorkshopStatus stages={h.workshop.byStage} />;
 }
 
-function QuickOperations({ ctx }: { ctx: GarageContext }) {
-  const ops = [
-    can(ctx.access, "check_in", "create") && {
-      href: "/check-in?new=1",
-      label: "New Check-In",
-    },
-    can(ctx.access, "vehicles", "create") && {
-      href: "/vehicles/new",
-      label: "Add Vehicle",
-    },
-    can(ctx.access, "estimates", "create") && {
-      href: "/estimates/new",
-      label: "Create Estimate",
-    },
-    can(ctx.access, "payments", "create") && {
-      href: "/payments/outstanding",
-      label: "Record Payment",
-    },
-    can(ctx.access, "inventory", "edit") && {
-      href: "/inventory/parts",
-      label: "Stock Entry",
-    },
-  ].filter((o): o is { href: string; label: string } => !!o);
-  if (ops.length === 0) return null;
-  return (
-    <Card size="sm" className="mb-4">
-      <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h2 id="quick-ops" className="text-sm font-medium text-foreground">
-          Quick Operations
-        </h2>
-        <nav aria-labelledby="quick-ops" className="flex flex-wrap gap-2">
-          {ops.map((o) => (
-            <Button
-              key={o.href + o.label}
-              variant="outline"
-              size="sm" asChild><Link href={o.href}>{o.label}</Link></Button>
-          ))}
-        </nav>
-      </CardContent>
-    </Card>
-  );
-}
+/** Shortcuts shared by every product line, each for people who can do it. */
+const generalOperations = (ctx: GarageContext) => [
+  can(ctx.access, "check_in", "create") && {
+    href: "/check-in?new=1",
+    label: "New Check-In",
+  },
+  can(ctx.access, "vehicles", "create") && {
+    href: "/vehicles/new",
+    label: "Add Vehicle",
+  },
+  can(ctx.access, "estimates", "create") && {
+    href: "/estimates/new",
+    label: "Create Estimate",
+  },
+  can(ctx.access, "payments", "create") && {
+    href: "/payments/outstanding",
+    label: "Record Payment",
+  },
+];
 
 async function PendingQueue({
   scope,
@@ -593,37 +618,5 @@ async function Engineers({
       sort={parseEngineerSort(sort)}
       baseQuery={baseQuery}
     />
-  );
-}
-
-// ---------- Skeletons ----------
-
-function StatsSkeleton() {
-  return (
-    <div
-      role="status"
-      aria-busy="true"
-      aria-label="Loading"
-      className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-5"
-    >
-      {[0, 1, 2, 3, 4].map((i) => (
-        <div key={i} className={`h-[92px] rounded-xl bg-muted${i === 4 ? " col-span-2 lg:col-span-1" : ""}`} />
-      ))}
-    </div>
-  );
-}
-
-function BlockSkeleton({ rows }: { rows: number }) {
-  return (
-    <div
-      role="status"
-      aria-busy="true"
-      aria-label="Loading"
-      className="flex flex-col gap-2 p-4"
-    >
-      {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="h-8 rounded-md bg-muted" />
-      ))}
-    </div>
   );
 }

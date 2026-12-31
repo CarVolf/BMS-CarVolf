@@ -15,13 +15,11 @@ import { segmentedItem, segmentedItemActive, segmentedTrack } from "@bms-carvolf
 import { Textarea } from "@bms-carvolf/ui/textarea";
 import { inspectionResult } from "@bms-carvolf/core/config/status";
 import { formatDateTime } from "@bms-carvolf/utils/format";
-import { UPLOAD_MAX_BYTES } from "@bms-carvolf/core/lib/images";
 import { NEW_TAB } from "@bms-carvolf/core/lib/new-tab";
 import { cn } from "@bms-carvolf/ui/utils";
 import { addInspectionPointToSheet, removeInspectionPoint } from "@bms-carvolf/core/features/job-sheets/actions";
+import { preparePhoto } from "./prepare-photo";
 import { INSPECTION_RESULTS } from "@bms-carvolf/core/features/job-sheets/schemas";
-import { canPrepareImage, compressImage, HeicNotReadableError } from "@bms-carvolf/utils/image-compress";
-import { IMAGE_MAX_BYTES } from "@bms-carvolf/utils/image-fit";
 
 export type InspectionPoint = {
   id: string;
@@ -220,16 +218,9 @@ export function InspectionPointForm({ woId, onSaved, large }: { woId: string; on
     if (!file) return;
     setPreparing(true);
     try {
-      const small = await shrink(file);
-      if (small.size > UPLOAD_MAX_BYTES) {
-        setErrors((e) => ({ ...e, photo: "This photo is still over 3 MB. Take it again at a lower resolution." }));
-        return;
-      }
-      setErrors((e) => ({ ...e, photo: undefined }));
-      showPhoto(small);
-    } catch (err) {
-      const message = err instanceof HeicNotReadableError ? err.message : "Couldn't read that photo. Use a JPG, PNG, WebP or HEIC photo.";
-      setErrors((e) => ({ ...e, photo: message }));
+      const ready = await preparePhoto(file);
+      setErrors((e) => ({ ...e, photo: "problem" in ready ? ready.problem : undefined }));
+      if ("file" in ready) showPhoto(ready.file);
     } finally {
       setPreparing(false);
       if (fileInput.current) fileInput.current.value = "";
@@ -328,14 +319,4 @@ export function InspectionPointForm({ woId, onSaved, large }: { woId: string; on
       </Button>
     </form>
   );
-}
-
-/**
- * A photo as a JPEG of at most 1600 px and 256 KB, at the best quality that fits; an iPhone HEIC is
- * converted too, since the server takes only JPG, PNG and WebP. The server re-checks it.
- */
-async function shrink(file: File): Promise<File> {
-  const opts = { maxBytes: IMAGE_MAX_BYTES, sendLimit: UPLOAD_MAX_BYTES, convertTo: "image/jpeg" as const };
-  if (!canPrepareImage(file, opts)) throw new Error("not a supported image");
-  return compressImage(file, opts);
 }

@@ -8,6 +8,7 @@ import type { Tx } from "../../server/db/types";
 import { logActivity } from "../../server/audit";
 import { addJobEvent } from "../jobs/events";
 import { syncJobCardPo } from "./job-card-po";
+import { branchUsesInventory } from "../../server/auth/products";
 import { issueReservedStock, issueShortStock, releaseStock, reserveStock } from "../../server/inventory/stock";
 import { documentTotals, lineAmounts } from "../../lib/money";
 import { fromMilli, toMilli } from "../../lib/quantity";
@@ -116,16 +117,21 @@ async function jobBranch(tx: Tx, garageId: string, jobId: string) {
   return row;
 }
 
-/** Check parts and services belong to the garage; fill HSN/SAC and unit from the catalogue. */
-async function resolveCatalogue(tx: Tx, garageId: string, lines: PricedLineDraft[]) {
+/**
+ * Check parts and services belong to the garage; fill HSN/SAC and unit from the catalogue. At a
+ * branch without Inventory a catalogue part becomes an outside part: billed the same, never held or
+ * ordered. Its number goes in the name, which keeps two parts of one name apart (lineKey).
+ */
+async function resolveCatalogue(tx: Tx, garageId: string, branchId: string, lines: PricedLineDraft[]) {
   const partIds = [...new Set(lines.map((l) => l.partId).filter((x): x is string => !!x))];
   const svcIds = [...new Set(lines.map((l) => l.garageServiceId).filter((x): x is string => !!x))];
   const parts = partIds.length
     ? await tx
-        .select({ id: part.id, hsnCode: part.hsnCode, unit: part.unit, name: part.name })
+        .select({ id: part.id, hsnCode: part.hsnCode, unit: part.unit, name: part.name, partNumber: part.partNumber })
         .from(part)
         .where(and(eq(part.garageId, garageId), isNull(part.deletedAt), inArray(part.id, partIds)))
     : [];
+  const keepsStock = partIds.length === 0 || (await branchUsesInventory(tx, garageId, branchId));
   const svcs = svcIds.length
     ? await tx
         .select({ id: garageService.id, sacCode: garageService.sacCode })
@@ -155,7 +161,8 @@ async function resolveCatalogue(tx: Tx, garageId: string, lines: PricedLineDraft
       ...(underWarranty ? { unitPrice: 0, discount: 0 } : {}),
       underWarranty,
       quantity: fromMilli(q),
-      description: l.description.trim(),
+      partId: keepsStock ? l.partId : null,
+      description: p && !keepsStock ? `${l.description.trim()} (${p.partNumber})` : l.description.trim(),
       hsnSac: l.hsnSac ?? p?.hsnCode ?? s?.sacCode ?? null,
       unit: l.unit ?? p?.unit ?? "nos",
       kind,
@@ -244,7 +251,7 @@ export async function createWorkOrder(tx: Tx, ctx: Actor, input: CreateWorkOrder
   const j = await jobBranch(tx, g, input.jobId);
   const existing = await findWorkOrderForJob(tx, g, input.jobId);
   if (existing) throw new WorkOrderError(`${j.jobNumber} already has job card ${existing.number}.`);
-  const lines = await resolveCatalogue(tx, g, input.lines);
+  const lines = await resolveCatalogue(tx, g, j.branchId, input.lines);
   const number = await allocateNumber(tx, { garageId: g, garageCode: ctx.garage.code, kind: "work_order" });
   // No bay chosen: the branch's first active bay (Bay 1); it can be changed under Assign To.
   let bayId = input.bayId ?? null;
@@ -317,7 +324,7 @@ export async function addWorkOrderLines(tx: Tx, ctx: Actor, woId: string, input:
   const wo = await lockWorkOrder(tx, ctx, woId);
   assertEditable(wo);
   const j = await jobBranch(tx, g, wo.jobId);
-  const lines = await resolveCatalogue(tx, g, input.lines);
+  const lines = await resolveCatalogue(tx, g, j.branchId, input.lines);
   const [{ max } = { max: -1 }] = await tx
     .select({ max: sql<number>`coalesce(max(${workOrderLine.sortOrder}), -1)` })
     .from(workOrderLine)
@@ -371,7 +378,7 @@ export async function syncWorkOrderLines(tx: Tx, ctx: Actor, woId: string, desir
   const wo = await lockWorkOrder(tx, ctx, woId);
   assertEditable(wo);
   const j = await jobBranch(tx, g, wo.jobId);
-  const want = await resolveCatalogue(tx, g, desired);
+  const want = await resolveCatalogue(tx, g, j.branchId, desired);
   const current = await tx.select().from(workOrderLine).where(eq(workOrderLine.workOrderId, woId)).orderBy(asc(workOrderLine.sortOrder));
   // The same part can be on the card twice, once under warranty: the estimate prices the charged line.
   const byKey = new Map([...current].sort((a, b) => Number(b.underWarranty) - Number(a.underWarranty)).map((l) => [lineKey(l), l]));

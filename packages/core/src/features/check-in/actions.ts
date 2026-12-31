@@ -32,9 +32,9 @@ function known(err: unknown): ActionResult<never> {
 
 /** "create" on Check-In, Job Cards or Estimates: each opens a visit from the same vehicle search. */
 async function assertCanOpenVisit() {
-  for (const module of ["check_in", "job_sheets"] as const) {
+  for (const key of ["check_in", "job_sheets"] as const) {
     try {
-      return await assertCan(module, "create");
+      return await assertCan(key, "create");
     } catch (err) {
       if (!(err instanceof ForbiddenError)) throw err;
     }
@@ -80,6 +80,7 @@ export async function checkIn(input: CheckInInput): Promise<ActionResult<CheckIn
         customerId: veh.customerId,
         vehicleId: veh.id,
         source: v.appointmentId ? "appointment" : v.source,
+        productKey: v.productKey,
         complaint: v.complaint,
         odometerIn: v.odometerIn,
         advisorStaffId: v.advisorStaffId ?? null,

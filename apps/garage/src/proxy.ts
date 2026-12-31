@@ -25,7 +25,7 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   // Everything except public pages, auth API, the health check, cron jobs (own secret), the mobile APIs
-  // (bearer tokens, checked in src/server/api/handler.ts and console-handler.ts), static files,
+  // (bearer tokens, checked by CarVolf-API, where every /api/* path is forwarded), static files,
   // brand assets and email artwork (email/: email apps fetch the illustrations and stripe signed out).
   // Security headers come from next.config.ts, so they reach excluded paths too.
   matcher: ["/((?!login|forgot-password|reset-password|set-password|no-access|v/|r/|pay/|unsubscribe|design-system|api/auth|api/health|api/cron/|api/v1/|api/console/v1/|_next/|brand/|email/|icon.png|apple-icon.png|favicon).*)"],
