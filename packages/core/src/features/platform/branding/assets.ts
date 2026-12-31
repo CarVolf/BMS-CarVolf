@@ -20,6 +20,9 @@ export const BRAND_ASSET_LABELS: Record<BrandAssetSlot, { title: string; hint: s
   garageCover: { title: "Default Garage Cover", hint: "Cover image for garages that haven't added their own." },
 };
 
+/** Built-in cover (4:1) for a garage with no cover of its own when no default is uploaded. In both apps' public/brand. */
+export const DEFAULT_GARAGE_COVER = "/brand/garage-cover.webp";
+
 export type BrandAssets = Partial<Record<BrandAssetSlot, string>>;
 
 const url = z.string().min(1).max(500);

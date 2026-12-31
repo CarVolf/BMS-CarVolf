@@ -130,7 +130,7 @@ function PreviewDocument({ preview, seal }: { preview: BrandingPreview; seal: Br
     <div className="overflow-hidden rounded-xl border border-border bg-white text-[#202020]">
       {cover && (
         // eslint-disable-next-line @next/next/no-img-element -- garage cover from storage
-        <img src={cover} alt="" className="h-16 w-full object-cover" />
+        <img src={cover} alt="" className="aspect-4/1 w-full object-cover" />
       )}
       <div className="flex flex-col gap-4 p-4">
         <div className="flex items-center gap-3">

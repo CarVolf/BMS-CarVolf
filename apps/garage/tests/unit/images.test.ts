@@ -1,6 +1,8 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { BRAND_IMAGE_TYPES, contentMatchesType, UPLOAD_MAX_BYTES, IMAGE_TYPES, imageProblem } from "@bms-carvolf/core/lib/images";
-import { readBrandAssets } from "@bms-carvolf/core/features/platform/branding/assets";
+import { DEFAULT_GARAGE_COVER, readBrandAssets } from "@bms-carvolf/core/features/platform/branding/assets";
 
 describe("uploaded images", () => {
   it("accepts PNG, JPG and WebP within the size", () => {
@@ -29,6 +31,10 @@ describe("uploaded images", () => {
     expect(readBrandAssets({ garageIcon: "/uploads/a.png", nope: "x" })).toEqual({ garageIcon: "/uploads/a.png" });
     expect(readBrandAssets({ garageIcon: 42 })).toEqual({});
     expect(readBrandAssets(null)).toEqual({});
+  });
+
+  it("ships the built-in garage cover", () => {
+    expect(existsSync(join(import.meta.dirname, "../../public", DEFAULT_GARAGE_COVER))).toBe(true);
   });
 });
 

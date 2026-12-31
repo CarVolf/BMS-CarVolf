@@ -96,7 +96,7 @@ export function ImageSlot({
         className={cn(
           "flex items-center justify-center overflow-hidden rounded-xl border border-border",
           dark ? "bg-sidebar" : "bg-background",
-          shape === "cover" ? "h-28 w-full" : "h-28 w-full p-4",
+          shape === "cover" ? "aspect-4/1 w-full" : "h-28 w-full p-4",
         )}
       >
         {current ? (
