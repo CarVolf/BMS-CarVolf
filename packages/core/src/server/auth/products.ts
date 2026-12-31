@@ -17,3 +17,11 @@ export async function readProducts(conn: DbOrTx, garageId: string, branchId?: st
     .where(and(eq(branchProduct.garageId, garageId), eq(branchProduct.branchId, branchId)));
   return { products, branchProducts: effectiveProducts(products, rows.map((p) => p.key)) };
 }
+
+/**
+ * Whether a branch keeps stock. One that doesn't use Inventory Management holds none and raises no
+ * purchase orders: the database refuses both, so work there bills catalogue parts without them.
+ */
+export async function branchUsesInventory(conn: DbOrTx, garageId: string, branchId: string): Promise<boolean> {
+  return (await readProducts(conn, garageId, branchId)).branchProducts.includes("inventory");
+}

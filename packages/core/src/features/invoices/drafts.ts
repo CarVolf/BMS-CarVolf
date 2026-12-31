@@ -3,6 +3,7 @@ import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { branch, customer, garage, garageService, invoice, invoiceLine, part, state, vehicle } from "@bms-carvolf/database/schema";
 import type { Tx } from "../../server/db/types";
 import { logActivity } from "../../server/audit";
+import { branchUsesInventory } from "../../server/auth/products";
 import { adjustStock, StockError } from "../../server/inventory/stock";
 import { fillWaitingSheets, lockSheetsWaitingFor } from "../job-sheets/service";
 import type { GarageContext } from "../../server/auth/session";
@@ -20,8 +21,8 @@ import { priceInvoice, type InvoiceLineDraft } from "./schemas";
  * job invoices) in the same transaction.
  *
  * Stock: a counter sale (no job) takes its parts out of the branch store when it is issued and
- * puts them back if it is voided. Job invoices never move stock: the job card already issued
- * the parts it fitted.
+ * puts them back if it is voided, unless the branch doesn't use Inventory. Job invoices never move
+ * stock: the job card already issued the parts it fitted.
  */
 
 type Actor = Pick<GarageContext, "user" | "garage" | "staff">;
@@ -226,7 +227,7 @@ export async function issueDraftInvoice(tx: Tx, ctx: Actor, id: string, opts: { 
   const g = ctx.garage.id;
   const inv = await lockInvoice(tx, ctx, id);
   const r = await issueInvoice(tx, ctx, id, opts);
-  if (!inv.jobId) {
+  if (!inv.jobId && (await branchUsesInventory(tx, g, inv.branchId))) {
     for (const l of await counterSaleParts(tx, id)) {
       if (!l.partId) throw new InvoiceError(`${l.description}: choose the part from inventory so stock can be updated.`);
       try {
@@ -250,7 +251,7 @@ export async function voidAndRestock(tx: Tx, ctx: Actor, id: string, reason: str
   const inv = await lockInvoice(tx, ctx, id);
   await voidInvoice(tx, ctx, id, reason);
   let restocked = 0;
-  if (!inv.jobId) {
+  if (!inv.jobId && (await branchUsesInventory(tx, g, inv.branchId))) {
     const parts = await counterSaleParts(tx, id);
     // Job cards waiting on these parts get them back, locked before the stock rows.
     const waiting = await lockSheetsWaitingFor(tx, g, inv.branchId, parts.map((l) => l.partId));

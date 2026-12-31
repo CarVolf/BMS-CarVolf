@@ -12,6 +12,10 @@ Where a branch has two job lines, Check-In and Create Job Card ask for the line,
 
 The API returns `products`, `branchProducts`, and the already narrowed `access.modules` from `/api/v1/me`. The existing BMS mobile access/menu code uses that module list and ignores unknown response fields. Console account responses include the business product list. Product changes refresh on subsequent requests.
 
+## A branch without Inventory
+
+Where the business has Inventory but a branch doesn't use it, the parts catalogue is still there to pick from. `resolveCatalogue` (`features/job-sheets/service.ts`) stores a picked part on a job card as an outside part, with its number in the name: billed the same, with no stock held and no purchase order. A counter sale there moves no stock. `branchUsesInventory` (`server/auth/products.ts`) decides. CarVolf-API follows the same rule in its own copy.
+
 ## Initial deactivation policy
 
 For this foundation release, deactivation is blocked when the product has operational records, including history. Garage checks Garage jobs. Inventory checks parts, suppliers, stock and purchasing records; branch narrowing checks branch stock and purchasing records. This is intentionally stricter than only blocking open work. A later retirement workflow can provide historical read-only access before that restriction is relaxed.
