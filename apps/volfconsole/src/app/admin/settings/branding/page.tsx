@@ -3,6 +3,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@bms-carvolf/ui/card";
 import { BrandingForm } from "@/features/platform/branding/branding-form";
 import { BrandAssetsPanel } from "@/features/platform/branding/brand-assets-panel";
+import { DEFAULT_GARAGE_COVER } from "@/features/platform/branding/assets";
 import { brandingForConsole, brandingPreviewGarage, getBrandAssets } from "@/features/platform/branding/queries";
 import { formatDateTime } from "@bms-carvolf/utils/format";
 import { requirePlatform } from "@/server/auth/session";
@@ -39,7 +40,7 @@ export default async function BrandingPage() {
           preview={{
             garage: previewGarage,
             defaultIcon: assets.garageIcon ?? null,
-            defaultCover: assets.garageCover ?? null,
+            defaultCover: assets.garageCover ?? DEFAULT_GARAGE_COVER,
             logoSrc: assets.brandLogoLight ?? null,
           }}
         />

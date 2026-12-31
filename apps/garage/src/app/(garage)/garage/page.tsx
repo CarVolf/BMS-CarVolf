@@ -7,6 +7,7 @@ import { EditGarageProfileButton } from "@/features/garage-profile/profile-form"
 import { ProfileHero, ProfileOverview, ProfilePreferences } from "@/features/garage-profile/profile-details";
 import { SOCIAL_LINKS, socialHandle, type SocialKey } from "@bms-carvolf/core/features/garage-profile/schemas";
 import { garageStats, getGarageProfile, isStatRange, STAT_RANGES, type StatRange } from "@bms-carvolf/core/features/garage-profile/queries";
+import { DEFAULT_GARAGE_COVER } from "@bms-carvolf/core/features/platform/branding/assets";
 import { getBrandAssets } from "@bms-carvolf/core/features/platform/branding/queries";
 import { can } from "@bms-carvolf/authorization/access";
 import { formatMobile } from "@bms-carvolf/core/lib/validation";
@@ -70,6 +71,7 @@ export default async function GarageProfilePage({ searchParams }: PageProps<"/ga
       <div className="flex flex-col gap-4">
         <ProfileHero
           garage={g}
+          cover={g.coverKey ?? brand.garageCover ?? DEFAULT_GARAGE_COVER}
           icon={g.logoKey ?? brand.garageIcon ?? "/brand/carvolf-logo.svg"}
           city={pb ? [pb.cityName, pb.stateName].filter(Boolean).join(", ") || null : null}
           plan={sub ? { name: sub.planName, validTill, trial: sub.status === "trialing" } : null}

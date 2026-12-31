@@ -2,7 +2,7 @@
 
 import { ImageSlot } from "@/components/forms/image-slot";
 import { BRAND_IMAGE_TYPES, IMAGE_TYPES, UPLOAD_MAX_BYTES } from "@bms-carvolf/core/lib/images";
-import { BRAND_ASSET_LABELS, BRAND_ASSET_SLOTS, type BrandAssets, type BrandAssetSlot } from "@bms-carvolf/core/features/platform/branding/assets";
+import { BRAND_ASSET_LABELS, BRAND_ASSET_SLOTS, DEFAULT_GARAGE_COVER, type BrandAssets, type BrandAssetSlot } from "@bms-carvolf/core/features/platform/branding/assets";
 import { removeBrandAsset, uploadBrandAsset } from "@bms-carvolf/core/features/platform/branding/assets-actions";
 
 /** Built-in artwork shown when a slot has no upload. */
@@ -10,7 +10,7 @@ const BUILT_IN: Record<BrandAssetSlot, string | null> = {
   brandLogoLight: "/brand/carvolf-logo.svg",
   brandLogoDark: "/brand/carvolf-logo-white.svg",
   garageIcon: "/brand/carvolf-logo.svg",
-  garageCover: null,
+  garageCover: DEFAULT_GARAGE_COVER,
 };
 
 /** Console → Branding → Brand Assets. Editable by a Super Admin only. */

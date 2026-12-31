@@ -54,9 +54,10 @@ function SectionTitle({ icon: Icon, children }: { icon: React.ComponentType<{ cl
   );
 }
 
-/** Top of the profile: icon, name, tagline, Garage ID, status, city, the customer rating and the plan. */
+/** Top of the profile: cover, icon, name, tagline, Garage ID, status, city, the customer rating and the plan. */
 export function ProfileHero({
   garage: g,
+  cover,
   icon,
   city,
   plan,
@@ -64,6 +65,7 @@ export function ProfileHero({
   rating,
 }: {
   garage: Garage;
+  cover: string;
   icon: string;
   city: string | null;
   plan: { name: string; validTill: Date | string | null; trial: boolean } | null;
@@ -116,7 +118,10 @@ export function ProfileHero({
     </div>
   );
   return (
-    <Card className="gap-0 py-0">
+    <Card className="gap-0 overflow-hidden py-0">
+      {/* Shown whole at 4:1: the default artwork has lettering close to every edge. */}
+      {/* eslint-disable-next-line @next/next/no-img-element -- garage cover from storage */}
+      <img src={cover} alt="" className="aspect-4/1 w-full object-cover" />
       <div className="flex flex-col gap-4 p-4 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
           <div className="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-card border border-border bg-card p-3 sm:size-28">
