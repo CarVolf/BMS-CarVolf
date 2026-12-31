@@ -63,6 +63,20 @@ Better Auth 1.7 (`apps/garage/src/server/auth/auth.ts`), one instance per deploy
 | MFA mandatory for Super Admins | Yes, for every console account |
 | Recent authentication for sensitive operations | Password re-entry for MFA set-up and password change; console sessions expire after 30 idle minutes. Not required per operation (e.g. erase garage asks for the garage code, not the password) | Partial |
 
+## Customers (off, not released)
+
+Car owners sign in with a mobile number and one-time code through a separate Better Auth instance
+(`docs/architecture/customer-api-v1.md` §2 in CarVolf/API-CarVolf).
+
+| Requirement | How it is met |
+|---|---|
+| Code storage | HMAC-SHA256 of number and code, keyed from `CUSTOMER_AUTH_SECRET`; the number beside it is hashed too |
+| Single use, wrong tries | Row lock while checking; 5 wrong tries, 5 minutes. Holds for simultaneous requests (tested) |
+| Guessing across codes | 10 checks an hour per number, whatever code they are for |
+| SMS flooding and cost | 3 codes in 10 minutes and 8 a day per number, 20 in 15 minutes per IP |
+| Enumeration | Asking for a code answers the same for every number; one message for wrong, used, expired and locked codes |
+| Session | 30 days from the last day of use, bearer only, ended by sign-out or account deletion |
+
 ## Open items
 
 - F-19: self-service reset is built and switches on by itself once `RESEND_API_KEY` and `EMAIL_FROM`

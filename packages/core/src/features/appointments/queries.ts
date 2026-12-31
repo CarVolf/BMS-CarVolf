@@ -6,6 +6,7 @@ import { offsetOf, type ListParams } from "../../lib/list-params";
 import { registrationKey } from "../../lib/numbering";
 import { isUuid } from "../../lib/validation";
 import { db } from "../../server/db";
+import type { DbOrTx } from "../../server/db/types";
 import { parseBranchDetails } from "../branches/schemas";
 import { getVehicleOption } from "../check-in/queries";
 import { workLines, type AppointmentTab, type RegistrationTab } from "./schemas";
@@ -89,10 +90,10 @@ export async function appointmentStats(garageId: string, branchId: string) {
 }
 
 /** The branch's hours and the garage's coming holidays, to warn about a closed day. */
-export async function bookingCalendar(garageId: string, branchId: string) {
+export async function bookingCalendar(garageId: string, branchId: string, conn: DbOrTx = db) {
   const [[b], holidays] = await Promise.all([
-    db.select({ details: branch.details }).from(branch).where(and(eq(branch.id, branchId), eq(branch.garageId, garageId))),
-    db.select({ day: holiday.day, name: holiday.name }).from(holiday).where(inGarage(holiday, garageId, gte(holiday.day, sql`(now() at time zone 'Asia/Kolkata')::date`))),
+    conn.select({ details: branch.details }).from(branch).where(and(eq(branch.id, branchId), eq(branch.garageId, garageId))),
+    conn.select({ day: holiday.day, name: holiday.name }).from(holiday).where(inGarage(holiday, garageId, gte(holiday.day, sql`(now() at time zone 'Asia/Kolkata')::date`))),
   ]);
   return { hours: parseBranchDetails(b?.details).hours, holidays };
 }

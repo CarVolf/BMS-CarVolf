@@ -22,6 +22,9 @@ export const customerAccount = pgTable("customer_account", {
   /** E.164, proven by a one-time code. */
   phoneNumber: text().unique(),
   phoneNumberVerified: boolean().notNull().default(false),
+  /** When they agreed to CarVolf keeping and sharing their details, and which wording they saw. */
+  consentAt: tstz(),
+  consentVersion: text(),
   ...timestamps,
 });
 
@@ -88,6 +91,8 @@ export const customerAccountVehicle = pgTable(
     make: text().notNull(),
     model: text().notNull(),
     fuel: text().references(() => fuelMaster.code, { onDelete: "restrict", onUpdate: "cascade" }),
+    /** When it was added or last chosen. The latest is the current vehicle: shown first, and picked first when booking. */
+    currentSince: tstz().notNull().defaultNow(),
     ...timestamps,
   },
   (t) => [uniqueIndex("customer_account_vehicle_reg_uq").on(t.customerAccountId, t.registrationKey)],

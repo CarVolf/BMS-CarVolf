@@ -162,7 +162,7 @@ Vehicle first (since 17 Dec 2026). Garage roles see one list, **Vehicles** (`/ve
 ### 3.6 Garage Profile
 *`/garage` · `garage_profile` · owner*
 
-- **Sections:** Basic Information · Services Offered (chips) · Gallery (logo, cover, up to 10 photos) · Business Hours · Social & Links · Preferences (public listing, online bookings, WhatsApp, pick & drop).
+- **Sections:** Basic Information · Services Offered (chips) · Gallery (logo, cover, up to 10 photos) · Business Hours · Social & Links · Preferences (public listing, online bookings, service prices, WhatsApp, pick & drop).
 - **Side panel:** status, plan and validity, quick stats.
 - **Rules:** name, address, city/state and GSTIN changes go to CarVolf approval; other fields save directly.
 - **Data:** `garage`, `garage_change_request`, `attachment`.

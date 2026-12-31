@@ -97,3 +97,11 @@ describe("notificationHref", () => {
     expect(unreadLabel(1)).toBe("1 unread notification");
   });
 });
+
+describe("customer app notifications", () => {
+  it("open the request and the registration, for people who can see Appointments", () => {
+    expect(notificationHref({ type: "appointment_requested", entityType: "appointment", entityId: "a1" })).toBe("/appointments?tab=requests&appointment=a1");
+    expect(notificationHref({ type: "registration_requested", entityType: "customer_link", entityId: "l1" })).toBe("/appointments/registrations?registration=l1");
+    expect(notificationModule({ type: "appointment_requested", entityType: "appointment" })).toBe("appointments");
+  });
+});

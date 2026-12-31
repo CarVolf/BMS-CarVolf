@@ -218,13 +218,13 @@ These support `/api/v1` and the mobile apps. The full design, including what is 
 
 ### Appointments and the customer app
 
-Added in migration 0059. The plan is `docs/architecture/customer-app.md` at the repo root.
+Added in migrations 0059 and 0060. The plan is `docs/architecture/customer-app.md` at the repo root.
 
 | Table | Purpose |
 | --- | --- |
 | `appointment` | A visit booked ahead, by staff or in the customer app. Keeps the caller's name, mobile and vehicle as given; `customer_id`, `vehicle_id` and `job_id` are filled when known, at the latest when the vehicle arrives. `scheduled_for` is the time that stands, `requested_for` the one first asked for. |
 | `customer_link` | One car owner's registration with one garage. Only staff set `linked` and its `customer_id`, which has no foreign key so a backup restore can't cut the customer's access. |
-| `customer_account_vehicle` | The car owner's own vehicles, across garages |
+| `customer_account_vehicle` | The car owner's own vehicles, across garages. The latest `current_since` is the one shown first. |
 | `customer_account`, `customer_session`, `customer_auth_account`, `customer_verification` | Car owners' sign-in, apart from staff. Nothing writes to them until CarVolf-API has the customer sign-in. |
 
 ---

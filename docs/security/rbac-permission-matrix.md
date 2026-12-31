@@ -72,6 +72,23 @@ default, and only a CarVolf Super Admin changes it (Garage Features; checked in
 `features/platform/features/actions.ts → applyModuleStateAction`). What it opens, Settings →
 Services, follows the Settings rights below.
 
+### Customer API (built 31 Dec 2026, off, not released)
+
+Car owners are a third identity, beside garage staff and console admins. They hold no role, right or
+module, and no staff check (`assertCan`, `getContext`) ever sees one
+(`docs/architecture/customer-api-v1.md` in CarVolf/API-CarVolf, where this code lives).
+
+| Rule | Where |
+|---|---|
+| A customer token opens only `/api/customer/v1`, and a staff token never does: separate Better Auth instance, secret and tables | `server/customer/auth.ts`; every route is tried both ways in `tests/integration/customer-api.test.ts` |
+| Bearer only; cookies are never read or set | `server/api/customer-handler.ts`, `tests/guardrails/api-customer-routes.test.ts` |
+| A customer reads and changes only their own account, vehicles, registrations and appointments. Someone else's id answers 404 | `features/customer-app` |
+| A garage can be seen and booked only if it is trial or active, has Online Bookings and the `appointments` module on, and has an active branch. By id too | `features/customer-app/garages.ts → findBookable` |
+| A customer can request and cancel. Only staff with `appointments/edit` confirm, decline or accept a registration | `features/appointments`, `features/customer-app/appointments.ts` |
+| A mobile number the garage already has gives no access. Customers never see garage records, `notes` or staff names | `features/customer-app/appointments.ts → own, view` |
+| Staff with `appointments/view` at the branch are notified of a request; those with it anywhere in the garage, of a registration | `features/notifications/notify.ts` |
+| Off unless `CUSTOMER_API_ENABLED=true` | `env.ts` |
+
 ### Restricted actions (enforced in code beyond the table)
 
 | Rule | Where |
