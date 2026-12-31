@@ -216,6 +216,17 @@ These support `/api/v1` and the mobile apps. The full design, including what is 
 | `outbox_event` | Transactional outbox, written in the business transaction and drained to push and realtime |
 | `push_delivery` | One push attempt per event per device |
 
+### Appointments and the customer app
+
+Added in migration 0061. The plan is `docs/architecture/customer-app.md` at the repo root.
+
+| Table | Purpose |
+| --- | --- |
+| `appointment` | A visit booked ahead, by staff or in the customer app. Keeps the caller's name, mobile and vehicle as given; `customer_id`, `vehicle_id` and `job_id` are filled when known, at the latest when the vehicle arrives. `scheduled_for` is the time that stands, `requested_for` the one first asked for. |
+| `customer_link` | One car owner's registration with one garage. Only staff set `linked` and its `customer_id`, which has no foreign key so a backup restore can't cut the customer's access. |
+| `customer_account_vehicle` | The car owner's own vehicles, across garages. The latest `current_since` is the one shown first. |
+| `customer_account`, `customer_session`, `customer_auth_account`, `customer_verification` | Car owners' sign-in, apart from staff. A customer is their verified email; `phone_number` is a contact detail nobody checks. Nothing writes to them until CarVolf-API has the customer sign-in. |
+
 ---
 
 ## 10. Planned tables (later releases)
@@ -224,7 +235,7 @@ Not in the schema yet, to avoid designing ahead of the screens:
 
 | Release | Tables |
 | --- | --- |
-| R2 Grow | `appointment`, `pickup_request` + `pickup_trip_event`, `lead` + `lead_activity`, `membership_plan` (platform templates) + `garage_membership_plan` + `membership` + `coupon` + `coupon_redemption`, `campaign` + `campaign_recipient`, `reminder`, `message_log` (WhatsApp/SMS/email with provider ids), `feedback` + `complaint`, `stock_transfer`, `report_run` + `report_schedule`, `staff_leave` |
+| R2 Grow | `pickup_request` + `pickup_trip_event`, `lead` + `lead_activity`, `membership_plan` (platform templates) + `garage_membership_plan` + `membership` + `coupon` + `coupon_redemption`, `campaign` + `campaign_recipient`, `reminder`, `message_log` (WhatsApp/SMS/email with provider ids), `feedback` + `complaint`, `stock_transfer`, `report_run` + `report_schedule`, `staff_leave` |
 | R3 | `ai_prediction`, `vehicle_health_score`, public booking tables, fleet/insurance integrations, white-label settings |
 
 ---

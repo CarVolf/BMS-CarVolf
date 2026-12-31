@@ -57,7 +57,7 @@ describe("garage profile", () => {
   it("parses stored profile with defaults", () => {
     const p = parseGarageProfile({ services: ["AC Service", "Rocket Repair"], preferences: { onlineBookings: true } });
     expect(p.services).toEqual(["AC Service"]);
-    expect(p.preferences).toEqual({ publicListing: true, onlineBookings: true, whatsapp: true, pickDrop: false });
+    expect(p.preferences).toEqual({ publicListing: true, onlineBookings: true, showPrices: false, whatsapp: true, pickDrop: false });
     expect(p.hours).toEqual(DEFAULT_HOURS);
   });
   it("counts days left, never negative", () => {

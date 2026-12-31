@@ -27,6 +27,8 @@ export const checkInSchema = z.object({
   advisorStaffId: optionalUuid,
   /** Set only after the user confirms starting a second open job for the vehicle. */
   allowSecondOpenJob: z.boolean().optional(),
+  /** The booking this vehicle arrived for: marked Checked In with the visit, in the same save. */
+  appointmentId: optionalUuid,
 });
 
 export type CheckInInput = z.input<typeof checkInSchema>;

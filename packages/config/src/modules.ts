@@ -33,6 +33,11 @@ export type ModuleDef = {
    * Admin (Garage Features) turns it on; never in navigation or role permissions.
    */
   feature?: boolean;
+  /**
+   * A screen on trial: a plan that lists it doesn't switch it on, only CarVolf turning it on for a
+   * garage (Garage Features) does. Lets a pilot start without every garage on the plan getting it.
+   */
+  optIn?: boolean;
   /** For a feature switch: the screen it sits on, so Garage Features lists it under that page. */
   parent?: string;
 };
@@ -52,7 +57,7 @@ export const MODULES = [
   // The garage's own services (Settings → Services) and adding them to Job Cards: off until a Super Admin turns it on (Garage Features).
   { key: "job_services", label: "Services", group: "service", href: "/job-sheets", release: 1, feature: true, parent: "job_sheets" },
   { key: "pick_drop", label: "Pick & Drop", group: "service", href: "/pick-drop", release: 2 },
-  { key: "appointments", label: "Appointments", group: "service", href: "/appointments", release: 2 },
+  { key: "appointments", label: "Appointments", group: "service", href: "/appointments", release: 1, optIn: true },
   { key: "workshop", label: "Workshop Monitor", group: "service", href: "/workshop", release: 3 },
 
   { key: "vehicles", label: "Vehicles", group: "operation", href: "/vehicles", release: 1 },
@@ -89,6 +94,10 @@ export const ALWAYS_ON: ModuleKey[] = MODULES.filter((m) => "alwaysOn" in m && m
 export const CURRENT_RELEASE = 1;
 /** Feature switches (see ModuleDef.feature). Only a Super Admin changes them in Garage Features. */
 export const FEATURE_KEYS: ModuleKey[] = MODULES.filter((m) => "feature" in m && m.feature).map((m) => m.key);
+/** Screens on trial (see ModuleDef.optIn). */
+export const OPT_IN_KEYS: ModuleKey[] = MODULES.filter((m) => "optIn" in m && m.optIn).map((m) => m.key);
+/** Whether a plan listing this module switches it on. */
+export const followsPlan = (key: string): boolean => !(OPT_IN_KEYS as string[]).includes(key);
 /** Screens people open: every module except feature switches. */
 export const SCREEN_MODULES = MODULES.filter((m) => !("feature" in m && m.feature));
 

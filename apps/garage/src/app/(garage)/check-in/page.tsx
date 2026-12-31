@@ -12,6 +12,7 @@ import { CheckInTable } from "@/features/check-in/check-in-table";
 import { NewCheckInButton } from "@/features/check-in/new-check-in";
 import { checkInStats, getCheckInPanel, getVehicleOption, listCheckIns } from "@bms-carvolf/core/features/check-in/queries";
 import { CHECK_IN_TABS, type CheckInTab } from "@bms-carvolf/core/features/check-in/schemas";
+import { getArrival } from "@bms-carvolf/core/features/appointments/queries";
 import { ListDetailWorkspace } from "@/components/layout/list-detail-workspace";
 import { staffOptions } from "@bms-carvolf/core/features/inspections/queries";
 import { jobProducts } from "@bms-carvolf/config/products";
@@ -34,14 +35,16 @@ export default async function CheckInPage({ searchParams }: { searchParams: Prom
   const g = ctx.garage.id;
   const canCreate = can(ctx.access, "check_in", "create");
 
-  const [{ rows, total }, stats, panel, staff, prefill] = await Promise.all([
+  const [{ rows, total }, stats, panel, staff, vehiclePrefill, arrival] = await Promise.all([
     listCheckIns(g, ctx.branch.id, params, tab),
     checkInStats(g, ctx.branch.id),
     jobId ? getCheckInPanel(g, jobId) : Promise.resolve(null),
     staffOptions(g),
     canCreate ? getVehicleOption(g, str(sp.vehicle)) : Promise.resolve(null),
+    canCreate && can(ctx.access, "appointments", "view") ? getArrival(g, ctx.branch.id, str(sp.appointment)) : Promise.resolve(null),
   ]);
   const now = new Date();
+  const prefill = arrival?.vehicle ?? vehiclePrefill;
 
   return (
     <>
@@ -55,7 +58,9 @@ export default async function CheckInPage({ searchParams }: { searchParams: Prom
             <NewCheckInButton
               lines={jobProducts(ctx.branchProducts ?? [])}
               staff={staff}
+              key={arrival?.id ?? "new"}
               prefill={prefill}
+              arrival={arrival}
               defaultAdvisorId={ctx.staff.id}
               defaultOpen={sp.new === "1"}
               can={{ createCustomer: can(ctx.access, "customers", "create"), createVehicle: can(ctx.access, "vehicles", "create") }}

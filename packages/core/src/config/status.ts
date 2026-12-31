@@ -23,6 +23,24 @@ export const jobStage = {
   cancelled: { label: "Cancelled", color: "neutral" },
 } as const satisfies Record<string, { label: string; color: TagColor }>;
 
+/** A booking (appointment.status), from request to arrival. */
+export const appointmentStatus = {
+  requested: { label: "Requested", color: "warning" },
+  confirmed: { label: "Confirmed", color: "info" },
+  checked_in: { label: "Checked In", color: "success" },
+  declined: { label: "Declined", color: "error" },
+  cancelled: { label: "Cancelled", color: "neutral" },
+  no_show: { label: "No Show", color: "neutral" },
+} as const satisfies Record<string, { label: string; color: TagColor }>;
+
+/** A car owner's registration from the CarVolf app (customer_link.status). */
+export const registrationStatus = {
+  requested: { label: "New", color: "warning" },
+  linked: { label: "Accepted", color: "success" },
+  declined: { label: "Declined", color: "error" },
+  revoked: { label: "Removed", color: "neutral" },
+} as const satisfies Record<string, { label: string; color: TagColor }>;
+
 /** Job card lifecycle (work_order.status). */
 export const workOrderStatus = {
   received: { label: "Received", color: "neutral" },

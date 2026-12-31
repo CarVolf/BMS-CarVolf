@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+/*
+ * CarVolf customer app. Brand yellow with near-black on it, white surfaces, pill buttons and fields, and
+ * the Indian number plate as the signature. This app only: the garage and console keep Ghost-UI.
+ * Yellow is a fill, never text, a link or a thin icon on a light surface (1.4:1 there).
+ */
+@theme {
+  --color-*: initial;
+  --color-brand: #ffd600;
+  --color-brand-hover: #f2cb00;
+  --color-ink: #161616;
+  --color-soft: #5b5b57;
+  --color-surface: #ffffff;
+  --color-canvas: #f7f7f4;
+  --color-muted: #ededea;
+  --color-line: #e0e0db;
+  --color-line-strong: #8c8c86;
+  --color-good: #0b6b3e;
+  --color-good-soft: #e3f5eb;
+  --color-warn: #8a4b00;
+  --color-warn-soft: #fdeedd;
+  --color-bad: #b42318;
+  --color-bad-soft: #fdeceb;
+  --color-plate: #1c4fa0;
+  --font-sans: var(--font-sj-pro), system-ui, sans-serif;
+  --radius-card: 16px;
+}
+
+@layer base {
+  html { background: var(--color-surface); color: var(--color-ink); font-family: var(--font-sans); }
+  body { font-size: 15px; line-height: 22px; }
+  h1, h2, h3 { font-weight: 600; text-wrap: balance; }
+  button, [role="combobox"], label:has(input) { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--color-ink); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+}
+
+@layer components {
+  .btn { display: inline-flex; min-height: 52px; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; padding: 0 24px; font-size: 17px; font-weight: 600; background: var(--color-brand); color: var(--color-ink); transition: background-color 120ms; }
+  .btn:hover { background: var(--color-brand-hover); }
+  .btn:disabled { background: var(--color-muted); color: var(--color-soft); cursor: default; }
+  .btn-outline { min-height: 46px; background: var(--color-surface); border: 1px solid var(--color-ink); font-size: 15px; }
+  .btn-outline:hover { background: var(--color-canvas); }
+  .btn-danger { min-height: 46px; background: var(--color-bad); color: var(--color-surface); font-size: 15px; }
+  .btn-danger:hover { background: var(--color-bad); }
+  .field { display: flex; width: 100%; min-height: 50px; align-items: center; gap: 10px; border: 1px solid var(--color-line-strong); border-radius: 999px; background: var(--color-surface); padding: 0 20px; font-size: 16px; text-align: left; }
+  .field:focus-within, .field:focus-visible { outline: 3px solid var(--color-brand); outline-offset: 0; border-color: var(--color-ink); }
+  .field[aria-invalid="true"], .field:has([aria-invalid="true"]) { border-color: var(--color-bad); }
+  .field input { min-width: 0; flex: 1; outline: none; background: transparent; }
+  .card { border: 1px solid var(--color-line); border-radius: var(--radius-card); background: var(--color-surface); padding: 16px; }
+  .chip { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; border: 1px solid var(--color-line-strong); border-radius: 999px; background: var(--color-surface); padding: 0 16px; font-weight: 500; white-space: nowrap; }
+  .chip:has(:checked) { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-surface); }
+  .chip:has(:focus-visible), .tick:has(:focus-visible) { outline: 3px solid var(--color-ink); outline-offset: 2px; }
+  .chip:has(:disabled) { background: var(--color-muted); border-color: var(--color-line); color: var(--color-soft); text-decoration: line-through; cursor: default; }
+  .num { font-variant-numeric: tabular-nums; }
+}

@@ -4,7 +4,7 @@ import { garage, garageModuleOverride, garageSubscription, planModule } from "@b
 import type { Tx } from "@/server/db/types";
 import { logPlatformActivity } from "@/server/platform-audit";
 import type { PlatformContext } from "@/server/auth/session";
-import { moduleDef, type ModuleKey } from "@bms-carvolf/config/modules";
+import { followsPlan, moduleDef, type ModuleKey } from "@bms-carvolf/config/modules";
 import { applyStockTracking } from "@bms-carvolf/core/features/settings/stock-tracking";
 
 /*
@@ -67,7 +67,7 @@ export async function applyModuleState(
     const planId = planOf.get(g.id);
     for (const key of input.moduleKeys) {
       const has = current.get(`${g.id}|${key}`);
-      const planOn = planId ? inPlan.has(`${planId}|${key}`) : false;
+      const planOn = planId && followsPlan(key) ? inPlan.has(`${planId}|${key}`) : false;
       if (input.target === "plan" || planOn === (input.target === "on")) {
         if (has !== undefined) toDelete.push({ garageId: g.id, moduleKey: key });
       } else if (has !== (input.target === "on")) {

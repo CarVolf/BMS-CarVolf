@@ -32,8 +32,7 @@ garage switched them on). Anything not granted is denied (`can()` returns false;
 modules or rights in stored role JSON are dropped by `sanitizePermissions`).
 
 Rights: **V** view · **C** create · **E** edit · **D** delete · **X** export · **S** settings · **—** none.
-Release-1 screens only. Later-release modules (notifications, pick & drop, appointments,
-workshop, leads, documents, campaigns, feedback, membership, AI, activity logs) carry
+Release-1 screens only. Later-release modules (notifications, pick & drop, workshop, leads, documents, campaigns, feedback, membership, AI, activity logs) carry
 the same template rights but have no screens yet.
 
 | Module | Garage Admin | General Manager | Technician | Bodyshop Technician | Inventory Manager | CCO |
@@ -41,6 +40,7 @@ the same template rights but have no screens yet.
 | Overview (`dashboard`) | VCEDXS | VCEX | — | — | — | V |
 | Check-In (`check_in`) | VCEDXS | VCEX | — | — | — | VCE |
 | Inspections (`inspections`) | VCEDXS | VCEX | VE | VE | — | VCE |
+| Appointments (`appointments`) | VCEDXS | VCEX | — | — | — | VCE |
 | Estimates (`estimates`) | VCEDXS | VCEX | — | — | — | VCE |
 | Job Cards (`job_sheets`) | VCEDXS | VCEX | VE | VE | V | VC |
 | Quality Control (`qc`) | VCEDXS | VCEX | — | — | — | — |
@@ -60,10 +60,37 @@ the same template rights but have no screens yet.
 | Settings (`settings`) | VCEDXS | V | — | — | — | — |
 | Plan Details (`subscription`) | VCEDXS | V | — | — | — | — |
 
+**Appointments is on trial** (`optIn` in `packages/config/src/modules.ts`): a plan that lists it doesn't switch it
+on. It appears only for a garage where CarVolf turned it on in Garage Features. Accepting a registration from the
+customer app needs `appointments/edit`, plus `customers/create` to add a new customer and `vehicles/create` to add
+their vehicle. Linking gives that customer sight of the record's visits, so only staff do it; a matching email
+or mobile number is shown as a hint, and the email itself isn't shown. Opening the visit still needs `check_in/create` or `job_sheets/create`. Customers are a
+separate identity (`customer_account`) and never resolve to a staff `user`.
+
 Feature switch `job_services` (Services) carries no role rights: it is on or off per garage, off by
 default, and only a CarVolf Super Admin changes it (Garage Features; checked in
 `features/platform/features/actions.ts → applyModuleStateAction`). What it opens, Settings →
 Services, follows the Settings rights below.
+
+### Customer API (built 31 Dec 2026, off, not released)
+
+Car owners are a third identity, beside garage staff and console admins. They hold no role, right or
+module, and no staff check (`assertCan`, `getContext`) ever sees one
+(`docs/architecture/customer-api-v1.md` in CarVolf/API-CarVolf, where this code lives).
+
+| Rule | Where |
+|---|---|
+| A customer token opens only `/api/customer/v1`, and a staff token never does: separate Better Auth instance, secret and tables | `server/customer/auth.ts`; every route is tried both ways in `tests/integration/customer-api.test.ts` |
+| The verified email is the customer, proven by an emailed code or by Google. The mobile number is unchecked, may be shared, and never signs anyone in, finds an account or shows a record | `server/customer/identity.ts`, `google.ts`, `codes.ts`; `tests/guardrails/api-customer-routes.test.ts` |
+| Until a name, a mobile number and consent are saved, only `/me` and sign-out answer | `server/api/customer-handler.ts → customerRoute` |
+| Bearer only; cookies are never read or set | `server/api/customer-handler.ts`, `tests/guardrails/api-customer-routes.test.ts` |
+| A customer reads and changes only their own account, vehicles, registrations and appointments. Someone else's id answers 404 | `features/customer-app` |
+| A garage can be seen and booked only if it is trial or active, has Online Bookings and the `appointments` module on, and has an active branch. By id too | `features/customer-app/garages.ts → findBookable` |
+| A customer can request and cancel. Only staff with `appointments/edit` confirm, decline or accept a registration | `features/appointments`, `features/customer-app/appointments.ts` |
+| A mobile number or email the garage already has gives no access, and signing in links nothing. Customers never see garage records, `notes` or staff names | `features/customer-app/appointments.ts → own, view` |
+| A service price leaves the server only while the garage has Service Prices on (Garage Profile, off by default) | `features/customer-app/garages.ts → serviceView` |
+| Staff with `appointments/view` at the branch are notified of a request; those with it anywhere in the garage, of a registration | `features/notifications/notify.ts` |
+| Off unless `CUSTOMER_API_ENABLED=true` | `env.ts` |
 
 ### Restricted actions (enforced in code beyond the table)
 

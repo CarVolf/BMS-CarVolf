@@ -7,8 +7,8 @@ import { ALERT_EVENTS, type AlertEvent, type AlertSettings } from "../settings/s
  * Pure notification rules shared by the emitter, the bell and their tests (no DB, no server-only).
  */
 
-/** Feed events. The alert settings cover ALERT_EVENTS; RWR has no setting and is always on. */
-export type NotifyEvent = AlertEvent | "rwr";
+/** Feed events. The alert settings cover ALERT_EVENTS; the others have no setting and are always on. */
+export type NotifyEvent = AlertEvent | "rwr" | "appointment_requested" | "registration_requested";
 export type Severity = "info" | "warning" | "critical";
 
 export function isSeverity(value: string): value is Severity {
@@ -84,6 +84,10 @@ export function notificationHref(n: { type: string; entityType: string | null; e
       return `/inventory/purchase-orders/${id}`;
     case "stock":
       return "/inventory/part-in";
+    case "appointment":
+      return `/appointments?tab=requests&appointment=${id}`;
+    case "customer_link":
+      return `/appointments/registrations?registration=${id}`;
     default:
       return null;
   }
@@ -107,6 +111,9 @@ export function notificationModule(n: { type: string; entityType: string | null 
     case "purchase_order":
     case "stock":
       return "inventory";
+    case "appointment":
+    case "customer_link":
+      return "appointments";
     default:
       return null;
   }
