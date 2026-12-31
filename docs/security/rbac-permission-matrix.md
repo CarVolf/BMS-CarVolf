@@ -81,12 +81,14 @@ module, and no staff check (`assertCan`, `getContext`) ever sees one
 | Rule | Where |
 |---|---|
 | A customer token opens only `/api/customer/v1`, and a staff token never does: separate Better Auth instance, secret and tables | `server/customer/auth.ts`; every route is tried both ways in `tests/integration/customer-api.test.ts` |
+| The verified email is the customer, proven by an emailed code or by Google. The mobile number is unchecked, may be shared, and never signs anyone in, finds an account or shows a record | `server/customer/identity.ts`, `google.ts`, `codes.ts`; `tests/guardrails/api-customer-routes.test.ts` |
+| Until a name, a mobile number and consent are saved, only `/me` and sign-out answer | `server/api/customer-handler.ts → customerRoute` |
 | Bearer only; cookies are never read or set | `server/api/customer-handler.ts`, `tests/guardrails/api-customer-routes.test.ts` |
 | A customer reads and changes only their own account, vehicles, registrations and appointments. Someone else's id answers 404 | `features/customer-app` |
 | A garage can be seen and booked only if it is trial or active, has Online Bookings and the `appointments` module on, and has an active branch. By id too | `features/customer-app/garages.ts → findBookable` |
-| A service price leaves the server only while the garage has Service Prices on (Garage Profile, off by default) | `features/customer-app/garages.ts → serviceView` |
 | A customer can request and cancel. Only staff with `appointments/edit` confirm, decline or accept a registration | `features/appointments`, `features/customer-app/appointments.ts` |
-| An email or mobile number the garage already has gives no access. Customers never see garage records, `notes` or staff names | `features/customer-app/appointments.ts → own, view` |
+| A mobile number or email the garage already has gives no access, and signing in links nothing. Customers never see garage records, `notes` or staff names | `features/customer-app/appointments.ts → own, view` |
+| A service price leaves the server only while the garage has Service Prices on (Garage Profile, off by default) | `features/customer-app/garages.ts → serviceView` |
 | Staff with `appointments/view` at the branch are notified of a request; those with it anywhere in the garage, of a registration | `features/notifications/notify.ts` |
 | Off unless `CUSTOMER_API_ENABLED=true` | `env.ts` |
 
