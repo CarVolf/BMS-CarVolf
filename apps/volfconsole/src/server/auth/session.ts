@@ -45,7 +45,8 @@ export const BRANCH_COOKIE = "cv_branch";
 export const SUPPORT_COOKIE = "cv_support";
 
 export type AppContext = {
-  user: { id: string; name: string; email: string };
+  /** `image`: the profile photo's URL, null when none is uploaded. */
+  user: { id: string; name: string; email: string; image?: string | null };
   /** Signed in with a temporary password from CarVolf: only /change-password is open until it's replaced. */
   mustChangePassword: boolean;
   /**
@@ -124,7 +125,7 @@ async function loadContextFresh(): Promise<AppContext | null> {
           .innerJoin(garage, eq(staff.garageId, garage.id))
           .where(and(eq(staff.userId, userId), eq(staff.status, "active"), isNull(staff.deletedAt), isNull(garage.deletedAt)))
           .orderBy(asc(garage.name)),
-    db.select({ mustChangePassword: user.mustChangePassword, twoFactorEnabled: user.twoFactorEnabled }).from(user).where(eq(user.id, userId)),
+    db.select({ image: user.image, mustChangePassword: user.mustChangePassword, twoFactorEnabled: user.twoFactorEnabled }).from(user).where(eq(user.id, userId)),
     db
       .select({ app: sessionRow.app, createdAt: sessionRow.createdAt, expiresAt: sessionRow.expiresAt })
       .from(sessionRow)
@@ -133,7 +134,8 @@ async function loadContextFresh(): Promise<AppContext | null> {
   if (!sessionUsable(sessionPolicy(surface), live)) return null;
 
   const base: AppContext = {
-    user: { id: userId, name, email },
+    // The photo is read from the table too, so a new or removed one shows at once.
+    user: { id: userId, name, email, image: flags?.image ?? null },
     mustChangePassword: flags?.mustChangePassword ?? false,
     // Read from the table, like the password flag, so finishing set-up opens the app at once.
     mustSetUpMfa: sessionPolicy(surface).mfa === "required" && !(flags?.twoFactorEnabled ?? false),

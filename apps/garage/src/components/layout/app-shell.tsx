@@ -22,8 +22,8 @@ type Props = {
   /** Replaces the plain `context` label in the top bar, e.g. the garage name with a branch menu. */
   contextMenu?: React.ReactNode;
   groups: NavGroup[];
-  /** `profileHref` adds My Profile to the profile menu. */
-  user: { name: string; subtitle: string; profileHref?: string };
+  /** `image` is the profile photo; `profileHref` adds My Profile to the profile menu. */
+  user: { name: string; image?: string | null; subtitle: string; profileHref?: string };
   /** Under the garage name in the sidebar below 1024px, e.g. the branch switcher. */
   switcher?: React.ReactNode;
   /** Beside the logo (sidebar) and in the phone top bar, e.g. the notifications bell. */
