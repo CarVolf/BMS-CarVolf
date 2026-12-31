@@ -11,7 +11,7 @@ import { PointsInput } from "@/components/forms/points-input";
 import { FormSelect } from "@/components/forms/fields";
 import { lineOptions, SOURCE_OPTIONS, VehiclePicker, VehicleSearch, type Can } from "@/features/check-in/new-check-in";
 import type { JobProductKey } from "@bms-carvolf/config/products";
-import { CustomerVehicleForm } from "@/features/customers/customer-vehicle-form";
+import { CustomerVehicleForm, type CustomerVehicleStarter } from "@/features/customers/customer-vehicle-form";
 import type { CustomerVehicleResult } from "@bms-carvolf/core/features/customers/customer-vehicle-schema";
 import type { VehicleMasterOptions } from "@bms-carvolf/core/features/master/vehicle-master";
 import type { LocationOptions } from "@bms-carvolf/core/features/master/locations";
@@ -178,12 +178,14 @@ export function FindVehicle({
   can,
   onDirtyChange,
   footer,
+  starter,
 }: Pick<VisitProps, "master" | "locations" | "can"> & {
   visit: Visit;
   error?: string;
   onDirtyChange: (dirty: boolean) => void;
   /** Register New Vehicle's buttons. */
   footer: (saving: boolean) => ReactNode;
+  starter?: CustomerVehicleStarter | null;
 }) {
   return (
     <>
@@ -198,6 +200,7 @@ export function FindVehicle({
       {master && locations ? (
         <CustomerVehicleForm
           id="job-card-register-vehicle"
+          starter={starter}
           vehicleFirst
           master={master}
           locations={locations}

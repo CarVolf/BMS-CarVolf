@@ -18,6 +18,11 @@ describe("enabledModules", () => {
     expect(mods).toContain("inventory");
   });
 
+  it("leaves a screen on trial off until CarVolf turns it on for the garage, whatever the plan says", () => {
+    expect(enabledModules(["customers", "appointments"])).not.toContain("appointments");
+    expect(enabledModules(["customers"], [{ moduleKey: "appointments", enabled: true }])).toContain("appointments");
+  });
+
   it("ignores unknown module keys", () => {
     expect(enabledModules(["nope"], [{ moduleKey: "also_nope", enabled: true }])).not.toContain("nope");
   });

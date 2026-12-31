@@ -13,6 +13,7 @@ import { fieldErrorsFrom, type ActionResult } from "../../lib/action";
 import { checkInVehicle, findOpenJob, JobError, lockJob, returnWithoutRepair, setJobStage } from "../jobs/service";
 import { InspectionError, startInspection } from "../inspections/service";
 import { startInspectionSchema, type StartInspectionInput } from "../inspections/schemas";
+import { arriveForAppointment } from "../appointments/service";
 import { searchVehicles } from "./queries";
 import { checkInSchema, rwrSchema, type CheckInInput, type CheckInVehicleOption, type RwrInput } from "./schemas";
 
@@ -73,19 +74,21 @@ export async function checkIn(input: CheckInInput): Promise<ActionResult<CheckIn
       if (open) return { ok: true, data: { openJob: { jobNumber: open.jobNumber } } };
     }
 
-    const r = await db.transaction((tx) =>
-      checkInVehicle(tx, ctx, {
+    const r = await db.transaction(async (tx) => {
+      const visit = await checkInVehicle(tx, ctx, {
         branchId: ctx.branch.id,
         customerId: veh.customerId,
         vehicleId: veh.id,
-        source: v.source,
+        source: v.appointmentId ? "appointment" : v.source,
         productKey: v.productKey,
         complaint: v.complaint,
         odometerIn: v.odometerIn,
         advisorStaffId: v.advisorStaffId ?? null,
         allowSecondOpenJob: v.allowSecondOpenJob,
-      }),
-    );
+      });
+      if (v.appointmentId) await arriveForAppointment(tx, ctx, v.appointmentId, { jobId: visit.id, jobNumber: visit.jobNumber, vehicleId: veh.id, customerId: veh.customerId });
+      return visit;
+    });
     emailAfterResponse(() => emailJobUpdate(ctx.garage.id, "checked_in", { jobId: r.id }));
     const message = r.reopenedFrom ? `Checked in as ${r.jobNumber}. Linked to the earlier RWR visit ${r.reopenedFrom}.` : `Checked in as ${r.jobNumber}.`;
     return { ok: true, data: r, message };

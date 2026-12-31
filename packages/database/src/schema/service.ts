@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { boolean, check, index, integer, jsonb, pgTable, smallint, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import {
+  appointmentStatus,
   broughtByRelation,
   deliveryStatus,
   estimateStatus,
@@ -27,6 +28,7 @@ import {
 import { idempotencyKey, money, pk, qty, rateBp, rowVersion, timestamps, tstz } from "./_columns";
 import { user } from "./auth";
 import { customer, vehicle } from "./crm";
+import { customerLink } from "./customer-identity";
 import { part } from "./inventory";
 import { bay, branch, garage, garageService, staff } from "./tenancy";
 
@@ -93,6 +95,63 @@ export const job = pgTable(
     index("job_vehicle_idx").on(t.vehicleId, t.checkedInAt),
     index("job_customer_idx").on(t.customerId, t.checkedInAt),
     uniqueIndex("job_garage_idempotency_uq").on(t.garageId, t.idempotencyKey).where(sql`${t.idempotencyKey} is not null`),
+  ],
+);
+
+/**
+ * A visit booked ahead, by staff for a caller or by a customer in the CarVolf app. Who is coming and
+ * the vehicle are kept as given, because a caller may not be a customer yet; the garage's own records
+ * are linked when it knows them, at the latest when the vehicle arrives and the job opens.
+ */
+export const appointment = pgTable(
+  "appointment",
+  {
+    id: pk(),
+    garageId: garageId(),
+    branchId: uuid()
+      .notNull()
+      .references(() => branch.id, { onDelete: "restrict" }),
+    status: appointmentStatus().notNull().default("requested"),
+    /** staff or customer_app. */
+    bookedVia: text().notNull().default("staff"),
+    customerLinkId: uuid().references(() => customerLink.id, { onDelete: "set null" }),
+    customerId: uuid().references(() => customer.id, { onDelete: "restrict" }),
+    vehicleId: uuid().references(() => vehicle.id, { onDelete: "restrict" }),
+    contactName: text().notNull(),
+    /** E.164, like customer.phone. */
+    contactPhone: text().notNull(),
+    registrationNo: text(),
+    /** "Maruti Swift VXi", as given. */
+    vehicleName: text(),
+    /** Services picked from the garage's list, by name; empty when the problem is described instead. */
+    services: text().array().notNull().default([]),
+    problem: text(),
+    /** What was asked for first. */
+    requestedFor: tstz().notNull(),
+    /** The time that stands now: the requested one until the garage confirms or moves it. */
+    scheduledFor: tstz().notNull(),
+    confirmedAt: tstz(),
+    /** When it was declined, cancelled, checked in or marked a no-show, and why where one is given. */
+    closedAt: tstz(),
+    closedReason: text(),
+    /** staff or customer, for a cancelled one. */
+    closedBy: text(),
+    /** For the garage only; never shown to the customer. */
+    notes: text(),
+    jobId: uuid().references(() => job.id, { onDelete: "set null" }),
+    idempotencyKey: idempotencyKey(),
+    createdBy: text().references(() => user.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [
+    check("appointment_booked_via_check", sql`${t.bookedVia} in ('staff', 'customer_app')`),
+    index("appointment_branch_status_idx").on(t.garageId, t.branchId, t.status, t.scheduledFor),
+    index("appointment_link_idx").on(t.customerLinkId),
+    index("appointment_customer_idx").on(t.customerId),
+    index("appointment_vehicle_idx").on(t.vehicleId),
+    // One visit comes from at most one appointment.
+    uniqueIndex("appointment_job_uq").on(t.jobId).where(sql`${t.jobId} is not null`),
+    uniqueIndex("appointment_garage_idempotency_uq").on(t.garageId, t.idempotencyKey).where(sql`${t.idempotencyKey} is not null`),
   ],
 );
 

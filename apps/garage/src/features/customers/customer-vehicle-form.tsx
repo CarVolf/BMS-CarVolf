@@ -61,7 +61,12 @@ const EMPTY: CustomerVehicleInput = {
   vehicle: { vin: "", registrationNo: "", make: "", model: "", variant: "", variantId: "", fuel: "" as never, engineNo: "", transmission: "", colour: "", year: "", odometerKm: "" },
 };
 
+/** What an appointment already says about a new customer and their vehicle. */
+export type CustomerVehicleStarter = { name: string; phone: string; registrationNo: string | null };
+
 export type CustomerVehicleFormProps = {
+  /** Typed in for the person to check, not saved until they do. */
+  starter?: CustomerVehicleStarter | null;
   master: VehicleMasterOptions;
   locations: LocationOptions;
   /** Start with this customer picked (Add Vehicle from a customer's profile). */
@@ -112,11 +117,18 @@ function Section({ title, description, action, compact, children }: { title: str
  * Customers, Check-In, Job Card, Invoice). The customer name searches existing customers
  * first; picking one adds only the vehicle to them.
  */
-export function CustomerVehicleForm({ master, locations, initialCustomer = null, canCreateCustomer, onSaved, footer, onDirtyChange, compact, vehicleFirst = false, id = "customer-vehicle-form" }: CustomerVehicleFormProps) {
+export function CustomerVehicleForm({ master, locations, initialCustomer = null, starter = null, canCreateCustomer, onSaved, footer, onDirtyChange, compact, vehicleFirst = false, id = "customer-vehicle-form" }: CustomerVehicleFormProps) {
   const [pending, startTransition] = useTransition();
   const form = useForm<CustomerVehicleInput>({
     resolver: zodResolver(customerVehicleSchema, undefined, { raw: true }) as never,
-    defaultValues: { ...EMPTY, existingCustomerId: initialCustomer?.id ?? "" },
+    defaultValues: {
+      ...EMPTY,
+      existingCustomerId: initialCustomer?.id ?? "",
+      ...(starter && {
+        customer: { ...(EMPTY.customer as object), name: starter.name, phone: starter.phone.slice(-10) } as CustomerVehicleInput["customer"],
+        vehicle: { ...EMPTY.vehicle, registrationNo: starter.registrationNo ?? "" },
+      }),
+    },
   });
   const { register, handleSubmit, setValue, setError, control, formState } = form;
   const errors = formState.errors as FieldErrors<CustomerVehicleInput>;

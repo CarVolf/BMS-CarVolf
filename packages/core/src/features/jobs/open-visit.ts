@@ -7,6 +7,7 @@ import type { Tx } from "../../server/db/types";
 import { assertCan, ForbiddenError, type GarageContext } from "../../server/auth/session";
 import { lockVehicleOwner, OwnershipError, transferOwnership } from "../vehicles/ownership";
 import type { BroughtByRelation, Party } from "../job-sheets/create-schema";
+import { arriveForAppointment } from "../appointments/service";
 import { checkInVehicle, findOpenJob, type CheckInInput } from "./service";
 
 /*
@@ -24,6 +25,8 @@ export type VisitValues = {
   complaint: string;
   advisorStaffId?: string;
   allowSecondOpenJob?: boolean;
+  /** The booking it arrived for. */
+  appointmentId?: string;
   party?: Party;
   expectedOwnerId?: string;
   partyCustomerId?: string;
@@ -133,16 +136,18 @@ export async function openVisit(tx: Tx, ctx: GarageContext, plan: VisitPlan, v: 
     const now = await lockVehicleOwner(tx, ctx.garage.id, veh.id);
     if (!now || now.customerId !== veh.customerId) throw new OwnershipError(OWNER_CHANGED.message);
   }
-  return checkInVehicle(tx, ctx, {
+  const visit = await checkInVehicle(tx, ctx, {
     branchId: ctx.branch.id,
     customerId: plan.customerId,
     broughtBy: plan.broughtBy,
     vehicleId: veh.id,
-    source: v.source,
+    source: v.appointmentId ? "appointment" : v.source,
     productKey: v.productKey,
     complaint: v.complaint,
     odometerIn: v.odometerIn,
     advisorStaffId: v.advisorStaffId ?? null,
     allowSecondOpenJob: v.allowSecondOpenJob,
   });
+  if (v.appointmentId) await arriveForAppointment(tx, ctx, v.appointmentId, { jobId: visit.id, jobNumber: visit.jobNumber, vehicleId: veh.id, customerId: plan.customerId });
+  return visit;
 }

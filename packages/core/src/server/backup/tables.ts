@@ -53,6 +53,7 @@ export const BACKUP_TABLES: Record<string, Entry> = {
   // Service
   job: { mode: "restore", scope: G },
   job_event: { mode: "restore", scope: G },
+  appointment: { mode: "restore", scope: G },
   inspection: { mode: "restore", scope: G },
   inspection_item: { mode: "restore", scope: child("inspection_id", "inspection") },
   estimate: { mode: "restore", scope: G },
@@ -98,6 +99,8 @@ export const BACKUP_TABLES: Record<string, Entry> = {
   support_grant: { mode: "skip", why: "platform" },
   directory_grant: { mode: "skip", why: "platform" },
   support_access_code: { mode: "skip", why: "platform" },
+  // The customer app's registrations: a restore must not undo or redo who may see what.
+  customer_link: { mode: "skip", why: "platform" },
   // Runtime state
   notification: { mode: "skip", why: "runtime" },
   outbox_event: { mode: "skip", why: "runtime" },
@@ -116,6 +119,11 @@ export const BACKUP_TABLES: Record<string, Entry> = {
   two_factor: { mode: "skip", why: "auth" },
   device: { mode: "skip", why: "auth" },
   rate_limit: { mode: "skip", why: "auth" },
+  customer_account: { mode: "skip", why: "auth" },
+  customer_session: { mode: "skip", why: "auth" },
+  customer_auth_account: { mode: "skip", why: "auth" },
+  customer_verification: { mode: "skip", why: "auth" },
+  customer_account_vehicle: { mode: "skip", why: "auth" },
   // Platform masters and console tables, shared by every garage
   platform_role: { mode: "skip", why: "global" },
   platform_admin: { mode: "skip", why: "global" },

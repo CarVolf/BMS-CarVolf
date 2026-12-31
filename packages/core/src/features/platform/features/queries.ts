@@ -6,7 +6,7 @@ import { db } from "../../../server/db";
 import { branch, city, garage, garageProduct, garageModuleOverride, garageSubscription, plan, planModule, user } from "@bms-carvolf/database/schema";
 import type { DbOrTx } from "../../../server/db/types";
 import { enabledModules } from "@bms-carvolf/authorization/access";
-import { ALWAYS_ON, MODULES, isModuleKey, type ModuleKey } from "@bms-carvolf/config/modules";
+import { followsPlan, ALWAYS_ON, MODULES, isModuleKey, type ModuleKey } from "@bms-carvolf/config/modules";
 import type { FeatureRow } from "./schemas";
 
 const LIVE_SUBSCRIPTION = ["trialing", "active", "past_due"] as const;
@@ -54,7 +54,7 @@ export async function garageFeatures(garageId: string, conn: DbOrTx = db): Promi
       label: m.label,
       release: m.release,
       alwaysOn,
-      planDefault: alwaysOn || planSet.has(m.key),
+      planDefault: alwaysOn || (planSet.has(m.key) && followsPlan(m.key)),
       override: o && !alwaysOn ? { enabled: o.enabled, reason: o.reason, updatedBy: o.updatedBy, updatedAt: o.updatedAt } : null,
       effective: enabledSet.has(m.key),
       productEnabled: moduleInProducts(m.key, products),

@@ -63,6 +63,22 @@ Better Auth 1.7 (`apps/garage/src/server/auth/auth.ts`), one instance per deploy
 | MFA mandatory for Super Admins | Yes, for every console account |
 | Recent authentication for sensitive operations | Password re-entry for MFA set-up and password change; console sessions expire after 30 idle minutes. Not required per operation (e.g. erase garage asks for the garage code, not the password) | Partial |
 
+## Customers (off, not released)
+
+Car owners sign in with Google or an emailed one-time code, through a separate Better Auth instance and
+tables (`customer_account` and others). The rules for codes, limits and Google's tokens are in
+`docs/security/authentication-security.md` in CarVolf/API-CarVolf, where that code lives.
+
+On the website (`apps/customer`):
+
+| Requirement | How it is met |
+|---|---|
+| Token out of reach of scripts | An `HttpOnly`, `SameSite=Lax` cookie, `__Host-` and `Secure` on HTTPS; the browser never receives the token (`src/server/api-proxy.ts`) |
+| Requests from other sites | Changes are accepted only when `Origin` is this site |
+| What can be reached | A fixed list of calls; every other path answers 404 |
+| Google | Its script, frame and styles are allowed by the Content Security Policy only when a client ID is set. The website doesn't trust Google's answer; CarVolf-API checks the token |
+| Mobile number | A contact detail nobody checks. It never identifies anyone |
+
 ## Open items
 
 - F-19: self-service reset is built and switches on by itself once `RESEND_API_KEY` and `EMAIL_FROM`

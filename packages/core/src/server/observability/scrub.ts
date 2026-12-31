@@ -21,6 +21,9 @@ const DROP_HEADERS = new Set([
   "cf-connecting-ip",
   "true-client-ip",
   "x-client-ip",
+  // The customer website's key and its visitor's address (server/customer/visitor.ts).
+  "x-carvolf-web-key",
+  "x-carvolf-client-ip",
 ]);
 
 /** Pages whose URL itself carries a one-time credential or a capability token. */

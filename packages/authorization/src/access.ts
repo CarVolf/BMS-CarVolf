@@ -1,4 +1,4 @@
-import { ALWAYS_ON, isModuleKey, LANDING_ORDER, SCREEN_MODULES, CURRENT_RELEASE, moduleDef, type ModuleDef, type ModuleKey, type Right } from "@bms-carvolf/config/modules";
+import { ALWAYS_ON, followsPlan, isModuleKey, LANDING_ORDER, SCREEN_MODULES, CURRENT_RELEASE, moduleDef, type ModuleDef, type ModuleKey, type Right } from "@bms-carvolf/config/modules";
 import { DEFAULT_PRODUCTS, moduleInProducts } from "@bms-carvolf/config/products";
 import type { Permissions } from "@bms-carvolf/config/role-templates";
 
@@ -9,9 +9,9 @@ import type { Permissions } from "@bms-carvolf/config/role-templates";
 
 export type ModuleOverride = { moduleKey: string; enabled: boolean };
 
-/** Modules a garage has: plan modules, then per-garage overrides (on or off), plus always-on. */
+/** Modules a garage has: plan modules (except screens on trial), then per-garage overrides (on or off), plus always-on. */
 export function enabledModules(planModules: readonly string[], overrides: readonly ModuleOverride[] = [], products: readonly string[] = DEFAULT_PRODUCTS): ModuleKey[] {
-  const set = new Set<ModuleKey>(planModules.filter(isModuleKey));
+  const set = new Set<ModuleKey>(planModules.filter(isModuleKey).filter(followsPlan));
   for (const o of overrides) {
     if (!isModuleKey(o.moduleKey)) continue;
     if (o.enabled) set.add(o.moduleKey);

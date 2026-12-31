@@ -84,6 +84,7 @@ const linkOf = (key: SocialKey) => SOCIAL_LINKS.find((l) => l.key === key)!;
 export const PREFERENCES = [
   { key: "publicListing", label: "Public Listing", help: "Show this garage in the CarVolf directory." },
   { key: "onlineBookings", label: "Online Bookings", help: "Let customers request appointments online." },
+  { key: "showPrices", label: "Service Prices", help: "Show your service prices to customers before they book. Off: they see the services without prices." },
   { key: "whatsapp", label: "WhatsApp Updates", help: "Send job and invoice updates on WhatsApp." },
   { key: "pickDrop", label: "Pick & Drop", help: "Offer vehicle pickup and drop to customers." },
 ] as const;
@@ -99,7 +100,7 @@ export type GarageProfileJson = {
   preferences: Record<PreferenceKey, boolean>;
 };
 
-export const DEFAULT_PREFERENCES: Record<PreferenceKey, boolean> = { publicListing: true, onlineBookings: false, whatsapp: true, pickDrop: false };
+export const DEFAULT_PREFERENCES: Record<PreferenceKey, boolean> = { publicListing: true, onlineBookings: false, showPrices: false, whatsapp: true, pickDrop: false };
 
 /** Read garage.profile tolerantly: unknown or malformed values fall back to defaults. */
 export function parseGarageProfile(value: unknown): GarageProfileJson {
@@ -160,7 +161,7 @@ export const garageProfileSchema = z.object({
     linkedin: socialField(linkOf("linkedin")),
     googleMaps: socialField(linkOf("googleMaps")),
   }),
-  preferences: z.object({ publicListing: z.boolean(), onlineBookings: z.boolean(), whatsapp: z.boolean(), pickDrop: z.boolean() }),
+  preferences: z.object({ publicListing: z.boolean(), onlineBookings: z.boolean(), showPrices: z.boolean().default(false), whatsapp: z.boolean(), pickDrop: z.boolean() }),
 });
 export type GarageProfileInput = z.input<typeof garageProfileSchema>;
 export type GarageProfileValues = z.output<typeof garageProfileSchema>;

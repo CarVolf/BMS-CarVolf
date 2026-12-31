@@ -67,11 +67,11 @@ describe("vehicle master seed", () => {
     }
   }, 30_000);
 
-  it("0062 makes the Ebella and Tekton SUVs and leaves every other body type alone", async () => {
+  it("0063 makes the Ebella and Tekton SUVs and leaves every other body type alone", async () => {
     const db = new PGlite();
     const run = (tag: string) => db.exec(readFileSync(path.join(drizzle, `${tag}.sql`), "utf8"));
     const journal = JSON.parse(readFileSync(path.join(drizzle, "meta/_journal.json"), "utf8")) as { entries: { tag: string }[] };
-    const at = journal.entries.findIndex((e) => e.tag.startsWith("0062_"));
+    const at = journal.entries.findIndex((e) => e.tag.startsWith("0063_"));
     try {
       for (const e of journal.entries.slice(0, at)) await run(e.tag);
       const add = async (make: string, models: [string, string][]) => {

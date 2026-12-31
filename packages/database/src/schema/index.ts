@@ -4,6 +4,7 @@ export * from "./auth";
 export * from "./platform";
 export * from "./tenancy";
 export * from "./crm";
+export * from "./customer-identity";
 export * from "./service";
 export * from "./inventory";
 export * from "./finance";

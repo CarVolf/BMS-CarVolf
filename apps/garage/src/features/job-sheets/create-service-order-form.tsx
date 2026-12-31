@@ -14,6 +14,8 @@ import { FormDatePicker, FormSelect } from "@/components/forms/fields";
 import { useUnsavedChanges } from "@/components/forms/use-unsaved-changes";
 import { createServiceOrder } from "@bms-carvolf/core/features/job-sheets/actions";
 import { createServiceOrderSchema, type CreateServiceOrderInput } from "@bms-carvolf/core/features/job-sheets/create-schema";
+import type { Arrival } from "@bms-carvolf/core/features/appointments/queries";
+import { ArrivalNote } from "@/features/appointments/arrival-note";
 import { FindVehicle, staffSelectOptions, useVisit, VehicleCard, VisitCard, visitDefaults, type VisitForm, type VisitProps } from "./visit-form";
 
 /**
@@ -23,7 +25,7 @@ import { FindVehicle, staffSelectOptions, useVisit, VehicleCard, VisitCard, visi
  * notes. Saves the Job ID and the Job Card (and an owner change, if any) and opens the Job Card,
  * where services, parts, charges and inspection points are added.
  */
-export function CreateServiceOrderForm(props: VisitProps) {
+export function CreateServiceOrderForm({ arrival = null, ...props }: VisitProps & { arrival?: Arrival | null }) {
   const { staff, lines, prefill, can, master, locations } = props;
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -31,6 +33,7 @@ export function CreateServiceOrderForm(props: VisitProps) {
     resolver: zodResolver(createServiceOrderSchema, undefined, { raw: true }) as never,
     defaultValues: {
       ...visitDefaults(props),
+      ...(arrival && { source: "appointment" as const, complaint: arrival.work, appointmentId: arrival.id }),
       engineerStaffId: "",
       expectedDate: "",
       services: [],
@@ -76,7 +79,9 @@ export function CreateServiceOrderForm(props: VisitProps) {
   if (!visit.picked) {
     return (
       <div className="flex flex-col gap-4">
+        {arrival && <ArrivalNote arrival={arrival} />}
         <FindVehicle
+          starter={arrival}
           visit={visit}
           error={errors.vehicleId?.message}
           master={master}
@@ -100,6 +105,7 @@ export function CreateServiceOrderForm(props: VisitProps) {
   return (
     <>
       <form method="post" onSubmit={handleSubmit(submit)} className="flex flex-col gap-4" noValidate>
+        {arrival && <ArrivalNote arrival={arrival} />}
         <VehicleCard visit={visit} form={visitForm} can={can} />
         <VisitCard visit={visit} form={visitForm} staff={staff} lines={lines}>
           <FormField label="Assigned Engineer" error={errors.engineerStaffId?.message}>

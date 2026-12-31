@@ -18,5 +18,8 @@ export const REASONS = {
   rejectPayment: ["No transfer with this reference number has arrived", "The amount doesn't match", "This reference number was already used"],
   voidInvoice: ["Billed to the wrong customer", "Wrong items or prices", "Wrong GST details", "Duplicate invoice", "Customer cancelled"],
   forceClose: ["Fitted from the shelf, bill not entered yet", "Customer supplied the part", "Part no longer needed", "Customer needs the vehicle now"],
+  declineAppointment: ["Fully booked that day", "Closed that day", "Service not offered", "Vehicle not serviced here"],
+  cancelAppointment: ["Customer changed plans", "Customer went elsewhere", "Garage can't take the vehicle", "Booked by mistake"],
+  declineRegistration: ["Not our customer", "Couldn't reach them", "Wrong garage", "Duplicate or fake"],
   leave: ["Personal work", "Family function", "Not well", "Medical appointment", "Travel"],
 } as const satisfies Record<string, readonly string[]>;
