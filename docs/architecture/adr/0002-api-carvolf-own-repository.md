@@ -31,3 +31,9 @@ Until 21 Dec 2026 BMS-CarVolf still carried its own copy of `apps/api-carvolf`, 
 - Every `/api/*` change now goes to CarVolf/API-CarVolf only.
 - Local development runs the API from a checkout of API-CarVolf beside BMS-CarVolf (`pnpm dev` there, port 6003). The garage E2E stack starts it from that checkout, or from `API_CARVOLF_DIR`.
 - BMS-CarVolf's guardrails no longer scan the route handlers. API-CarVolf has its own route and surface guardrails, but not yet the tenant-scope and audit-coverage scans.
+
+## Leftovers removed (31 Dec 2026)
+
+- `packages/core` here no longer holds the code only `/api/*` routes used: `server/api`, the `api*.ts` views under `features/job-sheets`, `features/delivery` and `features/vehicles`, and the inspection photo archive. API-CarVolf already had the same or newer copies, with one exception: for a car the Vehicle Master can't place, the web lists universal parts only (`features/job-sheets/fitment.ts`), while the API still lists every part. Their tests moved to API-CarVolf.
+- `apps/volfconsole` dropped its own `/api/auth` and `/api/health` and forwards `/api/*` to CarVolf-API under `/console`, as the garage app does. No app in this repository has an `/api` route.
+- Still here, because the web pages own them: server actions, and the file routes beside the pages (`/customers/export`, `/admin/emails/attachments` and similar). They run on the web session and on queries that are newer here than in API-CarVolf.
