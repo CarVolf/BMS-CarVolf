@@ -635,7 +635,7 @@ deployment (`APP_SURFACE=api`). G1 and G3 hold per request instead of per host:
 
 `APP_SURFACE=garage` or `console` on CarVolf-API still serves one app only, as before (rollback).
 
-Since 31 Dec 2026 `apps/volfconsole` forwards `/api/*` under `/console` too, and its own `/api/auth` and `/api/health` are gone. No role, area or right changes.
+Since 31 Dec 2026 `apps/volfconsole` forwards `/api/*` under `/console` too, and its own `/api/auth` and `/api/health` are gone. The web apps' downloads, uploads and files moved to CarVolf-API too (`/api/files/<page path>`): its proxy applies the page's rules (console files 404 on the garage surface, garage files on the console only in support mode), and each route keeps its own check. No role, area or right changes.
 
 ### Console mobile API (released 8 Dec 2026; area reads, and approval and garage-status writes, added 9 Dec 2026)
 

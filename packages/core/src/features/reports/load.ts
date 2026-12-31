@@ -3,13 +3,11 @@ import { formatDate } from "@bms-carvolf/utils/format";
 import { todayIST } from "../invoices/billing";
 import { ALL_BRANCHES, addDays, OVERVIEW_PERIOD_LABELS, overviewRange, parseOverviewFilters, type OverviewFilters } from "../overview/periods";
 import type { GarageContext } from "../../server/auth/session";
-import { EXPORT_ROW_LIMIT } from "../../server/export";
 import { collectionsReport, gstReport, salesReport, stockReport, turnaroundReport, type CollectionsReport, type GstReport, type Range, type SalesReport, type Scope, type StockReport, type TurnaroundReport } from "./queries";
 import { reportDef, reportQuery, type ReportKey } from "./reports";
 
-/** Part and job rows the screen and the print view list; the CSV carries up to EXPORT_ROW_LIMIT. */
+/** Part and job rows the screen and the print view list; the CSV (CarVolf-API's copy) carries more. */
 export const REPORT_SCREEN_ROWS = 100;
-export { EXPORT_ROW_LIMIT };
 
 export type ReportSetup = {
   filters: OverviewFilters;

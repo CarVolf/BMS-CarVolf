@@ -127,14 +127,6 @@ describe("outstanding CSV export access", () => {
     expect(can(access("garage_admin"), "payments", "export")).toBe(true);
     expect(can(access("technician"), "payments", "export")).toBe(false);
   });
-
-  it("the route handler re-checks payments.export and refuses without it", async () => {
-    const { GET } = await import("@/app/(garage)/payments/export/route");
-    const res = await GET(new Request("http://localhost/payments/export"));
-    expect(session.calls).toEqual([["payments", "export"]]);
-    expect(res.status).toBe(403);
-    expect(await res.text()).not.toContain("Invoice No.");
-  });
 });
 
 describe("Record Payment method and reference", () => {

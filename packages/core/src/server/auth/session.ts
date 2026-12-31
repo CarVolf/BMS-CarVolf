@@ -42,7 +42,8 @@ export const BRANCH_COOKIE = "cv_branch";
 export const SUPPORT_COOKIE = "cv_support";
 
 export type AppContext = {
-  user: { id: string; name: string; email: string };
+  /** `image`: the profile photo's URL, null when none is uploaded. */
+  user: { id: string; name: string; email: string; image?: string | null };
   /** Signed in with a temporary password from CarVolf: only /change-password is open until it's replaced. */
   mustChangePassword: boolean;
   /**
@@ -232,6 +233,7 @@ async function loadContextAs(surface: Surface): Promise<AppContext | null> {
         app: sessionRow.app,
         createdAt: sessionRow.createdAt,
         expiresAt: sessionRow.expiresAt,
+        image: user.image,
         mustChangePassword: user.mustChangePassword,
         twoFactorEnabled: user.twoFactorEnabled,
       })
@@ -243,7 +245,8 @@ async function loadContextAs(surface: Surface): Promise<AppContext | null> {
   if (!sessionUsable(sessionPolicy(surface), live)) return null;
 
   const base: AppContext = {
-    user: { id: userId, name, email },
+    // The photo is read from the table too, so a new or removed one shows at once.
+    user: { id: userId, name, email, image: live?.image ?? null },
     mustChangePassword: live?.mustChangePassword ?? false,
     // Read from the table, like the password flag, so finishing set-up opens the app at once.
     mustSetUpMfa: sessionPolicy(surface).mfa === "required" && !(live?.twoFactorEnabled ?? false),

@@ -117,7 +117,7 @@ export async function signOutOtherDevices(): Promise<ActionResult> {
   return { ok: true, data: undefined, message: n ? `Signed out ${n} other ${n === 1 ? "device" : "devices"}.` : "No other devices were signed in." };
 }
 
-/** Profile photo: stored as user.image, shown on My Profile and in the sidebar. */
+/** Profile photo: stored as user.image, shown on My Profile and in the top bar. */
 export async function uploadMyPhoto(form: FormData): Promise<ActionResult<{ url: string }>> {
   const ctx = await me();
   if (isError(ctx)) return ctx;

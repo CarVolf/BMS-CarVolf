@@ -17,7 +17,8 @@ import { attendancePerson, calendarFor, leaveBalances, listLeaveRequests, record
 import { dayIST, dayKind, durationLabel, leaveDays, monthLabel, monthParam, timeIST, workedMinutes } from "@bms-carvolf/core/features/attendance/rules";
 import { SelfCheckCard, type SelfCheckState } from "@/features/attendance/self-check-card";
 import { attendanceTabs } from "@bms-carvolf/core/features/attendance/tabs";
-import { dayLabel, leaveTableRows, personMonth } from "@/features/attendance/view";
+import { dayLabel } from "@bms-carvolf/core/features/attendance/register";
+import { leaveTableRows, personMonth } from "@/features/attendance/view";
 import { can, hasSelfAttendance } from "@bms-carvolf/authorization/access";
 import { formatDate } from "@bms-carvolf/utils/format";
 import { requireGarage } from "@bms-carvolf/core/server/auth/session";

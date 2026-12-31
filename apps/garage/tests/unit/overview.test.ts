@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { overviewCsv } from "@bms-carvolf/core/features/overview/export";
 import {
   addDays,
   DEFAULT_ENGINEER_SORT,
@@ -87,31 +86,6 @@ describe("engineer sorting", () => {
   it("computes rework as failed ÷ attempts", () => {
     expect(reworkRate(rows[1]!)).toBe(0.5);
     expect(reworkRate(rows[2]!)).toBeNull();
-  });
-});
-
-describe("overview CSV", () => {
-  it("writes headline numbers then the monthly series, money in rupees", () => {
-    const csv = overviewCsv({
-      garage: "Shree Auto Works",
-      branch: "=Baner",
-      period: "This Month",
-      range: { from: "2026-11-01", to: "2026-12-01" },
-      headline: {
-        revenue: { value: 16000_00, invoices: 3 },
-        activeJobs: { value: 3, awaitingParts: 1 },
-        workshop: { value: 5, ready: 1, byStage: [] },
-        pending: { value: 15000_50, invoices: 3, overdue: 1 },
-      },
-      series: [{ month: "2026-11", invoiced: 16000_00, collected: 9000_00 }],
-    });
-    const lines = csv.trim().split("\r\n");
-    expect(lines[0]).toBe("Metric,Value");
-    expect(lines).toContain("Branch,'=Baner");
-    expect(lines).toContain("To,2026-11-30");
-    expect(lines).toContain("Total Revenue (issued in period),16000.00");
-    expect(lines).toContain("Pending Payments (now),15000.50");
-    expect(lines.slice(-2)).toEqual(["Month,Invoiced,Collected", "Nov 2026,16000.00,9000.00"]);
   });
 });
 

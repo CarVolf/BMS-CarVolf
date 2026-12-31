@@ -36,4 +36,15 @@ Until 21 Dec 2026 BMS-CarVolf still carried its own copy of `apps/api-carvolf`, 
 
 - `packages/core` here no longer holds the code only `/api/*` routes used: `server/api`, the `api*.ts` views under `features/job-sheets`, `features/delivery` and `features/vehicles`, and the inspection photo archive. API-CarVolf already had the same or newer copies, with one exception: for a car the Vehicle Master can't place, the web lists universal parts only (`features/job-sheets/fitment.ts`), while the API still lists every part. Their tests moved to API-CarVolf.
 - `apps/volfconsole` dropped its own `/api/auth` and `/api/health` and forwards `/api/*` to CarVolf-API under `/console`, as the garage app does. No app in this repository has an `/api` route.
-- Still here, because the web pages own them: server actions, and the file routes beside the pages (`/customers/export`, `/admin/emails/attachments` and similar). They run on the web session and on queries that are newer here than in API-CarVolf.
+- Still here, because the web pages own them: server actions. (The file routes beside the pages followed the same day, below.)
+
+## File routes moved (31 Dec 2026)
+
+The 23 downloads, uploads and files beside the web pages (CSV exports, the Inventory Master template, approval files, email attachments) moved to API-CarVolf as `/api/files/<page path>`. No app in this repository has a route handler; a unit test in each app keeps it so.
+
+- **Addresses don't change.** Browsers still open `/customers/export`; the web app forwards it to `/garage/api/files/customers/export` (or `/console/...`) by the `FILE_ROUTES` list in its `next.config.ts`.
+- **Same access rules.** The API's proxy applies the page's own rules (`pagePath` in `src/proxy.ts`): console files are 404 on the garage app, and garage files on the console need support mode. Each route still checks the person's right, limits the rate and writes the activity log.
+- **The cost: a list and its CSV now run on two copies of the same query.** The page uses BMS-CarVolf's `packages/core`, the download API-CarVolf's. A change to a list's filters, columns or totals must be made in both, or the file stops matching the screen. The monthly register (`features/attendance/register.ts`) is kept identical in both.
+- **Release order:** API-CarVolf first, then BMS-CarVolf. The other way round, every download fails until the API is deployed.
+- `packages/core` here lost the CSV builders only those routes used. The master lists' export and template stay, because the import tests read them back.
+- Local development without Blob storage: the API saves an attached file, and this app serves `/uploads`. Give the API `LOCAL_UPLOAD_DIR` with the full path of `apps/garage/public/uploads`.
