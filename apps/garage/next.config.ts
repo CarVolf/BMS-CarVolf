@@ -105,6 +105,44 @@ export function apiForwardPrefix(source: Record<string, string | undefined> = pr
   return "";
 }
 
+/**
+ * Downloads, uploads and files beside a page. They live in CarVolf-API too, at /api/files/<path>;
+ * the page keeps its own address and this app forwards it. A new one is a route there and a line here.
+ */
+export const FILE_ROUTES = [
+  "/admin/approvals/:id/file",
+  "/admin/emails/attachments",
+  "/admin/garages/export",
+  "/admin/master/export/:kind",
+  "/admin/master/inventory/template",
+  "/attendance/leave/export",
+  "/attendance/register/export",
+  "/completed/export",
+  "/customers/export",
+  "/delivery/export",
+  "/estimates/export",
+  "/inventory/parts/export",
+  "/inventory/purchase-orders/export",
+  "/inventory/suppliers/export",
+  "/invoices/export",
+  "/job-sheets/export",
+  "/overview/export",
+  "/payments/export",
+  "/qc/history/export",
+  "/reports/:report/export",
+  "/rwr/export",
+  "/staff/export",
+  "/vehicles/export",
+] as const;
+
+/** Everything this app forwards to CarVolf-API, under the surface's prefix. */
+export function apiRewrites(origin: string, prefix: string) {
+  return [
+    { source: "/api/:path*", destination: `${origin}${prefix}/api/:path*` },
+    ...FILE_ROUTES.map((path) => ({ source: path, destination: `${origin}${prefix}/api/files${path}` })),
+  ];
+}
+
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
@@ -127,8 +165,8 @@ const nextConfig: NextConfig = {
     },
   },
   async rewrites() {
-    // beforeFiles: forwarded before any route here could match (this app has no /api routes left).
-    return { beforeFiles: [{ source: "/api/:path*", destination: `${apiOrigin()}${apiForwardPrefix()}/api/:path*` }], afterFiles: [], fallback: [] };
+    // beforeFiles: forwarded before any page here could match (this app has no route handlers left).
+    return { beforeFiles: apiRewrites(apiOrigin(), apiForwardPrefix()), afterFiles: [], fallback: [] };
   },
   // Platform Branding moved from Master DB to Settings; keep old links and bookmarks working.
   async redirects() {

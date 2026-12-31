@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MODULE_KEYS, PLAN_MODULE_DEFAULTS } from "@bms-carvolf/config/modules";
 import { roleTemplate } from "@bms-carvolf/config/role-templates";
-import { collectionsCsv, gstCsv, salesCsv, stockCsv, turnaroundCsv, type CsvHeader } from "@bms-carvolf/core/features/reports/export";
 import { B2CL_LIMIT, buildGstr1, docSeries, type GstLine } from "@bms-carvolf/core/features/reports/gstr1";
-import { gstDate, gstr1SectionCsv } from "@bms-carvolf/core/features/reports/export";
 import { canReport, isReportKey, reportQuery, visibleReports } from "@bms-carvolf/core/features/reports/reports";
 
 const access = (key: string, modules: readonly string[] = MODULE_KEYS) => ({ modules: modules as typeof MODULE_KEYS, permissions: roleTemplate(key)!.permissions });
@@ -39,32 +37,6 @@ describe("report access", () => {
     expect(reportQuery({ period: "month", branch: "b1" }, "b1")).toBe("");
     expect(reportQuery({ period: "year", branch: "all" }, "b1")).toBe("period=year&branch=all");
     expect(reportQuery({ period: "year", branch: "b1" }, "b1", false)).toBe("");
-  });
-});
-
-describe("report CSVs", () => {
-  const h: CsvHeader = { report: "Sales", garage: "=Garage", branch: "Baner", period: "This Month", from: "2026-11-01", to: "2026-11-30", generated: "14 Nov 2026" };
-
-  it("writes rupees as plain numbers and escapes formula-like text", () => {
-    const csv = salesCsv(h, {
-      totals: { invoices: 1, taxInvoices: 1, memos: 0, services: 1000_00, parts: 0, other: 0, discount: 0, taxable: 1000_00, tax: 180_00, total: 1180_00 },
-      days: [{ date: "2026-11-10", invoices: 1, services: 1000_00, parts: 0, other: 0, discount: 0, taxable: 1000_00, tax: 180_00, total: 1180_00 }],
-    });
-    expect(csv).toContain("Garage,'=Garage\r\n");
-    expect(csv).toContain("2026-11-10,1,1000.00,0.00,0.00,0.00,1000.00,180.00,1180.00\r\n");
-    expect(csv).toContain("Total,1,1000.00,");
-  });
-
-  it("labels methods, rates, supply types, missing codes and costs", () => {
-    expect(collectionsCsv(h, { totals: { payments: 1, amount: 500_00 }, byMethod: [{ method: "bank_transfer", payments: 1, amount: 500_00 }], days: [] })).toContain("Bank Transfer,1,500.00");
-    const gst = gstCsv(h, buildGstr1([line({ hsn: null, quantity: "2.5" })], [{ number: "INV-2026-0001", voided: false }]));
-    expect(gst).toContain("18%,1000.00,90.00,90.00,0.00,180.00");
-    expect(gst).toContain("Not set,NOS-NUMBERS,2.5,18%,");
-    const stock = stockCsv(h, { totals: { parts: 1, value: 0, uncosted: 1 }, byCategory: [], rows: [{ partId: "p", partNumber: "BLB-H4", name: "Bulb H4", category: "Lighting", unit: "nos", onHand: "4", unitCost: null, value: null }], more: 0, belowZero: [] });
-    expect(stock).toContain("BLB-H4,Bulb H4,Lighting,nos,4,,\r\n");
-    const t = turnaroundCsv(h, { totals: { jobs: 1, avgMinutes: 90, medianMinutes: 90 }, buckets: { d1: 1, d3: 0, d7: 0, more: 0 }, rows: [] }, () => "");
-    expect(t).toContain("Average Hours,1.5");
-    expect(t).toContain("Within 1 Day,1");
   });
 });
 
@@ -151,15 +123,5 @@ describe("GSTR-1 tables", () => {
       { prefix: "INV-2026-", from: "INV-2026-0009", to: "INV-2026-0012", total: 3, cancelled: 1 },
       { prefix: "INV-2027-", from: "INV-2027-0001", to: "INV-2027-0001", total: 1, cancelled: 0 },
     ]);
-  });
-
-  it("writes each table in the GST offline tool's columns", () => {
-    const r = buildGstr1([line({ gstin: GSTIN, number: "INV-2026-0418", reverseCharge: true })], [{ number: "INV-2026-0418", voided: false }]);
-    expect(gstDate("2026-11-03")).toBe("03-Nov-2026");
-    const b2b = gstr1SectionCsv(r, "b2b");
-    expect(b2b.split("\r\n")[0]).toBe("GSTIN/UIN of Recipient,Receiver Name,Invoice Number,Invoice date,Invoice Value,Place Of Supply,Reverse Charge,Applicable % of Tax Rate,Invoice Type,E-Commerce GSTIN,Rate,Taxable Value,Cess Amount");
-    expect(b2b).toContain(`${GSTIN},Ravi Sharma,INV-2026-0418,10-Nov-2026,1180.00,08-Rajasthan,Y,,Regular B2B,,18,1000.00,`);
-    expect(gstr1SectionCsv(r, "hsnb2b")).toContain("8708,,NOS-NUMBERS,1,1180.00,18,1000.00,0.00,90.00,90.00,");
-    expect(gstr1SectionCsv(r, "docs")).toContain("Invoices for outward supply,INV-2026-0418,INV-2026-0418,1,0");
   });
 });

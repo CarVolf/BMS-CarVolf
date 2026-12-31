@@ -89,9 +89,22 @@ export function apiOrigin(source: Record<string, string | undefined> = process.e
   return url.origin;
 }
 
-/** /api/* goes out under /console, so the API knows it is the console's (apiRequestRoute in packages/authorization/src/surface.ts). */
-export function apiRewrite(origin: string) {
-  return { source: "/api/:path*", destination: `${origin}/console/api/:path*` };
+/**
+ * Downloads, uploads and files beside a page. They live in CarVolf-API too, at /api/files/<path>;
+ * the page keeps its own address and this app forwards it. A new one is a route there and a line here.
+ */
+export const FILE_ROUTES = [
+  "/admin/garages/export",
+  "/admin/master/export/:kind",
+  "/admin/master/inventory/template",
+] as const;
+
+/** Everything goes out under /console, so the API knows it is the console's (apiRequestRoute in packages/authorization/src/surface.ts). */
+export function apiRewrites(origin: string) {
+  return [
+    { source: "/api/:path*", destination: `${origin}/console/api/:path*` },
+    ...FILE_ROUTES.map((path) => ({ source: path, destination: `${origin}/console/api/files${path}` })),
+  ];
 }
 
 const nextConfig: NextConfig = {
@@ -116,7 +129,7 @@ const nextConfig: NextConfig = {
     },
   },
   async rewrites() {
-    return { beforeFiles: [apiRewrite(apiOrigin())], afterFiles: [], fallback: [] };
+    return { beforeFiles: apiRewrites(apiOrigin()), afterFiles: [], fallback: [] };
   },
   // Platform Branding moved from Master DB to Settings; keep old links and bookmarks working.
   async redirects() {

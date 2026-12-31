@@ -225,27 +225,4 @@ describe.skipIf(!url)("completed jobs (integration)", () => {
     expect(await q.getCompletedJob(garageId, [branchId], jobs.ready!, db)).toBeNull();
     expect(await q.getCompletedJob(garageId, [otherBranchId], jobs.j2!, db)).toBeNull();
   });
-
-  it("refuses the CSV without completed.export and escapes formula cells", async () => {
-    const { GET } = await import("@/app/(garage)/completed/export/route");
-    auth.ctx = {
-      user: { id: userId, name: "Accountant", email: `${userId}@example.test` },
-      garage: { id: garageId, name: "Completed Test Garage", code: `CMP${stamp}`, status: "active" },
-      staff: { id: e1, name: "Accountant", roleKey: "accountant", roleName: "Accountant" },
-      branch: { id: branchId, name: "Baner" },
-    };
-    auth.rights = new Set(["completed.view"]);
-    expect((await GET(new Request("http://localhost/completed/export"))).status).toBe(403);
-
-    auth.rights = new Set(["completed.view", "completed.export"]);
-    const res = await GET(new Request("http://localhost/completed/export?year=2026"));
-    expect(res.status).toBe(200);
-    const lines = (await res.text()).replace(/^﻿/, "").trim().split("\r\n");
-    expect(lines).toHaveLength(5);
-    expect(lines[0]).toBe("Job ID,Completed,Customer,Mobile,Vehicle,Registration,Technician,Invoices,Total,Paid,Balance,Payment Status");
-    const fleet = lines.find((l) => l.includes("Fleet Co"))!;
-    expect(fleet).toContain(",'@Fleet Co,");
-    expect(fleet).toMatch(/,0\.00,0\.00,0\.00,Not Invoiced$/);
-    expect(lines.find((l) => l.includes("Priya"))).toMatch(/,20000\.00,0\.00,20000\.00,Overdue$/);
-  });
 });
