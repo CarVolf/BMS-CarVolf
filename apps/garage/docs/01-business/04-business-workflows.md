@@ -533,9 +533,9 @@ stateDiagram-v2
 | Field | Detail |
 | --- | --- |
 | Purpose | Price the work for the customer before it starts |
-| Trigger | Advisor sends a visit to estimate (from Check-In or Inspection) |
+| Trigger | Advisor creates an estimate from the vehicle, or sends a visit to estimate (from Check-In or Inspection) |
 | Actors | *Estimates · Create/Edit* (Service Advisor, Manager, Garage Admin) |
-| Preconditions | Visit open; no estimate yet for the visit (later changes are versions) |
+| Preconditions | Vehicle in the garage, or registered on the way; no estimate yet for the visit (later changes are versions) |
 | Approval | Customer approval (WF-15) |
 | Success | Estimate saved (`EST-…`) and sent; status Awaiting Approval with a valid-until date |
 | Failure | No lines; part or service not in the garage's catalogue |
@@ -543,7 +543,7 @@ stateDiagram-v2
 
 **Steps**
 
-1. Estimates → New, or from the visit. Lines: catalogue services, parts from inventory, service and other charges; quantity, price, discount, GST rate.
+1. Estimates → Create Estimate: find or register the vehicle, confirm the customer, enter the odometer. Saving opens the visit (Job ID) and the estimate together. For a visit already open, use Choose an Open Job or start from the visit. Lines: catalogue services, parts from inventory, service and other charges; quantity, price, discount, GST rate.
 2. **Save** (Draft) or **Save & Send**. Saving the first estimate moves a checked-in visit to Estimate.
 3. **Send**: status Awaiting Approval; valid until = today + the garage's validity days (Settings, default 15).
 4. Print or share with the customer.

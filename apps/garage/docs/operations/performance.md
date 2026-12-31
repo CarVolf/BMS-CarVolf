@@ -75,6 +75,21 @@ Raw output of the last run: `.data/perf/before.json`, `.data/perf/after2.json` a
 - `src/features/payments/queries.ts`, `invoices/queries.ts`: IST date filters compare the raw timestamp with IST midnight (`istStart`, as the dashboard already did).
 - `src/features/job-sheets/queries.ts`: `jobSheetStats` filters to open or completed-today sheets.
 
+## Lists read when a form opens (31 Dec 2026)
+
+The job card page sent the whole parts catalogue, with every model each part fits, for its Add Part and Add Service sheets. Each change to a job card refreshes the page, so each one sent it again. The lists are now read by a guarded action when the sheet opens (`loadLineOptions`, `LoadOnOpen`), and a part carries only the ids of the document's car (`fitmentFor`). Adjust Stock on the Parts Catalogue reads its parts the same way.
+
+Measured on PGlite with 3 ms added per statement and 4 models per synthetic part. Sizes are JSON, before compression.
+
+| Extra parts in the garage | Job card lists sent on every refresh, before | After | Read once, on opening Add Part |
+| ---: | ---: | ---: | ---: |
+| 0 | 20 KB, 14 statements | 1 KB, 2 statements | 9 KB |
+| 1,000 | 671 KB | 1 KB | 373 KB |
+| 3,000 | 1,978 KB | 1 KB | 1,108 KB |
+| 6,000 | 3,938 KB | 1 KB | 2,211 KB |
+
+Still sent with their pages: the parts lists on Part In, purchase orders and counter sales.
+
 ## Not done, and follow-ups
 
 - **Trigram search.** `%term%` searches (`ilike`) on names, phones, registration and document numbers can't use B-tree indexes; they cost 20–80 ms on the large garage (check-in vehicle search 35 ms, invoice search 65 ms). Neon supports `pg_trgm`, and PGlite ships it as an extension, but the local `db:local` server doesn't load it, so a `CREATE EXTENSION pg_trgm` migration would break the dev and test databases. When search becomes a complaint: add `-e pg_trgm` to the `db:local` script (`@electric-sql/pglite/contrib/pg_trgm`), then GIN trigram indexes on `customer.name`, `customer.phone`, `vehicle.registration_key`, `job.job_number`, `invoice.number`, `invoice.customer_name` (the data model already plans this).

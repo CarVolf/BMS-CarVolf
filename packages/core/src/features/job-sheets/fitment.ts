@@ -38,6 +38,17 @@ export function partFits(p: PartFitment, car: CarFit | null | undefined): boolea
 }
 
 /**
+ * A part's fitment cut to one car: `partFits` gives the same answer, without every other model's id.
+ * A common part fits dozens of models, and those ids were most of what a page sent for its pickers.
+ */
+export function fitmentFor(p: PartFitment, car: CarFit | null | undefined): { modelIds: string[]; makeIds: string[] } {
+  return {
+    modelIds: car?.modelId && p.modelIds.includes(car.modelId) ? [car.modelId] : [],
+    makeIds: car?.makeId && p.makeIds.includes(car.makeId) ? [car.makeId] : [],
+  };
+}
+
+/**
  * Whether a part is recorded as fitting other cars only. Used for the parts a service brings onto a
  * job card: a part with no models recorded stays, since the garage chose it for that service, and so
  * does every part when the master can't place the car.

@@ -30,7 +30,7 @@ import type { EstimateFormOptions } from "@bms-carvolf/core/features/estimates/q
 
 /*
  * Services, Parts and Service & Other Charges cards plus the GST/discount summary, shared by the
- * estimate builder and Create Job Card. Both forms hold these fields at the top level
+ * estimate builder and Create Estimate. Both forms hold these fields at the top level
  * (`linesShape` in ./schemas), so the editor works on the parent's react-hook-form.
  */
 

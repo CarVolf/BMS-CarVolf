@@ -29,17 +29,19 @@ function known(err: unknown): ActionResult<never> {
   throw err;
 }
 
-/** Check-In "create", or Job Cards "create" (Create Job Card uses the same vehicle search). */
+/** "create" on Check-In, Job Cards or Estimates: each opens a visit from the same vehicle search. */
 async function assertCanOpenVisit() {
-  try {
-    return await assertCan("check_in", "create");
-  } catch (err) {
-    if (!(err instanceof ForbiddenError)) throw err;
-    return assertCan("job_sheets", "create");
+  for (const module of ["check_in", "job_sheets"] as const) {
+    try {
+      return await assertCan(module, "create");
+    } catch (err) {
+      if (!(err instanceof ForbiddenError)) throw err;
+    }
   }
+  return assertCan("estimates", "create");
 }
 
-/** Vehicle search for New Check-In and Create Job Card: registration, owner mobile or owner name. */
+/** Vehicle search for New Check-In, Create Job Card and Create Estimate: registration, owner mobile or owner name. */
 export async function searchCheckInVehicles(q: string): Promise<ActionResult<CheckInVehicleOption[]>> {
   try {
     const ctx = await assertCanOpenVisit();
