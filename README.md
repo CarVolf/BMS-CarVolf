@@ -2,7 +2,7 @@
 
 CarVolf Business Management System: a subscription platform for car service garages in India. Garages run the whole service journey in it, from check-in to gate pass, plus customers, vehicles, inventory, billing and staff. CarVolf staff use a separate console to onboard garages, sell plans and maintain shared master data.
 
-One repository holds two independently deployed Next.js apps and the packages they share.
+One repository holds two independently deployed Next.js apps, the customer website (sample data, not deployed yet) and the packages they share.
 
 **Status:** Release 1 is built. Next is a pilot with one garage. Before that, email (Resend) has to be switched on; the full list is under [Open items](#open-items).
 
@@ -12,6 +12,7 @@ One repository holds two independently deployed Next.js apps and the packages th
 |---|---|---|---|
 | `apps/garage` | `garage-carvolf` | CVBMS Garage, the garage ERP. Its deploy applies database migrations. | garage.carvolf.com |
 | `apps/volfconsole` | `volfconsole-carvolf` | CVBMS VolfConsole, the platform console for CarVolf staff | volfconsole.carvolf.com (see [Deployment](#deployment)) |
+| `apps/customer` | `customer-carvolf` | CarVolf for car owners: register, choose a garage, book a service. Runs on sample data; not deployed | n/a |
 | `packages/core` | `@bms-carvolf/core` | Server code moved out of `apps/garage` so a separate API app can share it: features (actions, queries, schemas, services), auth, db, API helpers, env, lib, config. Same layout as the app's `src`; import `@bms-carvolf/core/<path>` | n/a |
 | `packages/database` | `@bms-carvolf/database` | Schema, migrations, tenant scoping (see its README) | n/a |
 | `packages/config` | `@bms-carvolf/config` | Modules, rights, plan defaults, role templates, navigation, platform areas | n/a |
@@ -186,6 +187,7 @@ Vercel also runs the Turborepo `ci`-tagged checks on its builds.
 ## Read first
 
 - `docs/architecture/adr/0001-monorepo-and-modular-monolith.md`: the monorepo decision and the phase plan.
+- `docs/architecture/customer-app.md`: the customer Android app: scope, sign-in, data and phases.
 - `docs/security/rbac-permission-matrix.md`: roles, rights, scopes, security progress and open gaps.
 - `apps/garage/docs/README.md`: product, data model, design system and operations docs, with an index.
 - `apps/garage/CLAUDE.md` and `apps/volfconsole/CLAUDE.md`: each app's non-negotiable rules.

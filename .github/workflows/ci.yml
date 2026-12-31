@@ -83,6 +83,31 @@ jobs:
         env:
           APP_SURFACE: ${{ matrix.surface }}
 
+  # The customer website has no database or secrets yet, so it needs no services.
+  customer:
+    name: customer
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    defaults:
+      run:
+        working-directory: apps/customer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        working-directory: .
+      - run: pnpm typegen
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build
+
   packages:
     name: shared packages
     runs-on: ubuntu-latest

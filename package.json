@@ -10,6 +10,7 @@
     "dev": "turbo run dev",
     "dev:garage": "turbo run dev --filter=garage-carvolf",
     "dev:volfconsole": "turbo run dev --filter=volfconsole-carvolf",
+    "dev:customer": "turbo run dev --filter=customer-carvolf",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint",
