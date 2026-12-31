@@ -7,6 +7,7 @@ import { Empty, Initials, Loadable, Plate, SectionTitle } from "@/components/ui"
 import { api, useLoad, useSession } from "@/data/api";
 import { upcoming } from "@/lib/appointment";
 import { carName } from "@/lib/cars";
+import { placeLine } from "@/lib/garage";
 
 export function Home() {
   const session = useSession();
@@ -54,9 +55,9 @@ export function Home() {
                   <div className="card flex items-center gap-3.5">
                     <Link href={`/garages/${garage.id}`} className="flex min-w-0 flex-1 items-center gap-3.5">
                       <Initials name={garage.name} />
-                      <span className="min-w-0"><b className="block font-semibold">{garage.name}</b><span className="text-soft">{garage.area}, {garage.city}</span></span>
+                      <span className="min-w-0"><b className="block font-semibold">{garage.name}</b><span className="text-soft">{placeLine(garage.area, garage.city)}</span></span>
                     </Link>
-                    <a href={`tel:${garage.phone}`} aria-label={`Call ${garage.name}`} className="grid size-12 shrink-0 place-items-center rounded-full border border-line-strong hover:bg-canvas"><Phone aria-hidden size={20} /></a>
+                    {garage.phone && <a href={`tel:${garage.phone}`} aria-label={`Call ${garage.name}`} className="grid size-12 shrink-0 place-items-center rounded-full border border-line-strong hover:bg-canvas"><Phone aria-hidden size={20} /></a>}
                   </div>
                 </section>
               )}

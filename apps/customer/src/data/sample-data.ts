@@ -1,6 +1,6 @@
 import { isOpenOn } from "@/lib/garage";
 import { addDays, dayOf } from "@/lib/time";
-import type { Appointment, Garage, Vehicle } from "./types";
+import { DAYS, type Appointment, type BusinessHours, type Day, type Garage, type Place, type Vehicle } from "./types";
 
 /*
  * Invented people, cars and garages, the same as the Android app's (SampleData.kt). Garage phone numbers
@@ -14,10 +14,16 @@ export const VEHICLES: Vehicle[] = [{ id: "vehicle-1", registration: "RJ14CB7781
 
 const rupees = (n: number) => n * 100;
 
-export const GARAGES: Garage[] = [
+/** The same hours every day, closed on one if given. */
+const week = (from: string, to: string, closed?: Day) => Object.fromEntries(DAYS.map((d) => [d, { open: d !== closed, from, to }])) as BusinessHours;
+
+type OneBranch = Omit<Garage, "branchId" | "branches" | "holidays">;
+const oneBranch = (g: OneBranch): Garage => ({ ...g, holidays: [], branchId: `${g.id}-main`, branches: [{ ...g, id: `${g.id}-main`, name: "Main Branch", serviceIds: g.services.map((s) => s.id) }] });
+
+const ONE_BRANCH: OneBranch[] = [
   {
     id: "shree-auto-care", name: "Shree Auto Care", area: "Malviya Nagar", city: "Jaipur", pincode: "302017", address: "Plot 14, Calgary Road", phone: "+911410000001",
-    hours: { opens: "09:30", closes: "19:30", closedOn: ["Sunday"] }, categories: ["Periodic", "AC", "Brakes"], offers: "Periodic service, AC, brakes",
+    hours: week("09:30", "19:30", "sun"), categories: ["Periodic", "AC", "Brakes"], offers: "Periodic service, AC, brakes",
     services: [
       { id: "periodic", name: "Periodic service", minutes: 180, pricePaise: rupees(3499) },
       { id: "ac", name: "AC service", minutes: 120, pricePaise: rupees(1899) },
@@ -28,7 +34,7 @@ export const GARAGES: Garage[] = [
   // Has prices but chose not to show them.
   {
     id: "rajasthan-motors", name: "Rajasthan Motors", area: "Vaishali Nagar", city: "Jaipur", pincode: "302021", address: "Shop 6, Gandhi Path", phone: "+911410000002",
-    hours: { opens: "10:00", closes: "20:00", closedOn: ["Sunday"] }, categories: ["Body work"], offers: "Body work, painting, denting",
+    hours: week("10:00", "20:00", "sun"), categories: ["Body work"], offers: "Body work, painting, denting",
     services: [
       { id: "dent", name: "Dent removal", minutes: 240, pricePaise: rupees(1500) },
       { id: "panel-paint", name: "Painting, one panel", minutes: 480, pricePaise: rupees(3200) },
@@ -38,7 +44,7 @@ export const GARAGES: Garage[] = [
   },
   {
     id: "pink-city-car-clinic", name: "Pink City Car Clinic", area: "Mansarovar", city: "Jaipur", pincode: "302020", address: "41, Madhyam Marg", phone: "+911410000003",
-    hours: { opens: "09:30", closes: "18:30", closedOn: ["Thursday"] }, categories: ["Periodic", "Tyres"], offers: "Periodic service, tyres, battery",
+    hours: week("09:30", "18:30", "thu"), categories: ["Periodic", "Tyres"], offers: "Periodic service, tyres, battery",
     services: [
       { id: "periodic", name: "Periodic service", minutes: 180, pricePaise: rupees(2999) },
       { id: "alignment", name: "Wheel alignment and balancing", minutes: 45, pricePaise: rupees(899) },
@@ -49,11 +55,11 @@ export const GARAGES: Garage[] = [
   // No service list: the customer describes the problem.
   {
     id: "balaji-motor-works", name: "Balaji Motor Works", area: "Sanganer", city: "Jaipur", pincode: "302029", address: "Near Sanganer Stadium, Tonk Road", phone: "+911410000004",
-    hours: { opens: "09:00", closes: "19:00", closedOn: ["Sunday"] }, categories: ["Engine"], offers: "Engine, clutch, suspension", services: [], showPrices: false,
+    hours: week("09:00", "19:00", "sun"), categories: ["Engine"], offers: "Engine, clutch, suspension", services: [], showPrices: false,
   },
   {
     id: "marwar-car-care", name: "Marwar Car Care", area: "Sardarpura", city: "Jodhpur", pincode: "342003", address: "9th C Road", phone: "+912910000005",
-    hours: { opens: "09:00", closes: "19:00", closedOn: ["Sunday"] }, categories: ["Periodic", "AC"], offers: "Periodic service, AC",
+    hours: week("09:00", "19:00", "sun"), categories: ["Periodic", "AC"], offers: "Periodic service, AC",
     services: [
       { id: "periodic", name: "Periodic service", minutes: 180, pricePaise: rupees(3199) },
       { id: "ac", name: "AC service", minutes: 90, pricePaise: rupees(1699) },
@@ -62,7 +68,7 @@ export const GARAGES: Garage[] = [
   },
   {
     id: "lake-city-motors", name: "Lake City Motors", area: "Hiran Magri", city: "Udaipur", pincode: "313002", address: "Sector 4, Main Road", phone: "+912940000006",
-    hours: { opens: "10:00", closes: "19:30", closedOn: [] }, categories: ["Periodic", "Brakes", "Tyres"], offers: "Periodic service, brakes, tyres",
+    hours: week("10:00", "19:30"), categories: ["Periodic", "Brakes", "Tyres"], offers: "Periodic service, brakes, tyres",
     services: [
       { id: "periodic", name: "Periodic service", minutes: 180, pricePaise: rupees(3299) },
       { id: "brakes", name: "Brake service, all wheels", minutes: 120, pricePaise: rupees(1200) },
@@ -71,18 +77,24 @@ export const GARAGES: Garage[] = [
   },
 ];
 
-export const garageSnapshot = (g: Garage): Appointment["garage"] => ({
-  id: g.id, name: g.name, area: g.area, address: `${g.address}, ${g.area}, ${g.city} ${g.pincode}`, phone: g.phone,
-});
+export const GARAGES: Garage[] = ONE_BRANCH.map(oneBranch);
+// One garage with a second branch, which offers less and keeps other hours.
+{
+  const g = GARAGES[4];
+  g.branches.push({ id: `${g.id}-ratanada`, name: "Ratanada", area: "Ratanada", city: "Jodhpur", pincode: "342011", address: "Airport Road", phone: "+912910000007", hours: week("10:00", "17:00", "sat"), serviceIds: ["periodic"] });
+}
+
+export const garageSnapshot = (g: Garage, at: Place = g): Appointment["garage"] => ({ id: g.id, name: g.name, area: at.area, city: at.city, address: at.address, phone: at.phone });
+export const vehicleSnapshot = (v: Vehicle): Appointment["vehicle"] => ({ id: v.id, registration: v.registration, name: `${v.make} ${v.model}` });
 
 /** Placed around `now`, so there is always one ahead and a few behind. */
 export function sampleAppointments(now: string): Appointment[] {
   const today = dayOf(now);
   const [first, second, third] = GARAGES;
-  const vehicle = VEHICLES[0];
+  const vehicle = vehicleSnapshot(VEHICLES[0]);
   const openDay = (g: Garage, from: number, step: 1 | -1) => {
     let n = from;
-    while (!isOpenOn(g.hours, addDays(today, n))) n += step;
+    while (!isOpenOn(g, addDays(today, n))) n += step;
     return addDays(today, n);
   };
   const ago = (days: number, time: string) => `${addDays(today, -days)}T${time}`;
@@ -91,7 +103,7 @@ export function sampleAppointments(now: string): Appointment[] {
   return [
     { id: "a1", garage: garageSnapshot(first), vehicle, services: ["Periodic service"], requestedFor: next, status: "confirmed", requestedAt: ago(1, "18:12"), confirmedFor: next, confirmedAt: ago(1, "18:40") },
     { id: "a2", garage: garageSnapshot(second), vehicle, services: ["Dent removal"], requestedFor: `${openDay(second, -30, -1)}T12:00`, status: "declined", requestedAt: ago(33, "11:05"), closedAt: ago(33, "16:30"), declineReason: "Fully booked that day" },
-    { id: "a3", garage: garageSnapshot(third), vehicle, services: ["Wheel alignment and balancing"], requestedFor: `${openDay(third, -60, -1)}T15:00`, status: "cancelled", requestedAt: ago(70, "09:45"), closedAt: ago(69, "08:20"), cancelReason: "Change of plans" },
+    { id: "a3", garage: garageSnapshot(third), vehicle, services: ["Wheel alignment and balancing"], requestedFor: `${openDay(third, -60, -1)}T15:00`, status: "cancelled", requestedAt: ago(70, "09:45"), closedAt: ago(69, "08:20"), cancelledBy: "customer", cancelReason: "Change of plans" },
     { id: "a4", garage: garageSnapshot(first), vehicle, services: ["Periodic service", "AC service"], requestedFor: `${served}T10:00`, status: "checked_in", requestedAt: ago(190, "19:02"), confirmedFor: `${served}T10:00`, confirmedAt: ago(189, "10:15"), closedAt: `${served}T10:08` },
   ];
 }

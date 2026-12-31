@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { CalendarDays, House, Store, UserRound } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
-import { sampleApi, useSession } from "@/data/api";
+import { api, sampleApi, useSession } from "@/data/api";
 
 const TABS = [
   { href: "/", label: "Home", icon: House },
@@ -21,16 +21,27 @@ export const Logo = ({ height = 26 }: { height?: number }) => (
 export const SampleNote = ({ children }: { children: ReactNode }) =>
   sampleApi && <p className="rounded-card bg-canvas px-4 py-3 text-[13px] leading-5 text-soft">{children}</p>;
 
+/** When the site can't tell who is signed in. */
+export const SessionProblem = ({ message }: { message: string }) => (
+  <main className="grid min-h-dvh place-items-center p-6 text-center">
+    <div role="alert">
+      <p>{message}</p>
+      <button type="button" className="btn mt-5" onClick={() => void api.reloadSession()}>Try Again</button>
+    </div>
+  </main>
+);
+
 /** Sidebar on a computer, tab bar on a phone. Sends anyone not signed in to Sign In; the real API must refuse them too. */
 export function Shell({ children }: { children: ReactNode }) {
   const session = useSession();
   const router = useRouter();
   const path = usePathname();
-  const out = session !== null && session.state !== "signed_in";
+  const out = session?.state === "signed_out" || session?.state === "needs_details";
   useEffect(() => {
     if (out) router.replace("/sign-in");
   }, [out, router]);
 
+  if (session?.state === "unavailable") return <SessionProblem message={session.message} />;
   if (session?.state !== "signed_in") return <div role="status" aria-label="Loading" className="min-h-dvh" />;
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href)) || (href === "/account" && path.startsWith("/vehicles"));
 

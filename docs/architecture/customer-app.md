@@ -1,6 +1,6 @@
 # Customer app: plan and design
 
-Status: 31 Dec 2026. The customer website is built in `apps/customer` with sample data (`pnpm dev:customer`, port 6004). The owner asked for it that day, after first choosing Android; the Android project stays in its own folder. The sign-in approach is tested (section 3). The tables (migration 0059) and the garage's Appointments and Registrations screens are built, on trial and off for every garage. The customer API is not built, so nothing from the website reaches a garage yet. Points marked **Open** still need a decision.
+Status: 31 Dec 2026. The customer website is built in `apps/customer` with sample data (`pnpm dev:customer`, port 6004). The owner asked for it that day, after first choosing Android; the Android project stays in its own folder. The sign-in approach is tested (section 3). The tables (migration 0059) and the garage's Appointments and Registrations screens are built, on trial and off for every garage. The customer API is built in CarVolf/API-CarVolf (`docs/architecture/customer-api-v1.md` there), off and not released. The website can use it (`NEXT_PUBLIC_CUSTOMER_DATA=live`); by default it still runs on sample data. Points marked **Open** still need a decision.
 
 Car owners register themselves, choose a garage, request a service and follow the request. The garage sees the registration and the request on its dashboard, and checks the vehicle in from it.
 
@@ -103,5 +103,5 @@ Release order is garage (its build migrates), console, API, then the app. There 
 - **Access:** `appointments` rights and the customer principal are added to `docs/security/rbac-permission-matrix.md`.
 - **Privacy:** consent is recorded at registration. Account deletion removes sign-in data and links; the garage keeps its own invoices and job records.
 - **Abuse:** limits on codes, open requests per customer, and requests per garage per day.
-- **Website:** replace `sampleApi` in `apps/customer/src/data/api.ts`, keep the session in an HttpOnly cookie rather than page storage, link the Terms and Privacy Policy at registration, and remove `noindex`.
+- **Website:** build it with `NEXT_PUBLIC_CUSTOMER_DATA=live`, set `CUSTOMER_API_ORIGIN` and `CUSTOMER_WEB_KEY`, have the consent wording approved (`apps/customer/src/lib/consent.ts`), link the Terms and Privacy Policy at registration, and remove `noindex`.
 - **Monitoring:** code send failures, code checks refused, requests waiting too long, and API errors.

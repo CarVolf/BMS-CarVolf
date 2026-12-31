@@ -18,6 +18,7 @@ export function Account() {
   const remove = useAction();
   const current = useAction();
   const del = useAction();
+  const leave = useAction();
   if (session?.state !== "signed_in") return null;
   const { name, mobile } = session.customer;
   return (
@@ -27,7 +28,8 @@ export function Account() {
         <section>
           <h2 className="mb-2.5 text-[16px]">Your Details</h2>
           <Details name={name} mobile={mobile} />
-          <button type="button" className="btn btn-outline mt-4 w-full" onClick={() => void api.signOut()}><LogOut aria-hidden size={18} />Sign Out</button>
+          <button type="button" className="btn btn-outline mt-4 w-full" disabled={leave.busy} onClick={() => void leave.run(() => api.signOut())}><LogOut aria-hidden size={18} />Sign Out</button>
+          <ErrorText>{leave.error}</ErrorText>
         </section>
         <section className="mt-7 lg:mt-0">
           <h2 className="mb-2.5 text-[16px]">Your Vehicles</h2>

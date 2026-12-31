@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { formatDuration, formatPrice, initials } from "@/lib/format";
-import { bookingTimes, hoursSummary, isBookable, openStatus, visiblePrice } from "@/lib/garage";
+import { bookingTimes, hoursLines, isBookable, openStatus, visiblePrice } from "@/lib/garage";
 import { addDays, formatWeekdayTime, indiaNow } from "@/lib/time";
 import { displayRegistration, mobileError, nameError, normaliseMobile, problemError, registrationError } from "@/lib/validation";
 import { GARAGES } from "@/data/sample-data";
-import type { WeeklyHours } from "@/data/types";
+import { DAYS, type BusinessHours } from "@/data/types";
+import type { Calendar } from "@/lib/garage";
 
-const hours: WeeklyHours = { opens: "09:30", closes: "19:30", closedOn: ["Sunday"] };
+const week = (from: string, to = "19:30") => Object.fromEntries(DAYS.map((d) => [d, { open: d !== "sun", from, to }])) as BusinessHours;
+const hours: Calendar = { hours: week("09:30"), holidays: [{ day: "2027-01-05", name: "Garage holiday" }] };
 
 describe("validation", () => {
   it("reads a mobile number however it is typed", () => {
@@ -45,11 +47,14 @@ describe("hours and times", () => {
     expect(openStatus(hours, "2027-01-02T11:00")).toBe("Open until 7:30 pm");
     expect(openStatus(hours, "2027-01-02T08:00")).toBe("Closed, opens 9:30 am");
     expect(openStatus(hours, "2027-01-02T20:00")).toBe("Closed, opens Mon 9:30 am");
-    expect(hoursSummary(hours)).toBe("Monday to Saturday, 9:30 am to 7:30 pm");
+    expect(hoursLines(hours.hours)).toEqual(["Monday to Saturday, 9:30 am to 7:30 pm", "Sunday, closed"]);
   });
   it("offers and accepts only open times in the future", () => {
-    expect(bookingTimes({ ...hours, opens: "11:00" })).toEqual(["12:00", "15:00"]);
-    expect(bookingTimes({ ...hours, opens: "16:00" })).toEqual(["16:00"]);
+    const from = (f: string) => ({ ...hours, hours: week(f) });
+    expect(bookingTimes(from("11:00"), "2027-01-04")).toEqual(["12:00", "15:00"]);
+    expect(bookingTimes(from("16:00"), "2027-01-04")).toEqual(["16:00"]);
+    expect(bookingTimes(hours, "2027-01-03")).toEqual([]);
+    expect(isBookable(hours, "2027-01-05T10:00", "2027-01-02T11:00")).toBe(false); // holiday
     expect(isBookable(hours, "2027-01-03T10:00", "2027-01-02T11:00")).toBe(false);
     expect(isBookable(hours, "2027-01-02T10:00", "2027-01-02T11:00")).toBe(false);
     expect(isBookable(hours, "2027-01-04T10:00", "2027-01-02T11:00")).toBe(true);

@@ -3,6 +3,8 @@ import { BookService } from "@/screens/book";
 
 export const metadata: Metadata = { title: "Book Service" };
 
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
-  return <BookService id={(await params).id} />;
+/** ?branch=<id>: the branch chosen on the garage's page. */
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ branch?: string | string[] }> }) {
+  const [{ id }, { branch }] = await Promise.all([params, searchParams]);
+  return <BookService id={id} branchId={typeof branch === "string" ? branch : undefined} />;
 }

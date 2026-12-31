@@ -53,7 +53,7 @@ export function timeline(a: Appointment): Step[] {
     case "declined":
       return [sent, closed("Garage declined", "stopped", a.declineReason)];
     case "cancelled":
-      return [sent, ...confirmed, closed("You cancelled", "stopped", a.cancelReason)];
+      return [sent, ...confirmed, closed(a.cancelledBy === "garage" ? "The garage cancelled" : "You cancelled", "stopped", a.cancelReason)];
     case "no_show":
       return [sent, ...confirmed, closed("Car not brought in", "stopped")];
   }

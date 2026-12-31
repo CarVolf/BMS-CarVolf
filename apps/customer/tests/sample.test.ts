@@ -3,7 +3,7 @@ import { SampleApi } from "@/data/sample";
 import { past, timeline, upcoming } from "@/lib/appointment";
 
 const NOW = "2026-12-31T18:00"; // Thursday
-const booking = { garageId: "shree-auto-care", vehicleId: "vehicle-1", serviceIds: ["periodic"], preferredTime: "2027-01-02T10:00" };
+const booking = { garageId: "shree-auto-care", branchId: "shree-auto-care-main", vehicleId: "vehicle-1", serviceIds: ["periodic"], preferredTime: "2027-01-02T10:00" };
 let api: SampleApi;
 const signIn = (a = api) => a.verifyCode("98290 12345", "123456");
 
@@ -16,7 +16,8 @@ describe("sign-in", () => {
     await api.verifyCode("9000000001", "123456");
     expect(api.session().state).toBe("needs_details");
     await expect(api.vehicles()).rejects.toThrow("Sign in again.");
-    await api.saveName(" Asha Verma ");
+    await expect(api.saveName("Asha Verma")).rejects.toThrow("Agree");
+    await api.saveName(" Asha Verma ", "v1");
     expect(api.session()).toEqual({ state: "signed_in", customer: { mobile: "9000000001", name: "Asha Verma" } });
     expect(await api.appointments()).toEqual([]);
   });
@@ -54,8 +55,13 @@ describe("booking", () => {
     await expect(api.requestAppointment({ ...booking, preferredTime: "2027-01-03T10:00" })).rejects.toThrow("closed");
     await expect(api.requestAppointment({ ...booking, vehicleId: "x" })).rejects.toThrow("vehicle");
   });
+  it("offers only what the chosen branch does", async () => {
+    const b = { ...booking, garageId: "marwar-car-care", branchId: "marwar-car-care-ratanada", serviceIds: ["ac"] };
+    await expect(api.requestAppointment(b)).rejects.toThrow("at least one service");
+    expect((await api.requestAppointment({ ...b, serviceIds: ["periodic"], preferredTime: "2027-01-04T12:00" })).garage.area).toBe("Ratanada");
+  });
   it("needs the problem where the garage lists no services", async () => {
-    const b = { ...booking, garageId: "balaji-motor-works", serviceIds: [] };
+    const b = { ...booking, garageId: "balaji-motor-works", branchId: "balaji-motor-works-main", serviceIds: [] };
     await expect(api.requestAppointment(b)).rejects.toThrow("Describe");
     expect((await api.requestAppointment({ ...b, problem: "Clutch slips on slopes" })).problem).toBe("Clutch slips on slopes");
   });

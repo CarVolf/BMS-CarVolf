@@ -3,9 +3,10 @@
 import { OTPField } from "@base-ui/react/otp-field";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Logo, SampleNote } from "@/components/shell";
+import { Logo, SampleNote, SessionProblem } from "@/components/shell";
 import { ErrorText, Plate, TextField } from "@/components/ui";
 import { api, useAction, useSession } from "@/data/api";
+import { CONSENT } from "@/lib/consent";
 import { CODE_LENGTH, displayMobile, mobileError, NAME_MAX, nameError, normaliseMobile, RESEND_SECONDS } from "@/lib/validation";
 
 export function SignIn() {
@@ -18,6 +19,7 @@ export function SignIn() {
     if (signedIn) router.replace(registered ? "/vehicles/new" : "/");
   }, [signedIn, registered, router]);
 
+  if (session?.state === "unavailable") return <SessionProblem message={session.message} />;
   return (
     <div className="grid min-h-dvh grid-rows-[auto_1fr] lg:grid-cols-2 lg:grid-rows-1">
       <section aria-label="CarVolf" className="bg-brand px-6 pb-9 pt-7 lg:flex lg:flex-col lg:p-14">
@@ -105,6 +107,9 @@ function Code({ mobile, onChange }: { mobile: string; onChange: () => void }) {
 
 function Details({ onSaved }: { onSaved: () => void }) {
   const [name, setName] = useState("");
+  const [agreed, setAgreed] = useState(false);
+  const [mustAgree, setMustAgree] = useState(false);
+  const [wrong, setWrong] = useState<string | null>(null);
   const { busy, error, setError, run } = useAction();
   return (
     <form
@@ -112,15 +117,23 @@ function Details({ onSaved }: { onSaved: () => void }) {
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        const wrong = nameError(name);
-        if (wrong) return setError(wrong);
+        const wrongName = nameError(name);
+        setWrong(wrongName);
+        setMustAgree(!agreed);
+        if (wrongName || !agreed) return;
         onSaved(); // Before the session changes, so the redirect goes on to Add Vehicle.
-        void run(() => api.saveName(name));
+        void run(() => api.saveName(name, CONSENT.version));
       }}
     >
       <h1 className="text-[24px] leading-[30px]">Your Details</h1>
       <p className="mb-6 mt-1 text-soft">Garages see this name with your bookings.</p>
-      <TextField label="Full Name" name="name" autoComplete="name" autoFocus maxLength={NAME_MAX} value={name} error={error} onChange={(e) => { setName(e.target.value); setError(null); }} />
+      <TextField label="Full Name" name="name" autoComplete="name" autoFocus maxLength={NAME_MAX} value={name} error={wrong} onChange={(e) => { setName(e.target.value); setWrong(null); setError(null); }} />
+      <label className="mt-5 flex items-start gap-3 px-5 text-[14px] leading-5">
+        <input type="checkbox" name="consent" checked={agreed} aria-invalid={mustAgree || undefined} aria-describedby={mustAgree ? "consent-error" : undefined} onChange={(e) => { setAgreed(e.target.checked); setMustAgree(false); }} className="mt-px size-5 shrink-0 accent-ink" />
+        {CONSENT.text}
+      </label>
+      <ErrorText id="consent-error">{mustAgree ? "Tick the box to continue." : null}</ErrorText>
+      <ErrorText>{error}</ErrorText>
       <button className="btn mt-4 w-full" disabled={busy}>{busy ? "Saving" : "Save and Continue"}</button>
     </form>
   );

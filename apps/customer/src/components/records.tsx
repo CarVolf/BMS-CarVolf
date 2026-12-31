@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ChevronRight, MapPin, Phone } from "lucide-react";
 import type { Appointment, Garage } from "@/data/types";
 import { timeFor, workOf } from "@/lib/appointment";
-import { isOpenAt, openStatus } from "@/lib/garage";
+import { isOpenAt, openStatus, placeLine } from "@/lib/garage";
 import { dayNumber, formatDate, formatTime, indiaNow, shortMonth, timeOf, weekday } from "@/lib/time";
 import { Initials, StatusTag } from "./ui";
 
@@ -18,7 +18,7 @@ export function AppointmentCard({ a }: { a: Appointment }) {
         <div className="min-w-0 flex-1">
           <h3>{workOf(a)}</h3>
           <p className="text-soft"><span className="sr-only">{formatDate(at)}, </span>{weekday(at.slice(0, 10))}, {formatTime(timeOf(at))}</p>
-          <p className="text-soft">{a.garage.name}, {a.garage.area}</p>
+          <p className="text-soft">{placeLine(a.garage.name, a.garage.area)}</p>
         </div>
       </div>
       <div className="mt-3 flex items-center justify-between border-t border-line pt-3">
@@ -36,8 +36,8 @@ export function GarageCard({ g }: { g: Garage }) {
       <span className="self-start"><Initials name={g.name} /></span>
       <div className="min-w-0 flex-1">
         <h3>{g.name}</h3>
-        <p className="text-soft">{g.area}, {g.pincode}</p>
-        <p className={isOpenAt(g.hours, now) ? "text-good" : "text-warn"}>{openStatus(g.hours, now)}</p>
+        <p className="text-soft">{placeLine(g.area, g.city, g.pincode)}</p>
+        <p className={isOpenAt(g, now) ? "text-good" : "text-warn"}>{openStatus(g, now)}</p>
         <p className="text-soft">{g.offers}</p>
       </div>
       <ChevronRight aria-hidden className="shrink-0" size={20} />
@@ -47,8 +47,8 @@ export function GarageCard({ g }: { g: Garage }) {
 
 export function CallAndDirections({ phone, place }: { phone: string; place: string }) {
   return (
-    <div className="grid grid-cols-2 gap-2.5">
-      <a href={`tel:${phone}`} className="btn btn-outline"><Phone aria-hidden size={18} />Call</a>
+    <div className={`grid gap-2.5 ${phone ? "grid-cols-2" : ""}`}>
+      {phone && <a href={`tel:${phone}`} className="btn btn-outline"><Phone aria-hidden size={18} />Call</a>}
       <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`} target="_blank" rel="noreferrer" className="btn btn-outline"><MapPin aria-hidden size={18} />Directions</a>
     </div>
   );

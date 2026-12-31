@@ -9,7 +9,7 @@ import { Confirm, Empty, Loadable, PageTitle, Plate, SectionTitle, SelectField }
 import { api, sampleApi, useAction, useLoad } from "@/data/api";
 import { CANCEL_REASONS, type Appointment, type CancelReason } from "@/data/types";
 import { canBecome, past, STATUS_LABEL, timeFor, timeline, upcoming, workOf } from "@/lib/appointment";
-import { carName } from "@/lib/cars";
+import { placeLine } from "@/lib/garage";
 import { formatWeekdayTime } from "@/lib/time";
 
 export function Appointments() {
@@ -36,7 +36,7 @@ export function Appointments() {
 }
 
 export function AppointmentDetails({ id }: { id: string }) {
-  const loaded = useLoad(id, () => api.appointment(id));
+  const loaded = useLoad(id, () => api.appointment(id), 30_000);
   return (
     <Page>
       <PageTitle title="Appointment" back={{ href: "/appointments", label: "Appointments" }} />
@@ -57,7 +57,7 @@ function Details({ a }: { a: Appointment }) {
         <section aria-live="polite" className={`rounded-card p-5 ${live ? "bg-brand" : "bg-muted"}`}>
           <p className="font-medium">{HEADING[a.status]}</p>
           <h2 className="num text-[28px] font-bold leading-9">{formatWeekdayTime(timeFor(a))}</h2>
-          <p className="mt-1">{a.garage.name}, {a.garage.area}</p>
+          <p className="mt-1">{placeLine(a.garage.name, a.garage.area)}</p>
         </section>
         <ol aria-label="Progress" className="mt-6 px-1">
           {timeline(a).map((s, i, all) => (
@@ -74,12 +74,12 @@ function Details({ a }: { a: Appointment }) {
       </div>
       <div className="space-y-3">
         <div className="card">
-          <h2 className="text-[16px]">{carName(a.vehicle)}</h2>
+          <h2 className="text-[16px]">{a.vehicle.name}</h2>
           <p className="mb-3 text-soft">{workOf(a)}</p>
           <Plate registration={a.vehicle.registration} size={20} />
           {a.problem && <p className="mt-3 whitespace-pre-line break-words border-t border-line pt-3">{a.problem}</p>}
         </div>
-        <CallAndDirections phone={a.garage.phone} place={`${a.garage.name}, ${a.garage.address}`} />
+        <CallAndDirections phone={a.garage.phone} place={placeLine(a.garage.name, a.garage.address, a.garage.area, a.garage.city)} />
         {live ? <CancelButton a={a} /> : <Link href={`/garages/${a.garage.id}/book`} className="btn w-full">Book Again</Link>}
         <SampleControls a={a} />
       </div>

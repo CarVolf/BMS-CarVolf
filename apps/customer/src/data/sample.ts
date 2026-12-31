@@ -2,7 +2,7 @@ import { canBecome, isActive, STATUS_LABEL } from "@/lib/appointment";
 import { isBookable } from "@/lib/garage";
 import { indiaNow } from "@/lib/time";
 import { mobileError, nameError, normaliseMobile, normaliseRegistration, problemError, registrationError } from "@/lib/validation";
-import { GARAGES, garageSnapshot, RETURNING, sampleAppointments, VEHICLES } from "./sample-data";
+import { GARAGES, garageSnapshot, RETURNING, sampleAppointments, VEHICLES, vehicleSnapshot } from "./sample-data";
 import { DataError, type Appointment, type AppointmentStatus, type CustomerApi, type Session, type Vehicle } from "./types";
 
 type State = { session: Session; vehicles: Vehicle[]; appointments: Appointment[]; nextId: number };
@@ -31,6 +31,7 @@ export class SampleApi implements CustomerApi {
   }
 
   session = () => this.state.session;
+  reloadSession = async () => {};
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => void this.listeners.delete(listener);
@@ -74,11 +75,12 @@ export class SampleApi implements CustomerApi {
     }
   }
 
-  async saveName(input: string) {
+  async saveName(input: string, consentVersion?: string) {
     await this.call();
     this.check(nameError(input));
     const s = this.state.session;
-    if (s.state === "signed_out") this.refuse("Sign in again.");
+    if (s.state !== "signed_in" && s.state !== "needs_details") this.refuse("Sign in again.");
+    if (s.state === "needs_details" && !consentVersion) this.refuse("Agree to how CarVolf uses your details first.");
     const mobile = s.state === "signed_in" ? s.customer.mobile : s.mobile;
     this.set({ session: { state: "signed_in", customer: { mobile, name: input.trim() } } });
   }
@@ -127,7 +129,7 @@ export class SampleApi implements CustomerApi {
   async searchGarages(query: string, category: Parameters<CustomerApi["searchGarages"]>[1]) {
     await this.call();
     const q = query.trim().toLowerCase();
-    return GARAGES.filter((g) => (!category || g.categories.includes(category)) && (!q || [g.city, g.area, g.pincode, g.name].some((t) => t.toLowerCase().includes(q))));
+    return GARAGES.filter((g) => (!category || g.categories.includes(category)) && (!q || [g.name, ...g.branches.flatMap((b) => [b.city, b.area, b.pincode])].some((t) => t.toLowerCase().includes(q))));
   }
 
   private findGarage(id: string) {
@@ -145,6 +147,12 @@ export class SampleApi implements CustomerApi {
     await this.call();
     const last = [...this.state.appointments].sort((a, b) => b.requestedAt.localeCompare(a.requestedAt))[0];
     return GARAGES.find((g) => g.id === last?.garage.id) ?? null;
+  }
+
+  async registerWithGarage(id: string) {
+    await this.call();
+    this.requireSignedIn();
+    this.findGarage(id);
   }
 
   private find(id: string) {
@@ -171,15 +179,17 @@ export class SampleApi implements CustomerApi {
     const garage = this.findGarage(b.garageId);
     const vehicle = this.state.vehicles.find((v) => v.id === b.vehicleId);
     if (!vehicle) this.refuse("Choose a vehicle.");
-    const services = garage.services.filter((s) => b.serviceIds.includes(s.id)).map((s) => s.name);
-    if (garage.services.length) {
+    const branch = garage.branches.find((x) => x.id === b.branchId);
+    if (!branch) this.refuse("This branch no longer takes bookings. Choose another.");
+    const services = garage.services.filter((s) => b.serviceIds.includes(s.id) && branch.serviceIds.includes(s.id)).map((s) => s.name);
+    if (branch.serviceIds.length) {
       if (!services.length) this.refuse("Choose at least one service.");
     } else this.check(problemError(b.problem ?? ""));
     const now = this.now();
-    if (!isBookable(garage.hours, b.preferredTime, now)) this.refuse("The garage is closed at that time. Choose another.");
+    if (!isBookable({ hours: branch.hours, holidays: garage.holidays }, b.preferredTime, now)) this.refuse("The garage is closed at that time. Choose another.");
     const added: Appointment = {
-      id: `r${this.state.nextId}`, garage: garageSnapshot(garage), vehicle, services,
-      problem: garage.services.length ? undefined : b.problem?.trim(),
+      id: `r${this.state.nextId}`, garage: garageSnapshot(garage, branch), vehicle: vehicleSnapshot(vehicle), services,
+      problem: branch.serviceIds.length ? undefined : b.problem?.trim(),
       requestedFor: b.preferredTime, status: "requested", requestedAt: now,
     };
     this.set({ appointments: [...this.state.appointments, added], nextId: this.state.nextId + 1 });
@@ -188,7 +198,7 @@ export class SampleApi implements CustomerApi {
 
   async cancelAppointment(id: string, reason: Parameters<CustomerApi["cancelAppointment"]>[1]) {
     await this.call();
-    return this.change(id, "cancelled", { closedAt: this.now(), cancelReason: reason });
+    return this.change(id, "cancelled", { closedAt: this.now(), cancelledBy: "customer", cancelReason: reason });
   }
 
   /** Not part of CustomerApi: plays the garage's side, so the whole flow can be tried without a garage. */
